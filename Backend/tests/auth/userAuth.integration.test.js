@@ -106,12 +106,13 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
         confirmPassword: 'password123',
       });
 
-      // Resend OTP invalidates old record
+      // Resend OTP returns 503 when SMTP is not configured, while still invalidating old OTP and persisting new hashed OTP
       const resendRes = await request(app)
         .post('/api/user/requestEmailVerificationOTP')
         .send({ email: 'bob@example.com' });
-      expect(resendRes.status).toBe(200);
-      expect(resendRes.body.success).toBe(true);
+      expect(resendRes.status).toBe(503);
+      expect(resendRes.body.emailDelivered).toBe(false);
+      expect(resendRes.body.code).toBe('SMTP_NOT_CONFIGURED');
 
       const records = await EmailVerification.find({ email: 'bob@example.com' }).sort({
         createdAt: 1,

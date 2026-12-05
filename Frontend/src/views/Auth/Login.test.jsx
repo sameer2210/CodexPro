@@ -109,7 +109,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(login).toHaveBeenCalledWith("learner@example.com", "secret123"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/stats"));
   });
 
   it("handles unverified account OTP flow and resend", async () => {
@@ -151,7 +151,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(verifyEmailOtp).toHaveBeenCalledWith("unverified@example.com", "654321"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/stats"));
   });
 
   it("validates required team fields in Team Workspace mode", async () => {
@@ -181,6 +181,6 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(loginWithGoogle).toHaveBeenCalledWith("mock-google-token"),
     );
-    expect(navigate).toHaveBeenCalledWith("/dashboard");
+    expect(navigate).toHaveBeenCalledWith("/stats");
   });
 });

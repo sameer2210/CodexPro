@@ -48,12 +48,16 @@ api.interceptors.request.use(
 const AUTH_FORM_PATHS = [
   "/auth/login",
   "/auth/register",
+  "/auth/google",
   "/user/login",
   "/user/register",
   "/user/googleLogin",
   "/user/verifyEmailOTP",
   "/user/requestEmailVerificationOTP",
 ];
+
+let teamRedirectInProgress = false;
+let academyRedirectInProgress = false;
 
 api.interceptors.response.use(
   (response) => response,
@@ -67,15 +71,26 @@ api.interceptors.response.use(
     const isAuthPage =
       pathname === "/login" ||
       pathname === "/register" ||
+      pathname.startsWith("/invite") ||
       pathname.startsWith("/academy/");
 
     if (status === 401 && !isAuthFormRequest && !isAuthPage) {
       if (isTeamApiPath(requestUrl)) {
+        const hadTeamToken = !!getTeamToken();
         clearTeamSession();
-        window.location.href = "/login";
+        // Only redirect to /login if a Team token actually existed (expired/revoked)
+        // and no Individual session is keeping the user on a shared shell.
+        if (hadTeamToken && !getAcademyToken() && !teamRedirectInProgress) {
+          teamRedirectInProgress = true;
+          window.location.assign("/login");
+        }
       } else if (isAcademyApiPath(requestUrl)) {
+        const hadAcademyToken = !!getAcademyToken();
         clearAcademySession();
-        window.location.href = "/login";
+        if (hadAcademyToken && !getTeamToken() && !academyRedirectInProgress) {
+          academyRedirectInProgress = true;
+          window.location.assign("/login");
+        }
       }
     }
 

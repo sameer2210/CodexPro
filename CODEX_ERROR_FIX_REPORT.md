@@ -177,3 +177,28 @@
 - Live SMTP OTP email delivery (`EMAIL_USER`/`EMAIL_PASS` unset in `Backend/.env`).
 - Live Google Identity Services popup & token exchange (`VITE_GOOGLE_CLIENT_ID` unset in `Frontend/.env`).
 - Live production Redis cluster connectivity (`REDIS_PORT_NO` unset; verified in-memory and with Redis-disconnected MongoDB fallback).
+
+---
+
+## 8. Email Delivery, Team Admin, Shareable Invitations, Team Google OAuth & Auth Lifecycle Stabilization
+
+### 1. Root Causes & Implemented Solutions
+- **Repeated 401 (`/api/projects/get-all`) & Login/Dashboard Redirect Loop:**
+  - *Root Cause:* Individual logins navigated to `/dashboard` (Team Workspace Dashboard) instead of `/stats` (Individual Dashboard). `Dashboard.jsx` unconditionally dispatched `fetchDashboardData()` without a Team token (`codex_token`), causing `GET /api/projects/get-all` to fire with no `Authorization` header → `401` → `api/config.jsx` redirected to `/login` → `PublicRoute` saw `academy_token` and redirected back to `/dashboard` in an infinite loop. Additionally, `authSlice.js` called `localStorage.clear()` on logout/expiry, wiping out Individual tokens.
+  - *Fix:* Routed Individual login/verification/Google OAuth to `/stats` (`Routes.jsx`, `Login.jsx`, `Register.jsx`); guarded `Dashboard.jsx` and `projectSlice.js` `fetchDashboardData` on `getTeamToken()`; replaced `localStorage.clear()` in `authSlice.js` with `clearTeamSession()`; updated `api/config.jsx` 401 interceptor with single-flight redirect guards so Team 401s do not hijack active Individual sessions and vice versa.
+- **Email OTP Delivery Pipeline (`userVerification.js`):**
+  - *Fix:* Added `getSmtpConfig()` supporting `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`/`EMAIL_USER`, `SMTP_PASS`/`EMAIL_PASS`, and `SMTP_FROM` with explicit timeouts. `sendOTPEmail` never logs OTPs/credentials and returns `{ delivered: false, reason }` on missing config or SMTP failure. `POST /api/user/requestEmailVerificationOTP` returns `503` with `emailDelivered: false` when SMTP is unconfigured or fails.
+- **Team Workspace Admin Registration & Google OAuth:**
+  - *Fix:* Extended `Team` schema (`adminName`, `adminEmail`, `members[].adminName`, `members[].email`, `members[].googleId`, `members[].role`) while keeping `username` backward-compatible. Updated `auth.service.js`, `auth.controllers.js`, `Register.jsx`, and `Login.jsx` so Team registration uses `Team Name`, `Admin Name`, `Admin Email`, and `Team Password`, and Team login supports `Admin Email or Username`. Added `POST /api/auth/google` for Team Workspace Google Sign-In/Sign-Up with server-side `OAuth2Client.verifyIdToken` and `409` collision protection.
+- **Shareable Team Member Invitations:**
+  - *Fix:* Extended `TeamInvitation` (`tokenHash` SHA-256, `teamName`, `inviterName`, `inviteeEmail` optional, `role` restricted to `member`/`moderator`, `status`, TTL expiry). Added admin-only `POST /api/auth/team/:teamName/invitations`, `GET /api/auth/team/:teamName/invitations`, `DELETE /api/auth/team/:teamName/invitations/:invitationId`, and public `GET /api/auth/invitations/:token` + `POST /api/auth/invitations/:token/accept`. Built `TeamInvitationsModal.jsx` (Copy, `navigator.share`, WhatsApp, SMS, Email fallbacks, Revoke) and `AcceptInvite.jsx` (`/invite/:token`).
+- **External Noise Asset Removal:**
+  - *Fix:* Created local `Frontend/public/noise.svg` and replaced all 8 `https://grainy-gradients.vercel.app/noise.svg` references across `Dashboard.jsx`, `Landing.jsx`, `Project.jsx`, `Meeting.jsx`, `Help.jsx`, `Notification.jsx`, `Settings.jsx`, and `ActiveMemberPage.jsx`.
+
+### 2. Verification Results
+| Check | Command | Result |
+|---|---|---|
+| **Backend Tests** | `cd Backend && npm test` | **PASS** — 4 suites, **48/48 tests passed** (40.92 s). |
+| **Frontend Tests** | `cd Frontend && npm run test:run` | **PASS** — 10 files, **29/29 tests passed** (28.24 s). |
+| **Frontend Lint** | `cd Frontend && npm run lint` | **PASS** — **0 errors**, 88 pre-existing warnings. |
+| **Frontend Build** | `cd Frontend && npm run build` | **PASS** — Vite production build succeeded. |

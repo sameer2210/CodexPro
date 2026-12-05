@@ -25,7 +25,9 @@ import {
   Tooltip,
 } from "recharts";
 import Sidebar from "../components/layout/Sidebar";
+import TeamInvitationsModal from "../components/project/TeamInvitationsModal";
 import ActiveMember from "../components/user/ActiveMember";
+import { getTeamToken } from "../api/config";
 import { useTheme } from "../context/ThemeContext";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchDashboardData } from "../store/slices/projectSlice";
@@ -39,6 +41,7 @@ const Dashboard = () => {
     (state) => state.projects,
   );
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
+  const hasTeamSession = isAuthenticated && !!getTeamToken();
   const socketConnected = useAppSelector((state) => state.socket.connected);
 
   const [timerActive, setTimerActive] = useState(false);
@@ -53,6 +56,7 @@ const Dashboard = () => {
   const [isLargeScreen, setIsLargeScreen] = useState(
     window.matchMedia("(min-width: 1024px)").matches,
   );
+  const [showInvitationsModal, setShowInvitationsModal] = useState(false);
   const recentProjectsRef = useRef(null);
   const activeTeamRef = useRef(null);
 
@@ -70,22 +74,20 @@ const Dashboard = () => {
   }, [isLargeScreen, isMobileSidebarOpen]);
 
   useEffect(() => {
+    if (!hasTeamSession) return;
     dispatch(fetchDashboardData());
-  }, [dispatch]);
+  }, [dispatch, hasTeamSession]);
 
   useEffect(() => {
-    if (!isAuthenticated || !socketConnected) return;
+    if (!hasTeamSession || !socketConnected) return;
     dispatch(fetchDashboardData());
-  }, [dispatch, isAuthenticated, socketConnected]);
+  }, [dispatch, hasTeamSession, socketConnected]);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (hasTeamSession) {
       dispatch({ type: "socket/init" });
     }
-    // return () => {
-    //   dispatch({ type: 'socket/disconnect' });
-    // };
-  }, [isAuthenticated, dispatch]);
+  }, [hasTeamSession, dispatch]);
 
   useEffect(() => {
     let interval;
@@ -187,6 +189,55 @@ const Dashboard = () => {
     ref?.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  if (!hasTeamSession) {
+    return (
+      <div
+        className={`min-h-screen font-sans flex items-center justify-center p-6 ${
+          isDarkMode
+            ? "bg-[#0B0E11] text-[#E6E8E5]"
+            : "bg-[#E6E8E5] text-[#0B0E11]"
+        }`}
+      >
+        <div
+          className={`max-w-md w-full rounded-2xl border p-8 text-center ${
+            isDarkMode
+              ? "border-white/10 bg-white/[0.03]"
+              : "border-[#0B0E11]/10 bg-white"
+          }`}
+        >
+          <h2 className="text-2xl font-bold mb-3">
+            Team Workspace Sign In Required
+          </h2>
+          <p className="text-sm opacity-70 mb-6">
+            You are signed in with an Individual account. Sign in to a Team
+            Workspace to manage collaborative projects and team members, or
+            continue to your Individual Stats &amp; Practice Dashboard.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <button
+              type="button"
+              onClick={() => navigate("/login")}
+              className="px-5 py-2.5 rounded-full bg-[#17E1FF] text-black font-semibold text-sm hover:opacity-90 transition-opacity"
+            >
+              Team Workspace Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/stats")}
+              className={`px-5 py-2.5 rounded-full border font-semibold text-sm transition-colors ${
+                isDarkMode
+                  ? "border-white/15 hover:bg-white/5"
+                  : "border-[#0B0E11]/15 hover:bg-black/5"
+              }`}
+            >
+              Go to My Stats
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={`min-h-screen font-sans transition-colors duration-500 relative ${
@@ -199,8 +250,7 @@ const Dashboard = () => {
       <div
         className="fixed inset-0 pointer-events-none opacity-[0.03] z-[1]"
         style={{
-          backgroundImage:
-            'url("https://grainy-gradients.vercel.app/noise.svg")',
+          backgroundImage: 'url("/noise.svg")',
         }}
       />
 
@@ -613,10 +663,17 @@ const Dashboard = () => {
             <motion.div
               variants={itemVariants}
               ref={activeTeamRef}
-              className="lg:col-span-4 lg:h-[520px]"
+              className="lg:col-span-4 lg:h-[520px] flex flex-col gap-3"
             >
+              <button
+                type="button"
+                onClick={() => setShowInvitationsModal(true)}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#17E1FF]/15 border border-[#17E1FF]/30 text-[#17E1FF] hover:bg-[#17E1FF] hover:text-black transition-colors text-xs font-mono uppercase tracking-wider font-bold"
+              >
+                + Invite Workspace Members
+              </button>
               <ActiveMember
-                className="h-full"
+                className="flex-1 min-h-0"
                 onClick={() => navigate("/active-members")}
               />
             </motion.div>
@@ -842,6 +899,12 @@ const Dashboard = () => {
           </div>
         </motion.div>
       </motion.main>
+      <TeamInvitationsModal
+        teamName={user?.teamName}
+        isOpen={showInvitationsModal}
+        onClose={() => setShowInvitationsModal(false)}
+        isDarkMode={isDarkMode}
+      />
     </div>
   );
 };

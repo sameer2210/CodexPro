@@ -3,7 +3,7 @@ import {
   createSelector,
   createSlice,
 } from "@reduxjs/toolkit";
-import api from "../../api/config";
+import api, { getTeamToken } from "../../api/config";
 import { dashboardService } from "../../services/dashboardService";
 
 const buildDashboardStats = (projects) => {
@@ -66,6 +66,7 @@ export const fetchDashboardData = createAsyncThunk(
   },
   {
     condition: (_, { getState }) => {
+      if (!getTeamToken()) return false;
       const { projects } = getState();
       if (projects.isLoading) return false;
       const now = Date.now();

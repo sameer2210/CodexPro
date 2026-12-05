@@ -2,13 +2,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, Eye, EyeOff, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import api from "../../api/config";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { HUDLabel, LEDIndicator } from "../../components/background/HUD";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { notify } from "../../lib/notify";
 import { useAppDispatch } from "../../store/hooks";
-import { clearError, registerUser } from "../../store/slices/authSlice";
+import { clearError, registerUser, setTeamSession } from "../../store/slices/authSlice";
 
 const Register = () => {
   const navigate = useNavigate();
@@ -41,7 +42,8 @@ const Register = () => {
   // Team registration state
   const [formData, setFormData] = useState({
     teamName: "",
-    username: "",
+    adminName: "",
+    adminEmail: "",
     password: "",
   });
 
@@ -74,7 +76,7 @@ const Register = () => {
       setGoogleSubmitting(false);
       if (result.success) {
         notify("Registered with Google", "success");
-        navigate("/dashboard");
+        navigate("/stats");
         return;
       }
       const msg = result.message || "Google sign-in failed";
@@ -87,6 +89,41 @@ const Register = () => {
   const handleGoogleError = useCallback((message) => {
     setError(message);
   }, []);
+
+  const handleTeamGoogleCredential = useCallback(
+    async (credential) => {
+      if (googleSubmitting) return;
+      const trimmedTeam = (formData.teamName || "").trim();
+      if (!trimmedTeam || trimmedTeam.length < 3) {
+        setError("Enter a Team Name (at least 3 characters) before signing up with Google.");
+        return;
+      }
+      setGoogleSubmitting(true);
+      setError(null);
+      try {
+        const res = await api.post("/auth/google", {
+          credential,
+          teamName: trimmedTeam,
+          action: "register",
+        });
+        if (res.data?.token && res.data?.user) {
+          dispatch(setTeamSession({ user: res.data.user, token: res.data.token }));
+          notify("Team Workspace created with Google", "success");
+          navigate("/dashboard");
+          return;
+        }
+        setError(res.data?.message || "Google workspace registration failed");
+      } catch (err) {
+        const msg =
+          err.response?.data?.message || "Google workspace registration failed";
+        setError(msg);
+        notify(msg, "error");
+      } finally {
+        setGoogleSubmitting(false);
+      }
+    },
+    [dispatch, formData.teamName, googleSubmitting, navigate],
+  );
 
   const onIndividualChange = (field) => (e) =>
     setIndividualForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -138,7 +175,7 @@ const Register = () => {
         return;
       }
       notify("Account created.", "success");
-      navigate("/dashboard");
+      navigate("/stats");
       return;
     }
     if (result.needsVerification) {
@@ -161,7 +198,7 @@ const Register = () => {
     setSubmitting(false);
     if (result.success) {
       notify("Email verified! Welcome to CodeX.", "success");
-      navigate("/dashboard");
+      navigate("/stats");
       return;
     }
     const msg = result.message || "OTP verification failed";
@@ -196,11 +233,12 @@ const Register = () => {
 
   const handleTeamSubmit = async (e) => {
     e.preventDefault();
-    const trimmedUsername = (formData.username || "").trim();
+    const trimmedAdminName = (formData.adminName || "").trim();
+    const trimmedAdminEmail = (formData.adminEmail || "").trim().toLowerCase();
     const trimmedTeamName = (formData.teamName || "").trim();
 
-    if (!trimmedUsername || !trimmedTeamName || !formData.password) {
-      setError("Missing mandatory team registration fields.");
+    if (!trimmedAdminName || !trimmedAdminEmail || !trimmedTeamName || !formData.password) {
+      setError("Team name, admin name, admin email, and password are required.");
       return;
     }
 
@@ -209,9 +247,10 @@ const Register = () => {
       setError(null);
       const result = await dispatch(
         registerUser({
-          ...formData,
-          username: trimmedUsername,
           teamName: trimmedTeamName,
+          adminName: trimmedAdminName,
+          adminEmail: trimmedAdminEmail,
+          password: formData.password,
         }),
       );
       if (registerUser.fulfilled.match(result)) {
@@ -544,26 +583,7 @@ const Register = () => {
               </>
             )
           ) : (
-            <form onSubmit={handleTeamSubmit} className="space-y-6">
-              <label className="block">
-                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                  Username*
-                </span>
-                <input
-                  type="text"
-                  name="username"
-                  value={formData.username}
-                  onChange={handleTeamChange}
-                  autoComplete="username"
-                  required
-                  disabled={busy}
-                  placeholder="Your username"
-                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                  }`}
-                />
-              </label>
-
+            <form onSubmit={handleTeamSubmit} className="space-y-5">
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
                   Team Name*
@@ -576,7 +596,45 @@ const Register = () => {
                   autoComplete="organization"
                   required
                   disabled={busy}
-                  placeholder="Enter team name"
+                  placeholder="Enter workspace name"
+                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                  }`}
+                />
+              </label>
+
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                  Admin Name*
+                </span>
+                <input
+                  type="text"
+                  name="adminName"
+                  value={formData.adminName}
+                  onChange={handleTeamChange}
+                  autoComplete="name"
+                  required
+                  disabled={busy}
+                  placeholder="Workspace admin name"
+                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                  }`}
+                />
+              </label>
+
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                  Admin Email*
+                </span>
+                <input
+                  type="email"
+                  name="adminEmail"
+                  value={formData.adminEmail}
+                  onChange={handleTeamChange}
+                  autoComplete="email"
+                  required
+                  disabled={busy}
+                  placeholder="admin@example.com"
                   className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
                     isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                   }`}
@@ -620,6 +678,25 @@ const Register = () => {
                 {busy ? "Creating Team…" : "Create Team Workspace"}
                 {!busy && <ChevronRight size={16} />}
               </button>
+
+              <div className="my-4 flex items-center gap-3">
+                <div
+                  className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
+                />
+                <span className="font-mono text-[10px] uppercase opacity-40">
+                  or create workspace with google
+                </span>
+                <div
+                  className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
+                />
+              </div>
+
+              <GoogleSignInButton
+                onCredential={handleTeamGoogleCredential}
+                onError={handleGoogleError}
+                disabled={busy}
+                text="signup_with"
+              />
             </form>
           )}
 

@@ -10,44 +10,56 @@ const teamInvitationSchema = new Schema(
       required: true,
       index: true,
     },
-    inviterId: {
-      type: Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
-    inviteeEmail: {
+    teamName: {
       type: String,
       required: true,
       lowercase: true,
       trim: true,
       index: true,
     },
-    inviteeUserId: {
+    inviterId: {
       type: Schema.Types.ObjectId,
-      ref: "User",
+      default: null,
+    },
+    inviterName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    inviteeEmail: {
+      type: String,
+      lowercase: true,
+      trim: true,
       default: null,
       index: true,
     },
     role: {
       type: String,
-      enum: ["admin", "moderator", "member"],
+      enum: ["moderator", "member"],
       default: "member",
     },
     status: {
       type: String,
-      enum: ["pending", "accepted", "rejected", "expired"],
+      enum: ["pending", "accepted", "revoked", "expired"],
       default: "pending",
       index: true,
     },
-    token: {
+    tokenHash: {
       type: String,
       required: true,
       unique: true,
     },
+    acceptedBy: {
+      type: String,
+      default: null,
+    },
+    acceptedAt: {
+      type: Date,
+      default: null,
+    },
     expiresAt: {
       type: Date,
       required: true,
-      index: true,
     },
   },
   { timestamps: true },

@@ -1,7 +1,7 @@
 //authSlice.js
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { REHYDRATE } from "redux-persist";
-import api from "../../api/config";
+import api, { clearTeamSession } from "../../api/config";
 
 // Async thunks
 export const loginUser = createAsyncThunk(
@@ -52,7 +52,7 @@ const getInitialAuthState = () => {
   try {
     const tokenData = JSON.parse(atob(token.split(".")[1]));
     if (tokenData.exp < Date.now() / 1000) {
-      localStorage.clear();
+      clearTeamSession();
       return {
         user: { username: null, teamName: null },
         token: null,
@@ -68,7 +68,7 @@ const getInitialAuthState = () => {
       isAuthenticated: true,
     };
   } catch {
-    localStorage.clear();
+    clearTeamSession();
     return {
       user: { username: null, teamName: null },
       token: null,
@@ -85,12 +85,29 @@ const authSlice = createSlice({
     error: null,
   },
   reducers: {
+    setTeamSession: (state, action) => {
+      const { user, token } = action.payload || {};
+      if (token) {
+        localStorage.setItem("codex_token", token);
+      }
+      if (user?.teamName) {
+        localStorage.setItem("codex_team", user.teamName);
+      }
+      if (user?.username || user?.adminName) {
+        localStorage.setItem("codex_username", user.username || user.adminName);
+      }
+      state.user = user || state.user;
+      state.token = token || state.token;
+      state.isAuthenticated = !!token;
+      state.error = null;
+      state.isLoading = false;
+    },
     logout: (state) => {
       state.user = { username: null, teamName: null };
       state.token = null;
       state.isAuthenticated = false;
       state.error = null;
-      localStorage.clear();
+      clearTeamSession();
     },
     clearError: (state) => {
       state.error = null;
@@ -131,5 +148,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { logout, clearError } = authSlice.actions;
+export const { setTeamSession, logout, clearError } = authSlice.actions;
 export default authSlice.reducer;

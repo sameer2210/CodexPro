@@ -8,13 +8,72 @@ import EmailVerification from "../modules/identity/models/emailVerification.mode
 import User from "../models/user.js";
 import config from "../config/config.js";
 
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+function getSmtpConfig() {
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+  const pass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
+  const host = process.env.SMTP_HOST;
+  const port = process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 587;
+  const secure = process.env.SMTP_SECURE === "true" || port === 465;
+  const from = process.env.SMTP_FROM || process.env.EMAIL_FROM || user;
+
+  if (!user || !pass) return null;
+
+  if (host) {
+    return {
+      from,
+      transportOptions: {
+        host,
+        port,
+        secure,
+        auth: { user, pass },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
+      },
+    };
+  }
+
+  return {
+    from,
+    transportOptions: {
+      service: "gmail",
+      auth: { user, pass },
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
+    },
+  };
+}
+
+export async function sendOTPEmail(email, otp) {
+  const smtpConfig = getSmtpConfig();
+  if (!smtpConfig) {
+    console.warn(
+      "[Email] SMTP credentials are not configured; verification email was not sent.",
+    );
+    return { delivered: false, reason: "SMTP_NOT_CONFIGURED" };
+  }
+
+  try {
+    const transporter = nodemailer.createTransport(smtpConfig.transportOptions);
+    const mailOptions = {
+      from: smtpConfig.from,
+      to: email,
+      subject: "Your OTP for CodeX Verification",
+      text: `Your CodeX verification OTP is: ${otp}. It is valid for 10 minutes.`,
+      html: `<p>Your CodeX verification OTP is: <strong>${otp}</strong>. It is valid for 10 minutes.</p>`,
+    };
+    await transporter.sendMail(mailOptions);
+    return { delivered: true };
+  } catch (err) {
+    console.error("[Email] SMTP delivery failed:", err.message);
+    return {
+      delivered: false,
+      reason: "SMTP_DELIVERY_FAILED",
+      error: err.message,
+    };
+  }
+}
 
 const OTP_RATE_LIMIT = {
   windowMs: 10 * 60 * 1000,
@@ -33,24 +92,6 @@ export function hashVerificationOTP(email, otp) {
     .createHash("sha256")
     .update(`${normalizedEmail}:${String(otp).trim()}`)
     .digest("hex");
-}
-
-async function sendOTPEmail(email, otp) {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    console.log(
-      `[DEV MODE] Verification email delivery is not configured (SMTP credentials missing for ${email})`,
-    );
-    return { delivered: false };
-  }
-  const mailOptions = {
-    from: process.env.EMAIL_USER,
-    to: email,
-    subject: "Your OTP for CodeX Verification",
-    text: `Your OTP code is: ${otp}. It is valid for 10 minutes.`,
-    html: `<p>Your OTP code is: <strong>${otp}</strong>. It is valid for 10 minutes.</p>`,
-  };
-  await transporter.sendMail(mailOptions);
-  return { delivered: true };
 }
 
 export async function issueEmailVerificationOTP(email, userId = null) {
@@ -75,7 +116,11 @@ export async function issueEmailVerificationOTP(email, userId = null) {
   });
 
   const delivery = await sendOTPEmail(normalizedEmail, otp);
-  return { delivered: delivery.delivered, expiresAt };
+  return {
+    delivered: delivery.delivered,
+    reason: delivery.reason || null,
+    expiresAt,
+  };
 }
 
 export const requestEmailVerificationOTP = async (req, res) => {
@@ -123,17 +168,27 @@ export const requestEmailVerificationOTP = async (req, res) => {
       });
     }
 
-    const { delivered } = await issueEmailVerificationOTP(
+    const { delivered, reason } = await issueEmailVerificationOTP(
       normalizedEmail,
       user._id,
     );
 
+    if (!delivered) {
+      return res.status(503).json({
+        success: false,
+        emailDelivered: false,
+        code: reason || "SMTP_DELIVERY_FAILED",
+        message:
+          reason === "SMTP_NOT_CONFIGURED"
+            ? "Email delivery is not configured on the server. Please configure SMTP credentials."
+            : "Failed to deliver verification email. Please try again later.",
+      });
+    }
+
     res.status(200).json({
       success: true,
-      emailDelivered: delivered,
-      message: delivered
-        ? "OTP sent to email"
-        : "Verification OTP generated (SMTP email delivery is not configured in this environment)",
+      emailDelivered: true,
+      message: "OTP sent to email",
     });
   } catch (error) {
     console.error("Error in requestEmailVerificationOTP:", error);

@@ -155,7 +155,7 @@ const Meeting = () => {
         className="fixed inset-0 pointer-events-none opacity-[0.03] z-[1]"
         style={{
           backgroundImage:
-            'url("https://grainy-gradients.vercel.app/noise.svg")',
+            'url("/noise.svg")',
         }}
       />
       <div

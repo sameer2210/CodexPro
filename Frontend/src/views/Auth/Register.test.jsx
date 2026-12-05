@@ -136,7 +136,7 @@ describe("Unified Register", () => {
     await waitFor(() =>
       expect(verifyEmailOtp).toHaveBeenCalledWith("alice@example.com", "123456"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/stats"));
   });
 
   it("renders Google Sign-In button and routes to /dashboard on success", async () => {
@@ -150,6 +150,6 @@ describe("Unified Register", () => {
     await waitFor(() =>
       expect(loginWithGoogle).toHaveBeenCalledWith("mock-google-token"),
     );
-    expect(navigate).toHaveBeenCalledWith("/dashboard");
+    expect(navigate).toHaveBeenCalledWith("/stats");
   });
 });

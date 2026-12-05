@@ -2,13 +2,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, CornerDownRight, Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import api from "../../api/config";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { HUDLabel, LEDIndicator } from "../../components/background/HUD";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { notify } from "../../lib/notify";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import { clearError, loginUser } from "../../store/slices/authSlice";
+import { clearError, loginUser, setTeamSession } from "../../store/slices/authSlice";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -69,9 +70,14 @@ const Login = () => {
   }, [resendCooldown]);
 
   useEffect(() => {
+    const hasTeamToken = !!localStorage.getItem("codex_token");
     const hasAcademyToken = !!localStorage.getItem("academy_token");
-    if ((isAuthenticated || hasAcademyToken) && location.pathname === "/login") {
-      navigate("/dashboard", { replace: true });
+    if (location.pathname === "/login") {
+      if (isAuthenticated || hasTeamToken) {
+        navigate("/dashboard", { replace: true });
+      } else if (hasAcademyToken) {
+        navigate("/stats", { replace: true });
+      }
     }
   }, [isAuthenticated, navigate, location.pathname]);
 
@@ -85,7 +91,7 @@ const Login = () => {
       setGoogleSubmitting(false);
       if (result.success) {
         notify("Signed in with Google", "success");
-        navigate("/dashboard");
+        navigate("/stats");
         return;
       }
       const msg = result.message || "Google sign-in failed";
@@ -98,6 +104,36 @@ const Login = () => {
   const handleGoogleError = useCallback((message) => {
     setLocalError(message);
   }, []);
+
+  const handleTeamGoogleCredential = useCallback(
+    async (credential) => {
+      if (googleSubmitting) return;
+      setGoogleSubmitting(true);
+      setLocalError(null);
+      try {
+        const res = await api.post("/auth/google", {
+          credential,
+          teamName: (formData.teamName || "").trim() || undefined,
+          action: "login",
+        });
+        if (res.data?.token && res.data?.user) {
+          dispatch(setTeamSession({ user: res.data.user, token: res.data.token }));
+          notify("Signed in to Team Workspace with Google", "success");
+          navigate("/dashboard");
+          return;
+        }
+        setLocalError(res.data?.message || "Google workspace login failed");
+      } catch (err) {
+        const msg =
+          err.response?.data?.message || "Google workspace login failed";
+        setLocalError(msg);
+        notify(msg, "error");
+      } finally {
+        setGoogleSubmitting(false);
+      }
+    },
+    [dispatch, formData.teamName, googleSubmitting, navigate],
+  );
 
   const handleIndividualSubmit = async (e) => {
     e.preventDefault();
@@ -117,7 +153,7 @@ const Login = () => {
 
     if (result.success) {
       notify("Login successful", "success");
-      navigate("/dashboard");
+      navigate("/stats");
       return;
     }
     if (result.needsVerification) {
@@ -145,7 +181,7 @@ const Login = () => {
     setIndividualSubmitting(false);
     if (result.success) {
       notify("Email verified and signed in", "success");
-      navigate("/dashboard");
+      navigate("/stats");
       return;
     }
     const msg = result.message || "OTP verification failed";
@@ -542,7 +578,7 @@ const Login = () => {
             >
               <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                  Username*
+                  Admin Email or Username*
                 </span>
                 <input
                   type="text"
@@ -552,7 +588,7 @@ const Login = () => {
                   autoComplete="username"
                   required
                   disabled={isLoading}
-                  placeholder="Enter your username"
+                  placeholder="admin@example.com or username"
                   className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
                     isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                   }`}
@@ -616,6 +652,25 @@ const Login = () => {
                 {isLoading ? "Processing..." : "Confirm Team Access"}
                 {!isLoading && <ChevronRight size={16} />}
               </button>
+
+              <div className="my-4 flex items-center gap-3">
+                <div
+                  className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
+                />
+                <span className="font-mono text-[10px] uppercase opacity-40">
+                  or team admin google
+                </span>
+                <div
+                  className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
+                />
+              </div>
+
+              <GoogleSignInButton
+                onCredential={handleTeamGoogleCredential}
+                onError={handleGoogleError}
+                disabled={isLoading}
+                text="signin_with"
+              />
             </form>
           )}
 

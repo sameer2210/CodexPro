@@ -6,6 +6,24 @@ const memberSchema = new mongoose.Schema({
     required: true,
     trim: true,
   },
+  adminName: {
+    type: String,
+    trim: true,
+  },
+  email: {
+    type: String,
+    trim: true,
+    lowercase: true,
+  },
+  googleId: {
+    type: String,
+    sparse: true,
+  },
+  role: {
+    type: String,
+    enum: ["admin", "moderator", "member"],
+    default: "member",
+  },
   isAdmin: {
     type: Boolean,
     default: false,
@@ -32,9 +50,18 @@ const teamSchema = new mongoose.Schema({
     trim: true,
     lowercase: true,
   },
+  adminName: {
+    type: String,
+    trim: true,
+  },
+  adminEmail: {
+    type: String,
+    trim: true,
+    lowercase: true,
+  },
   password: {
     type: String,
-    required: true,
+    required: false,
   },
   members: [memberSchema],
   createdAt: {

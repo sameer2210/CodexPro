@@ -1,31 +1,38 @@
 import authService from "../services/auth.service.js";
+import validator from "validator";
 
 class AuthController {
-  // Register new team
+  // Register new team workspace
   async register(req, res) {
     try {
-      const { teamName, username, password } = req.body;
+      const { teamName, adminName, adminEmail, username, password } = req.body;
+      const resolvedName = (adminName || username || "").trim();
 
-      // Validation
-      if (!teamName || !username || !password) {
+      if (!teamName || !resolvedName || !password) {
         return res.status(400).json({
           success: false,
-          message: "Team name, username, and password are required",
+          message: "Team name, admin name, and password are required",
         });
       }
 
-      // Additional validation
-      if (teamName.length < 3) {
+      if (teamName.trim().length < 3) {
         return res.status(400).json({
           success: false,
           message: "Team name must be at least 3 characters long",
         });
       }
 
-      if (username.length < 2) {
+      if (resolvedName.length < 2) {
         return res.status(400).json({
           success: false,
           message: "Username must be at least 2 characters long",
+        });
+      }
+
+      if (adminEmail && !validator.isEmail(String(adminEmail).trim())) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid admin email format",
         });
       }
 
@@ -36,16 +43,19 @@ class AuthController {
         });
       }
 
-      const result = await authService.registerTeam(
+      const result = await authService.registerTeam({
         teamName,
-        username,
+        adminName: resolvedName,
+        adminEmail: adminEmail ? String(adminEmail).trim().toLowerCase() : null,
         password,
-      );
+      });
 
       res.status(201).json({
         success: true,
         message: result.message,
         teamName: result.teamName,
+        adminName: result.adminName,
+        adminEmail: result.adminEmail,
       });
     } catch (error) {
       console.error("Registration error:", error.message);
@@ -56,20 +66,20 @@ class AuthController {
     }
   }
 
-  // Login user
+  // Login user (supports email or username)
   async login(req, res) {
     try {
-      const { teamName, username, password } = req.body;
+      const { teamName, email, username, password } = req.body;
+      const identifier = (email || username || "").trim();
 
-      // Validation
-      if (!teamName || !username || !password) {
+      if (!teamName || !identifier || !password) {
         return res.status(400).json({
           success: false,
-          message: "Team name, username, and password are required",
+          message: "Team name, email or username, and password are required",
         });
       }
 
-      const result = await authService.loginUser(teamName, username, password);
+      const result = await authService.loginUser(teamName, identifier, password);
 
       res.json({
         success: true,
@@ -86,23 +96,171 @@ class AuthController {
     }
   }
 
+  // Google Sign-In / Sign-Up for Team Workspace
+  async googleAuth(req, res) {
+    try {
+      const { credential, teamName, action } = req.body;
+      const result = await authService.googleAuthTeam({
+        credential,
+        teamName,
+        action: action === "register" ? "register" : "login",
+      });
+
+      res.status(200).json({
+        success: true,
+        message: "Google workspace authentication successful",
+        token: result.token,
+        user: result.user,
+      });
+    } catch (error) {
+      res.status(error.statusCode || 401).json({
+        success: false,
+        message: error.message || "Google workspace authentication failed",
+      });
+    }
+  }
+
+  // Create shareable workspace invitation (Admin only)
+  async createInvitation(req, res) {
+    try {
+      const { teamName } = req.params;
+      const { inviteeEmail, role } = req.body;
+
+      if (inviteeEmail && !validator.isEmail(String(inviteeEmail).trim())) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid invitee email format",
+        });
+      }
+
+      const { invitation, rawToken } = await authService.createInvitation({
+        teamName,
+        inviterUsername: req.user.username,
+        inviterId: req.user.memberId || null,
+        inviteeEmail,
+        role: role || "member",
+      });
+
+      const frontendBase =
+        process.env.FRONTEND_URLS?.split(",")[0]?.trim() ||
+        "http://localhost:5173";
+      const inviteUrl = `${frontendBase.replace(/\/+$/, "")}/invite/${rawToken}`;
+
+      res.status(201).json({
+        success: true,
+        message: "Invitation created successfully",
+        invitation,
+        inviteToken: rawToken,
+        inviteUrl,
+      });
+    } catch (error) {
+      res.status(error.statusCode || 400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  // List workspace invitations (Admin only)
+  async listInvitations(req, res) {
+    try {
+      const { teamName } = req.params;
+      const invitations = await authService.listInvitations(teamName);
+      res.json({
+        success: true,
+        invitations,
+      });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  // Revoke workspace invitation (Admin only)
+  async revokeInvitation(req, res) {
+    try {
+      const { teamName, invitationId } = req.params;
+      const result = await authService.revokeInvitation(teamName, invitationId);
+      res.json({
+        success: true,
+        message: "Invitation revoked successfully",
+        invitation: result,
+      });
+    } catch (error) {
+      res.status(error.statusCode || 400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  // Preview invitation (Public)
+  async getInvitationPreview(req, res) {
+    try {
+      const { token } = req.params;
+      const invitation = await authService.getInvitationPreview(token);
+      res.json({
+        success: true,
+        invitation,
+      });
+    } catch (error) {
+      res.status(error.statusCode || 404).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
+  // Accept invitation (Public)
+  async acceptInvitation(req, res) {
+    try {
+      const { token } = req.params;
+      const { name, email } = req.body;
+
+      if (!name || !email || !validator.isEmail(String(email).trim())) {
+        return res.status(400).json({
+          success: false,
+          message: "Valid name and email are required to accept an invitation",
+        });
+      }
+
+      const result = await authService.acceptInvitation({
+        rawToken: token,
+        name,
+        email,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: "Invitation accepted successfully",
+        token: result.token,
+        user: result.user,
+      });
+    } catch (error) {
+      res.status(error.statusCode || 400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+  }
+
   // Get team members
   async getTeamMembers(req, res) {
     try {
       const { teamName } = req.params;
-
       if (!teamName) {
         return res.status(400).json({
           success: false,
           message: "Team name is required",
         });
       }
-
       const result = await authService.getTeamMembers(teamName);
-
       res.json({
         success: true,
         teamName: result.teamName,
+        adminName: result.adminName,
         members: result.members,
         totalMembers: result.totalMembers,
       });
@@ -124,7 +282,6 @@ class AuthController {
       const paramTeam = teamName.toLowerCase();
       const paramUser = username.toLowerCase();
 
-      // Verify user has access to this team
       if (
         req.user.teamName.toLowerCase() !== paramTeam ||
         req.user.username.toLowerCase() !== paramUser
@@ -154,10 +311,9 @@ class AuthController {
     }
   }
 
-  // Verify token (middleware endpoint)
+  // Verify token
   async verifyToken(req, res) {
     try {
-      // Token is already verified by middleware, just return user info
       res.json({
         success: true,
         user: {
@@ -175,14 +331,11 @@ class AuthController {
     }
   }
 
-  // Logout (client-side token removal, but useful for activity tracking)
+  // Logout
   async logout(req, res) {
     try {
       const { teamName, username } = req.user;
-
-      // Update member activity to inactive
       await authService.updateMemberActivity(teamName, username, false);
-
       res.json({
         success: true,
         message: "Logged out successfully",
@@ -195,6 +348,7 @@ class AuthController {
       });
     }
   }
+
   async getTeamMessages(req, res) {
     try {
       const { teamName } = req.params;
