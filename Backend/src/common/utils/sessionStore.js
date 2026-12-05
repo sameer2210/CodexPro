@@ -82,16 +82,12 @@ export class SessionStore {
       // Fall through to MongoDB revocation check
     }
 
-    try {
-      const tokenHash = tokenService.hashToken(token);
-      const revoked = await RevokedToken.exists({
-        tokenHash,
-        expiresAt: { $gt: new Date() },
-      });
-      return !!revoked;
-    } catch (e) {
-      return false;
-    }
+    const tokenHash = tokenService.hashToken(token);
+    const revoked = await RevokedToken.exists({
+      tokenHash,
+      expiresAt: { $gt: new Date() },
+    });
+    return !!revoked;
   }
 
   async blockToken(token, expiresInSeconds = 86400, userId = null) {

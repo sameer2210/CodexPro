@@ -5,6 +5,7 @@ import {
   Cog6ToothIcon,
   CpuChipIcon,
   FolderIcon,
+  GlobeAltIcon,
   QuestionMarkCircleIcon,
   ShieldCheckIcon,
   SparklesIcon,
@@ -66,6 +67,7 @@ const Sidebar = ({
 
   const navItems = [
     { name: "Dashboard", path: "/dashboard", icon: Squares2X2Icon },
+    { name: "Explore", path: "/homepage", icon: GlobeAltIcon },
     { name: "Stats", path: "/stats", icon: TrophyIcon },
     { name: "Projects", path: "/projects", icon: FolderIcon },
     { name: "Problems", path: "/problems", icon: CodeBracketIcon },

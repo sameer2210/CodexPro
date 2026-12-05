@@ -12,8 +12,6 @@ import { useAppSelector } from "../store/hooks";
 // Lazy load components for performance
 const Login = lazy(() => import("../views/Auth/Login"));
 const Register = lazy(() => import("../views/Auth/Register"));
-const AcademyLogin = lazy(() => import("../views/Auth/AcademyLogin"));
-const AcademyRegister = lazy(() => import("../views/Auth/AcademyRegister"));
 const ForgotPassword = lazy(() => import("../components/auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../components/auth/ResetPassword"));
 
@@ -120,15 +118,10 @@ const PublicRoute = () => {
   const teamToken = localStorage.getItem("codex_token");
   const academyToken = localStorage.getItem("academy_token");
   const path = window.location.pathname;
-  const isAcademyAuthPage = path.startsWith("/academy/");
 
-  if (isAcademyAuthPage && academyToken) {
-    return <Navigate to="/homepage" replace />;
-  }
   if (
-    !isAcademyAuthPage &&
     (path === "/login" || path === "/register") &&
-    (reduxIsAuth || teamToken)
+    (reduxIsAuth || teamToken || academyToken)
   ) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -147,8 +140,14 @@ const Routes = () => {
             </Route>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
-            <Route path="/academy/login" element={<AcademyLogin />} />
-            <Route path="/academy/register" element={<AcademyRegister />} />
+            <Route
+              path="/academy/login"
+              element={<Navigate to="/login" replace />}
+            />
+            <Route
+              path="/academy/register"
+              element={<Navigate to="/register" replace />}
+            />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
           </Route>

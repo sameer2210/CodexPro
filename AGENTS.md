@@ -4,12 +4,20 @@
 Evolve the existing CodeX product into a secure, reliable, student-first platform for DSA/System Design learning, collaborative coding, AI mentorship, and trustworthy competition. Improve learning outcomes and reliability rather than maximizing feature count.
 
 ## Required task startup
-1. Inspect `git status`, current branch, uncommitted changes, and repository root. Preserve user work.
-2. Read `CodeX_OS/README.md`, this file, and the relevant `docs/`, `planning/`, and `ai/` entries **before** editing application code.
-3. Inspect actual files, manifests, lockfiles, imports, routes, middleware, controllers/services, models, socket events, tests, and scripts. Do not treat a tree/report as source-code verification.
-4. Classify important findings as **Verified**, **Reported**, **Inferred**, **Proposed**, **Implemented**, **Deferred**, **Blocked**, or **Unknown**.
-5. Write acceptance criteria and a proportionate plan before substantial changes.
-6. Preserve dual auth (team `/api/auth` vs user `/api/user`) unless an ADR supersedes it. Prefer fixing imports/contracts over moving files. Reuse `components/ui/*` and the canonical axios instance in `api/config.jsx`.
+Before starting repository analysis, planning, or coding, every AI agent **must** follow this sequence:
+1. Read root `AGENTS.md` / `agent.md` (if present).
+2. Read `CodeX_OS/README.md` and all applicable `CodeX_OS/docs/`, `CodeX_OS/planning/`, and `CodeX_OS/ai/` instructions.
+3. Read relevant architecture, security, testing, and API decision documents.
+4. Inspect `git status`, current branch, `HEAD`, and uncommitted changes. Preserve user work.
+5. Inspect actual files, manifests, lockfiles, imports, routes, middleware, controllers/services, models, socket events, tests, and scripts. Do not treat a tree/report as source-code verification.
+6. Perform a read-only impact analysis and classify findings as **Verified**, **Reported**, **Inferred**, **Proposed**, **Implemented**, **Deferred**, **Blocked**, or **Unknown**.
+7. Create or update an implementation plan with acceptance criteria for substantial tasks.
+8. Identify affected modules, dependencies, API contracts, security risks, and regression risks.
+9. Implement only after the task has been authorized.
+10. Run relevant tests, lint, typecheck, and build.
+11. Update documentation and implementation reports.
+
+Preserve dual auth (team `/api/auth` vs user `/api/user`) unless an ADR supersedes it. Prefer fixing imports/contracts over moving files. Reuse `components/ui/*` and the canonical axios instance in `api/config.jsx`.
 
 ## Source-of-truth hierarchy
 - Explicit user-approved requirements and safety constraints.

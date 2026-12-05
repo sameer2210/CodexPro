@@ -4,6 +4,9 @@ import { MemoryRouter } from "react-router-dom";
 
 const dispatch = vi.fn();
 const navigate = vi.fn();
+const register = vi.fn();
+const verifyEmailOtp = vi.fn();
+const resendVerificationOtp = vi.fn();
 const loginWithGoogle = vi.fn();
 
 vi.mock("../../store/hooks", () => ({
@@ -12,7 +15,11 @@ vi.mock("../../store/hooks", () => ({
 
 vi.mock("../../context/AuthContext", () => ({
   useAuth: () => ({
+    register,
+    verifyEmailOtp,
+    resendVerificationOtp,
     loginWithGoogle,
+    isLoading: false,
   }),
 }));
 
@@ -57,14 +64,82 @@ vi.mock("../../store/slices/authSlice", () => ({
 
 import Register from "./Register";
 
-describe("Team Register", () => {
+describe("Unified Register", () => {
   beforeEach(() => {
     dispatch.mockReset();
     navigate.mockReset();
+    register.mockReset();
+    verifyEmailOtp.mockReset();
+    resendVerificationOtp.mockReset();
     loginWithGoogle.mockReset();
   });
 
-  it("renders Google Sign-In button and routes to /homepage on success", async () => {
+  it("requires matching passwords in Individual Account mode", async () => {
+    render(
+      <MemoryRouter>
+        <Register />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByPlaceholderText("Your name"), {
+      target: { value: "Alice" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
+      target: { value: "alice@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("At least 6 characters"), {
+      target: { value: "secret123" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
+      target: { value: "different" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(
+      await screen.findByText(/passwords do not match/i),
+    ).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it("registers individual user and completes OTP verification", async () => {
+    register.mockResolvedValue({
+      success: true,
+      needsVerification: true,
+      email: "alice@example.com",
+      message: "Verification required",
+    });
+    verifyEmailOtp.mockResolvedValue({ success: true });
+
+    render(
+      <MemoryRouter>
+        <Register />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByPlaceholderText("Your name"), {
+      target: { value: "Alice" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
+      target: { value: "alice@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("At least 6 characters"), {
+      target: { value: "secret123" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Re-enter password"), {
+      target: { value: "secret123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /create account/i }));
+
+    expect(await screen.findByPlaceholderText("123456")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("123456"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /verify email/i }));
+    await waitFor(() =>
+      expect(verifyEmailOtp).toHaveBeenCalledWith("alice@example.com", "123456"),
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  it("renders Google Sign-In button and routes to /dashboard on success", async () => {
     loginWithGoogle.mockResolvedValue({ success: true });
     render(
       <MemoryRouter>
@@ -75,6 +150,6 @@ describe("Team Register", () => {
     await waitFor(() =>
       expect(loginWithGoogle).toHaveBeenCalledWith("mock-google-token"),
     );
-    expect(navigate).toHaveBeenCalledWith("/homepage");
+    expect(navigate).toHaveBeenCalledWith("/dashboard");
   });
 });

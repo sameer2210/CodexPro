@@ -1,11 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ChevronRight,
-  CornerDownRight,
-  Eye,
-  EyeOff,
-  UserPlus,
-} from "lucide-react";
+import { ChevronRight, Eye, EyeOff, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
@@ -19,30 +13,68 @@ import { clearError, registerUser } from "../../store/slices/authSlice";
 const Register = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const { isDarkMode } = useTheme();
+  const {
+    register: registerIndividual,
+    verifyEmailOtp,
+    resendVerificationOtp,
+    loginWithGoogle,
+    isLoading: authLoading,
+  } = useAuth();
 
-  // Core state for registration
+  // Auth mode: "individual" (unified user account) | "team" (collaborative workspace)
+  const [authMode, setAuthMode] = useState("individual");
+
+  // Individual registration state
+  const [individualForm, setIndividualForm] = useState({
+    firstName: "",
+    emailId: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const [verificationEmail, setVerificationEmail] = useState(null);
+  const [unverifiedExistingEmail, setUnverifiedExistingEmail] = useState(null);
+  const [otp, setOtp] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [infoMessage, setInfoMessage] = useState(null);
+
+  // Team registration state
   const [formData, setFormData] = useState({
     teamName: "",
     username: "",
     password: "",
   });
+
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const { isDarkMode } = useTheme();
-  const { loginWithGoogle } = useAuth();
+
+  const busy = submitting || authLoading || googleSubmitting;
+
+  useEffect(() => {
+    return () => {
+      dispatch(clearError());
+    };
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const handleGoogleCredential = useCallback(
     async (credential) => {
       if (googleSubmitting) return;
       setGoogleSubmitting(true);
       setError(null);
+      setInfoMessage(null);
       const result = await loginWithGoogle(credential);
       setGoogleSubmitting(false);
       if (result.success) {
         notify("Registered with Google", "success");
-        navigate("/homepage");
+        navigate("/dashboard");
         return;
       }
       const msg = result.message || "Google sign-in failed";
@@ -56,33 +88,125 @@ const Register = () => {
     setError(message);
   }, []);
 
-  // Form handling
-  const handleChange = (e) => {
+  const onIndividualChange = (field) => (e) =>
+    setIndividualForm((prev) => ({ ...prev, [field]: e.target.value }));
+
+  const handleIndividualSubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+
+    const firstName = individualForm.firstName.trim();
+    const emailId = individualForm.emailId.trim().toLowerCase();
+    if (!firstName || firstName.length < 3) {
+      setError("Name must be at least 3 characters.");
+      return;
+    }
+    if (!emailId || !individualForm.password || !individualForm.confirmPassword) {
+      setError("All fields are required.");
+      return;
+    }
+    if (individualForm.password !== individualForm.confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    if (individualForm.password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    setInfoMessage(null);
+    setUnverifiedExistingEmail(null);
+    const result = await registerIndividual({
+      firstName,
+      emailId,
+      password: individualForm.password,
+      confirmPassword: individualForm.confirmPassword,
+    });
+    setSubmitting(false);
+
+    if (result.success) {
+      if (result.needsVerification) {
+        setVerificationEmail(result.email || emailId);
+        setResendCooldown(60);
+        setInfoMessage(
+          result.message ||
+            "Account created. Enter the 6-digit verification OTP to activate your account.",
+        );
+        notify(result.message || "Verification required", "success");
+        return;
+      }
+      notify("Account created.", "success");
+      navigate("/dashboard");
+      return;
+    }
+    if (result.needsVerification) {
+      setUnverifiedExistingEmail(result.email || emailId);
+    }
+    const msg = result.message || "Registration failed";
+    setError(msg);
+    notify(msg, "error");
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError("Please enter the 6-digit verification OTP.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    const result = await verifyEmailOtp(verificationEmail, otp.trim());
+    setSubmitting(false);
+    if (result.success) {
+      notify("Email verified! Welcome to CodeX.", "success");
+      navigate("/dashboard");
+      return;
+    }
+    const msg = result.message || "OTP verification failed";
+    setError(msg);
+    notify(msg, "error");
+  };
+
+  const handleResendOtp = async (targetEmail = verificationEmail) => {
+    if (resendCooldown > 0 || !targetEmail || busy) return;
+    setSubmitting(true);
+    setError(null);
+    const result = await resendVerificationOtp(targetEmail);
+    setSubmitting(false);
+    if (result.success) {
+      setVerificationEmail(targetEmail);
+      setUnverifiedExistingEmail(null);
+      setResendCooldown(60);
+      setInfoMessage(result.message || "Verification OTP requested.");
+      notify(result.message || "Verification OTP requested", "success");
+      return;
+    }
+    const msg = result.message || "Failed to resend OTP";
+    setError(msg);
+    notify(msg, "error");
+  };
+
+  const handleTeamChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (error) setError(null);
   };
-  useEffect(() => {
-    return () => {
-      dispatch(clearError());
-    };
-  }, [dispatch]);
 
-  const handleSubmit = async (e) => {
+  const handleTeamSubmit = async (e) => {
     e.preventDefault();
-
     const trimmedUsername = (formData.username || "").trim();
     const trimmedTeamName = (formData.teamName || "").trim();
 
     if (!trimmedUsername || !trimmedTeamName || !formData.password) {
-      setError("INITIALIZATION FAILED: MISSING MANDATORY PARAMETERS.");
+      setError("Missing mandatory team registration fields.");
       return;
     }
 
     try {
-      setIsLoading(true);
+      setSubmitting(true);
       setError(null);
-
       const result = await dispatch(
         registerUser({
           ...formData,
@@ -90,131 +214,69 @@ const Register = () => {
           teamName: trimmedTeamName,
         }),
       );
-
       if (registerUser.fulfilled.match(result)) {
-        notify("Registration successful", "success");
+        notify("Team registration successful", "success");
         navigate("/login");
       } else {
-        setError(result.payload || "REGISTRATION FAILED");
+        setError(result.payload || "Team registration failed");
       }
     } catch {
-      setError("SYSTEM ERROR. TRY AGAIN.");
+      setError("System error. Try again.");
       notify("Registration failed", "error");
     } finally {
-      setIsLoading(false);
+      setSubmitting(false);
     }
   };
 
-  // Animation Variants
-  const containerVariants = {
-    initial: { opacity: 0 },
-    animate: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1, delayChildren: 0.2 },
-    },
-  };
-
-  const itemVariants = {
-    initial: { opacity: 0, y: 20 },
-    animate: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] },
-    },
-  };
-
-  const lineVariants = {
-    initial: { scaleX: 0 },
-    animate: {
-      scaleX: 1,
-      transition: { duration: 1.2, ease: [0.22, 1, 0.36, 1] },
-    },
+  const switchMode = (mode) => {
+    setAuthMode(mode);
+    setError(null);
+    setInfoMessage(null);
+    setVerificationEmail(null);
+    setUnverifiedExistingEmail(null);
+    setOtp("");
   };
 
   return (
     <div
-      className={`relative min-h-screen w-full flex flex-col overflow-hidden transition-colors duration-500 font-['Inter',_sans-serif] selection:bg-[#17E1FF] selection:text-black ${
+      className={`relative min-h-screen w-full overflow-hidden flex flex-col justify-between font-sans selection:bg-[#17E1FF] selection:text-black ${
         isDarkMode
           ? "bg-[#0B0E11] text-[#E6E8E5]"
-          : "bg-[#F4F6F5] text-[#10120F]"
+          : "bg-[#F4F5F3] text-[#0B0E11]"
       }`}
     >
-      {/* Background Layering (Landing Style) */}
-      <div
-        className="fixed inset-0 pointer-events-none opacity-[0.03] z-[1]"
-        style={{
-          backgroundImage:
-            'url("https://grainy-gradients.vercel.app/noise.svg")',
-        }}
-      />
-      <div
-        className={`fixed inset-0 pointer-events-none z-[1] ${
-          isDarkMode ? "opacity-[0.03]" : "opacity-[0.02]"
-        }`}
-        style={{
-          backgroundImage: isDarkMode
-            ? "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)"
-            : "linear-gradient(#0B0E11 1px, transparent 1px), linear-gradient(90deg, #0B0E11 1px, transparent 1px)",
-          backgroundSize: "100px 100px",
-        }}
-      />
-      <div className="absolute top-[-15%] right-[-10%] w-[50%] h-[50%] bg-[#17E1FF]/10 blur-[160px] rounded-full pointer-events-none z-[1]" />
-      <div
-        className={`absolute bottom-[-10%] left-[-10%] w-[40%] h-[40%] blur-[140px] rounded-full pointer-events-none z-[1] ${
-          isDarkMode ? "bg-white/5" : "bg-[#0B0E11]/5"
-        }`}
-      />
-
-      {/* Persistent Navigation Header */}
-      <nav className="relative z-50 flex items-center justify-between px-8 py-8 md:px-16">
-        <motion.div
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="flex items-center gap-4 cursor-pointer"
-          onClick={() => navigate("/")}
-        >
-          <div
-            className={`group relative w-10 h-10 flex items-center justify-center rounded-full border overflow-hidden transition-colors ${
-              isDarkMode
-                ? "bg-[#C2CABB]/5 border-[#C2CABB]/10 group-hover:border-[#C2CABB]/30 group-hover:shadow-[0_0_12px_rgba(194,202,187,0.2)]"
-                : "bg-white/90 border-[#0B0E11]/15 group-hover:border-[#0B0E11]/30 group-hover:shadow-[0_0_12px_rgba(11,14,17,0.15)]"
+      <header className="relative z-50 p-6 md:p-8 flex justify-between items-center">
+        <div className="flex items-center gap-4">
+          <LEDIndicator status="online" />
+          <span
+            className={`font-mono text-[10px] tracking-[0.3em] uppercase ${
+              isDarkMode ? "text-white/40" : "text-[#0B0E11]/60"
             }`}
           >
-            <img
-              src="/logo.png"
-              alt="CodeX logo"
-              className="w-12 h-12 object-contain relative z-10"
-              draggable="false"
-            />
-            <div className="absolute inset-0 bg-gradient-to-tr from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-          </div>
-          <h1 className="text-xl font-black tracking-[-0.05em] uppercase">
-            CODEX / SYSTEMS
-          </h1>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          className="hidden md:flex gap-12"
+            CodeX Registration
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className={`font-mono text-[10px] tracking-widest uppercase transition-colors ${
+            isDarkMode
+              ? "text-white/40 hover:text-white"
+              : "text-[#0B0E11]/60 hover:text-[#0B0E11]"
+          }`}
         >
-          <HUDLabel label="SEQUENCE" value="NEW TEAM REGISTRATION" />
-          <HUDLabel label="AUTH_LEVEL" value="USER_LEVEL_01" />
-          <HUDLabel label="ENCRYPTION" value="RSA-4096" />
-        </motion.div>
-      </nav>
+          Back to Home →
+        </button>
+      </header>
 
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-12">
+      <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-12">
         <motion.div
-          variants={containerVariants}
-          initial="initial"
-          animate="animate"
-          className="w-full max-w-2xl"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-xl"
         >
-          {/* Section Header */}
-          <div className="mb-16 space-y-4">
-            <motion.div
-              variants={itemVariants}
+          <div className="mb-10 space-y-3">
+            <div
               className={`inline-flex items-center gap-3 px-4 py-1.5 rounded-full border backdrop-blur-sm ${
                 isDarkMode
                   ? "border-white/10 bg-white/5"
@@ -223,364 +285,376 @@ const Register = () => {
             >
               <LEDIndicator />
               <span
-                className={`text-[12px] font-mono tracking-[0.4em] uppercase ${
+                className={`text-[12px] font-mono tracking-[0.3em] uppercase ${
                   isDarkMode ? "text-white/40" : "text-[#0B0E11]/60"
                 }`}
               >
-                00 / PROTOCOL INITIALIZATION
+                01 / CREATE ACCOUNT
               </span>
-            </motion.div>
-            <motion.h2
-              variants={itemVariants}
-              className="text-5xl md:text-7xl font-black tracking-[-0.03em] uppercase leading-none"
-            >
-              Start your <br />
+            </div>
+            <h1 className="text-4xl md:text-5xl font-black tracking-[-0.03em] uppercase leading-none">
+              Join{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-b from-[#17E1FF] to-[#17E1FF]/40">
-                DOMAIN Legacy
+                CodeX
               </span>
-            </motion.h2>
-            <motion.p
-              variants={itemVariants}
-              className={`max-w-2xl text-sm md:text-base leading-relaxed ${
+            </h1>
+            <p
+              className={`text-sm md:text-base ${
                 isDarkMode ? "text-white/50" : "text-[#0B0E11]/70"
               }`}
             >
-              Create your team workspace by choosing a team name, username, and
-              secure password. You can invite others after registration send
-              them credentials. Already registered? Use the login link below.
-            </motion.p>
+              Create your personal CodeX account or register a collaborative Team Workspace.
+            </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-12">
-            <div className="space-y-16">
-              {/* Username Input */}
-              <motion.div variants={itemVariants} className="relative group">
-                <label
-                  className={`block text-[10px] md:text-[12px] uppercase tracking-[0.2em] font-mono font-bold mb-2 group-focus-within:text-[#17E1FF] transition-colors ${
-                    isDarkMode ? "text-white/40" : "text-[#0B0E11]/70"
+          {/* Mode Switcher */}
+          <div
+            className={`mb-8 grid grid-cols-2 rounded-xl border p-1 ${
+              isDarkMode
+                ? "border-white/10 bg-white/[0.03]"
+                : "border-[#0B0E11]/10 bg-white"
+            }`}
+            role="tablist"
+            aria-label="Registration mode"
+          >
+            {[
+              { id: "individual", label: "Individual Account" },
+              { id: "team", label: "Team Workspace" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={authMode === tab.id}
+                onClick={() => switchMode(tab.id)}
+                className={`rounded-lg py-2.5 text-xs font-mono uppercase tracking-wider transition-all ${
+                  authMode === tab.id
+                    ? "bg-[#17E1FF] text-black font-bold"
+                    : isDarkMode
+                      ? "text-white/60 hover:text-white"
+                      : "text-[#0B0E11]/60 hover:text-[#0B0E11]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <AnimatePresence>
+            {error && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="mb-6 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300"
+              >
+                <p>{error}</p>
+                {unverifiedExistingEmail && (
+                  <button
+                    type="button"
+                    onClick={() => handleResendOtp(unverifiedExistingEmail)}
+                    disabled={busy}
+                    className="mt-2 underline text-[#17E1FF] font-semibold text-xs"
+                  >
+                    Verify existing account / Resend OTP
+                  </button>
+                )}
+              </motion.div>
+            )}
+            {infoMessage && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="mb-6 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
+              >
+                {infoMessage}
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {authMode === "individual" ? (
+            verificationEmail ? (
+              <form onSubmit={handleVerifyOtp} className="space-y-5">
+                <p
+                  className={`text-sm ${
+                    isDarkMode ? "text-white/70" : "text-[#0B0E11]/70"
                   }`}
                 >
-                  USER IDENTIFIER*
-                </label>
-                <div className="relative">
+                  Enter the 6-digit OTP for{" "}
+                  <span className="font-semibold text-[#17E1FF]">
+                    {verificationEmail}
+                  </span>
+                </p>
+                <label className="block">
+                  <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                    Verification OTP
+                  </span>
                   <input
                     type="text"
-                    name="username"
-                    value={formData.username}
-                    onChange={handleChange}
-                    autoComplete="username"
-                    required
-                    placeholder="YOUR name"
-                    className={`w-full bg-transparent py-4 text-xl md:text-2xl font-light tracking-tight focus:outline-none uppercase ${
-                      isDarkMode
-                        ? "placeholder:text-white/10"
-                        : "placeholder:text-[#0B0E11]/30"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                    disabled={busy}
+                    placeholder="123456"
+                    className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 tracking-[0.3em] font-mono outline-none focus:border-[#17E1FF] ${
+                      isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                     }`}
                   />
-                  <motion.div
-                    variants={lineVariants}
-                    className={`absolute bottom-0 left-0 right-0 h-[1px] origin-left ${
-                      isDarkMode ? "bg-white/10" : "bg-[#0B0E11]/20"
-                    }`}
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {busy ? "Verifying…" : "Verify Email"}
+                  {!busy && <ChevronRight size={16} />}
+                </button>
+                <div className="flex items-center justify-between text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleResendOtp(verificationEmail)}
+                    disabled={busy || resendCooldown > 0}
+                    className="underline text-[#17E1FF] disabled:opacity-50"
+                  >
+                    {resendCooldown > 0
+                      ? `Resend code (${resendCooldown}s)`
+                      : "Resend verification code"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVerificationEmail(null);
+                      setOtp("");
+                      setError(null);
+                      setInfoMessage(null);
+                    }}
+                    className="opacity-60 hover:opacity-100 underline"
+                  >
+                    Back
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <form onSubmit={handleIndividualSubmit} className="space-y-4">
+                  <label className="block">
+                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                      Name
+                    </span>
+                    <input
+                      type="text"
+                      value={individualForm.firstName}
+                      onChange={onIndividualChange("firstName")}
+                      disabled={busy}
+                      placeholder="Your name"
+                      className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                        isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                      }`}
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                      Email
+                    </span>
+                    <input
+                      type="email"
+                      value={individualForm.emailId}
+                      onChange={onIndividualChange("emailId")}
+                      disabled={busy}
+                      placeholder="you@example.com"
+                      className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                        isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                      }`}
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                      Password
+                    </span>
+                    <div className="relative mt-2">
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        value={individualForm.password}
+                        onChange={onIndividualChange("password")}
+                        disabled={busy}
+                        placeholder="At least 6 characters"
+                        className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
+                          isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
+                        aria-label="Toggle password visibility"
+                      >
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                  </label>
+
+                  <label className="block">
+                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                      Confirm password
+                    </span>
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={individualForm.confirmPassword}
+                      onChange={onIndividualChange("confirmPassword")}
+                      disabled={busy}
+                      placeholder="Re-enter password"
+                      className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                        isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                      }`}
+                    />
+                  </label>
+
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  >
+                    {busy ? "Creating…" : "Create Account"}
+                    {!busy && <ChevronRight size={16} />}
+                  </button>
+                </form>
+
+                <div className="my-6 flex items-center gap-3">
+                  <div
+                    className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
                   />
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    whileFocus={{ scaleX: 1 }}
-                    className="absolute bottom-0 left-0 right-0 h-[1px] bg-[#17E1FF] origin-left transition-transform duration-500"
+                  <span className="font-mono text-[10px] uppercase opacity-40">
+                    or
+                  </span>
+                  <div
+                    className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
                   />
                 </div>
-              </motion.div>
 
-              {/* Team Name Input */}
-              <motion.div variants={itemVariants} className="relative group">
-                <label
-                  className={`block text-[10px] md:text-[12px] uppercase tracking-[0.2em] font-mono font-bold mb-2 group-focus-within:text-[#17E1FF] transition-colors ${
-                    isDarkMode ? "text-white/40" : "text-[#0B0E11]/70"
+                <GoogleSignInButton
+                  onCredential={handleGoogleCredential}
+                  onError={handleGoogleError}
+                  disabled={busy}
+                  text="signup_with"
+                />
+              </>
+            )
+          ) : (
+            <form onSubmit={handleTeamSubmit} className="space-y-6">
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                  Username*
+                </span>
+                <input
+                  type="text"
+                  name="username"
+                  value={formData.username}
+                  onChange={handleTeamChange}
+                  autoComplete="username"
+                  required
+                  disabled={busy}
+                  placeholder="Your username"
+                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                   }`}
-                >
-                  TEAM DESIGNATION*
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    name="teamName"
-                    value={formData.teamName}
-                    onChange={handleChange}
-                    autoComplete="organization"
-                    required
-                    placeholder="ENTER TEAM NAME"
-                    className={`w-full bg-transparent py-4 text-xl md:text-2xl font-light tracking-tight focus:outline-none uppercase ${
-                      isDarkMode
-                        ? "placeholder:text-white/10"
-                        : "placeholder:text-[#0B0E11]/30"
-                    }`}
-                  />
-                  <motion.div
-                    variants={lineVariants}
-                    className={`absolute bottom-0 left-0 right-0 h-[1px] origin-left ${
-                      isDarkMode ? "bg-white/10" : "bg-[#0B0E11]/20"
-                    }`}
-                  />
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    whileFocus={{ scaleX: 1 }}
-                    className="absolute bottom-0 left-0 right-0 h-[1px] bg-[#17E1FF] origin-left transition-transform duration-500"
-                  />
-                </div>
-              </motion.div>
+                />
+              </label>
 
-              {/* Password Input */}
-              <motion.div variants={itemVariants} className="relative group">
-                <label
-                  className={`block text-[10px] md:text-[12px] tracking-[0.2em] font-mono font-bold mb-2 group-focus-within:text-[#17E1FF] transition-colors ${
-                    isDarkMode ? "text-white/40" : "text-[#0B0E11]/70"
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                  Team Name*
+                </span>
+                <input
+                  type="text"
+                  name="teamName"
+                  value={formData.teamName}
+                  onChange={handleTeamChange}
+                  autoComplete="organization"
+                  required
+                  disabled={busy}
+                  placeholder="Enter team name"
+                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                   }`}
-                >
-                  ACCESS KEY*
-                </label>
-                <div className="relative flex items-center">
+                />
+              </label>
+
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                  Team Password*
+                </span>
+                <div className="relative mt-2">
                   <input
                     type={showPassword ? "text" : "password"}
                     name="password"
                     value={formData.password}
-                    onChange={handleChange}
+                    onChange={handleTeamChange}
                     autoComplete="new-password"
                     required
-                    placeholder="SECURE MASTER KEY"
-                    className={`w-full bg-transparent py-4 text-xl md:text-2xl font-light tracking-tight focus:outline-none ${
-                      isDarkMode
-                        ? "placeholder:text-white/10"
-                        : "placeholder:text-[#0B0E11]/30"
+                    disabled={busy}
+                    placeholder="Secure team password"
+                    className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
+                      isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                     }`}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className={`absolute right-0 transition-colors ${
-                      isDarkMode
-                        ? "text-white/20 hover:text-white"
-                        : "text-[#0B0E11]/40 hover:text-[#0B0E11]"
-                    }`}
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
+                    aria-label="Toggle password visibility"
                   >
-                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
-                  <motion.div
-                    variants={lineVariants}
-                    className={`absolute bottom-0 left-0 right-0 h-[1px] origin-left ${
-                      isDarkMode ? "bg-white/10" : "bg-[#0B0E11]/20"
-                    }`}
-                  />
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    whileFocus={{ scaleX: 1 }}
-                    className="absolute bottom-0 left-0 right-0 h-[1px] bg-[#17E1FF] origin-left transition-transform duration-500"
-                  />
                 </div>
-              </motion.div>
-            </div>
+              </label>
 
-            {/* Form Actions Section */}
-            <motion.div
-              variants={itemVariants}
-              className="pt-10 flex flex-col md:flex-row items-center gap-8 md:justify-between"
-            >
-              <div className="flex flex-col gap-4 w-full md:w-auto">
-                <AnimatePresence>
-                  {error && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -10 }}
-                      className="flex items-start gap-3 text-red-400"
-                    >
-                      <CornerDownRight
-                        size={16}
-                        className="mt-1 flex-shrink-0"
-                      />
-                      <p className="text-xs font-mono uppercase tracking-tight font-bold">
-                        {error}
-                      </p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`w-1 h-1 rounded-full ${
-                      isDarkMode ? "bg-white/20" : "bg-[#0B0E11]/20"
-                    }`}
-                  />
-                  <p
-                    className={`text-[10px] font-mono uppercase tracking-widest ${
-                      isDarkMode ? "text-white/30" : "text-[#0B0E11]/60"
-                    }`}
-                  >
-                    Awaiting system confirmation
-                  </p>
-                </div>
-              </div>
-
-              <motion.button
+              <button
                 type="submit"
-                disabled={isLoading}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className={`group relative w-full md:w-64 h-20 flex items-center justify-center overflow-hidden rounded-full border transition-all duration-300 ${
-                  isDarkMode
-                    ? "border-white/20 hover:border-[#17E1FF] shadow-[0_0_40px_rgba(23,225,255,0.18)]"
-                    : "border-[#0B0E11]/20 hover:border-[#0B0E11]/40 shadow-[0_0_30px_rgba(11,14,17,0.08)]"
-                }`}
+                disabled={busy}
+                className="w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
               >
-                <motion.div
-                  className={`absolute inset-0 translate-y-full group-hover:translate-y-0 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                    isDarkMode ? "bg-white" : "bg-[#0B0E11]"
-                  }`}
-                />
-                <span
-                  className={`relative z-10 font-bold uppercase tracking-[0.3em] text-[14px] transition-colors duration-300 ${
-                    isDarkMode
-                      ? "group-hover:text-black"
-                      : "group-hover:text-white"
-                  }`}
-                >
-                  {isLoading ? "DEPLOYING..." : "INITIATE PROTOCOL"}
-                </span>
-                {!isLoading && (
-                  <ChevronRight
-                    size={18}
-                    className={`relative z-10 ml-2 transition-colors ${
-                      isDarkMode
-                        ? "group-hover:text-black"
-                        : "group-hover:text-white"
-                    }`}
-                  />
-                )}
-              </motion.button>
-            </motion.div>
-          </form>
+                {busy ? "Creating Team…" : "Create Team Workspace"}
+                {!busy && <ChevronRight size={16} />}
+              </button>
+            </form>
+          )}
 
-          {/* Google Sign-Up */}
-          <div className="my-8 flex items-center gap-3">
-            <div
-              className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
-            />
-            <span className="font-mono text-[10px] uppercase opacity-40">
-              or continue with individual account
-            </span>
-            <div
-              className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
-            />
-          </div>
-
-          <GoogleSignInButton
-            onCredential={handleGoogleCredential}
-            onError={handleGoogleError}
-            disabled={isLoading || googleSubmitting}
-            text="signup_with"
-          />
-
-          {/* Protocol Links */}
-          <motion.div
-            variants={itemVariants}
-            className={`mt-20 pt-10 border-t flex flex-col md:flex-row md:items-center justify-between gap-6 ${
+          <div
+            className={`mt-12 pt-6 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
               isDarkMode ? "border-white/5" : "border-[#0B0E11]/10"
             }`}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <UserPlus
                 size={16}
-                className={isDarkMode ? "text-white/20" : "text-[#0B0E11]/40"}
+                className={isDarkMode ? "text-white/30" : "text-[#0B0E11]/40"}
               />
               <p
-                className={`text-[14px] font-mono ${
-                  isDarkMode ? "text-white/40" : "text-[#0B0E11]/70"
+                className={`text-sm font-mono ${
+                  isDarkMode ? "text-white/50" : "text-[#0B0E11]/70"
                 }`}
               >
-                REGISTERED?{" "}
+                Already have an account?{" "}
                 <button
                   type="button"
                   onClick={() => navigate("/login")}
-                  className={`underline transition-all font-bold ${
-                    isDarkMode
-                      ? "text-white hover:text-[#17E1FF] decoration-white/20"
-                      : "text-[#0B0E11] hover:text-[#17E1FF] decoration-[#0B0E11]/30"
-                  }`}
+                  className="underline text-[#17E1FF] font-bold"
                 >
-                  RE-LOGIN
-                </button>
-              </p>
-              <p
-                className={`text-[12px] font-mono mt-2 ${
-                  isDarkMode ? "text-white/35" : "text-[#0B0E11]/55"
-                }`}
-              >
-                Academy account?{" "}
-                <button
-                  type="button"
-                  onClick={() => navigate("/academy/register")}
-                  className={`underline transition-all ${
-                    isDarkMode
-                      ? "text-[#17E1FF] hover:text-white"
-                      : "text-[#17E1FF] hover:text-[#0B0E11]"
-                  }`}
-                >
-                  Academy Sign Up
+                  Sign In
                 </button>
               </p>
             </div>
-
-            <div className="flex gap-10">
+            <div className="flex gap-6">
               <HUDLabel label="NETWORK" value="SECURE" />
               <HUDLabel label="LATENCY" value="12MS" />
             </div>
-          </motion.div>
+          </div>
         </motion.div>
       </main>
-
-      {/* Aerospacial Footer Dock */}
-      <footer
-        className={`relative z-50 p-8 flex flex-col md:flex-row justify-between items-center border-t backdrop-blur-xl ${
-          isDarkMode
-            ? "border-white/5 bg-[#0B0E11]/80"
-            : "border-[#0B0E11]/10 bg-white/85"
-        }`}
-      >
-        <div
-          className={`flex flex-col md:flex-row gap-8 md:gap-16 text-[10px] font-mono tracking-widest uppercase ${
-            isDarkMode ? "text-white/40" : "text-[#0B0E11]/60"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <span
-              className={isDarkMode ? "text-white/10" : "text-[#0B0E11]/30"}
-            >
-              ©
-            </span>
-            <span>2024 CODEX / SYSTEMS</span>
-          </div>
-          <span
-            className={`hidden md:inline border-l pl-16 ${
-              isDarkMode ? "border-white/10" : "border-[#0B0E11]/15"
-            }`}
-          >
-            DESIGNED FOR EXCELLENCE
-          </span>
-        </div>
-        <div onClick={() => navigate("/")} className="flex gap-10 mt-6 md:mt-0">
-          {["Privacy", "Network", "home"].map((item) => (
-            <a
-              key={item}
-              href="#"
-              className={`text-[10px] font-mono uppercase transition-colors tracking-widest ${
-                isDarkMode
-                  ? "text-white/40 hover:text-white"
-                  : "text-[#0B0E11]/60 hover:text-[#0B0E11]"
-              }`}
-            >
-              {item}
-            </a>
-          ))}
-        </div>
-      </footer>
     </div>
   );
 };

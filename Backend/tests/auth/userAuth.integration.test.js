@@ -3,6 +3,7 @@ import request from 'supertest';
 import { OAuth2Client } from 'google-auth-library';
 import app from '../../src/app.js';
 import User from '../../src/models/user.js';
+import RevokedToken from '../../src/modules/identity/models/revokedToken.model.js';
 import EmailVerification from '../../src/modules/identity/models/emailVerification.model.js';
 import { hashVerificationOTP } from '../../src/controllers/userVerification.js';
 import { connectTestDB, clearTestDB, closeTestDB } from '../setup/testDatabase.js';
@@ -210,6 +211,18 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
         .set('Authorization', `Bearer ${token}`);
       expect(afterLogout.status).toBe(401);
       expect(afterLogout.body.message).toBe('Session expired');
+
+      // MongoDB revocation store failure must fail closed (503), not silently authorize
+      jest
+        .spyOn(RevokedToken, 'exists')
+        .mockRejectedValueOnce(new Error('MongoDB timeout'));
+      const dbErrorRes = await request(app)
+        .get('/api/user/getProfile')
+        .set('Authorization', `Bearer ${token}`);
+      expect(dbErrorRes.status).toBe(503);
+      expect(dbErrorRes.body.message).toBe(
+        'Authentication service temporarily unavailable',
+      );
 
       void user;
     });

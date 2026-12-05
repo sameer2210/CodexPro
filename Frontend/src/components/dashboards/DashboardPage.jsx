@@ -199,10 +199,10 @@ const DashboardPage = () => {
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link
-                to="/academy/login"
+                to="/login"
                 className="px-6 py-2.5 bg-cyan-500 text-black rounded-lg hover:bg-cyan-400 transition-colors font-semibold text-sm"
               >
-                Academy Sign In
+                Sign In
               </Link>
               <Link
                 to="/dashboard"

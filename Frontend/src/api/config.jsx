@@ -75,7 +75,7 @@ api.interceptors.response.use(
         window.location.href = "/login";
       } else if (isAcademyApiPath(requestUrl)) {
         clearAcademySession();
-        window.location.href = "/academy/login";
+        window.location.href = "/login";
       }
     }
 

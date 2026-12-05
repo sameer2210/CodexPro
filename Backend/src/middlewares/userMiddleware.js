@@ -48,8 +48,16 @@ export const userMiddleware = async (req, res, next) => {
     }
 
     // Check token revocation via Redis (when connected) or MongoDB RevokedToken fallback.
-    // Redis unavailability must not return 503 for all authenticated requests.
-    const isBlocked = await sessionStore.isTokenRevoked(token);
+    // Fail closed (503) if the revocation store itself is unavailable.
+    let isBlocked;
+    try {
+      isBlocked = await sessionStore.isTokenRevoked(token);
+    } catch (revocationError) {
+      return res.status(503).json({
+        success: false,
+        message: "Authentication service temporarily unavailable",
+      });
+    }
     if (isBlocked) {
       return res.status(401).json({
         success: false,

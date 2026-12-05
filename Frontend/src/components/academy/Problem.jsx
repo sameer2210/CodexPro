@@ -54,10 +54,13 @@ import axiosClient from "../../utils/axiosClient";
 const Problem = () => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
-  const solvedProblems = useSelector((state) => state.problems);
-  console.log("solve rpoll..", solvedProblems);
+  const problemState = useSelector((state) => state.problem);
+  const solvedProblems = Array.isArray(problemState?.solvedProblems)
+    ? problemState.solvedProblems
+    : [];
   const [problems, setProblems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [filters, setFilters] = useState({
     difficulty: "all",
     tag: "all",
@@ -115,17 +118,21 @@ const Problem = () => {
             : Promise.resolve({ data: [] }),
         ]);
 
-        const fetchedProblems = problemsRes.data || [];
-        console.log("fetched problem", fetchedProblems);
+        const rawProblems = problemsRes.data;
+        const fetchedProblems = Array.isArray(rawProblems)
+          ? rawProblems
+          : Array.isArray(rawProblems?.problems)
+            ? rawProblems.problems
+            : Array.isArray(rawProblems?.data)
+              ? rawProblems.data
+              : [];
+        setLoadError(null);
         setAllProblems(fetchedProblems); // ➊ keep it flat
         setProblems(fetchedProblems.slice(0, 15));
         setHasMore(fetchedProblems.length > 15);
         setPage(1);
-        console.log("user", user);
-        console.log("user", initialLoad);
         if (user && initialLoad) {
           setPlaylists(playlistsRes.data?.data || playlistsRes.data || []);
-          console.log("playlist,", playlists);
           // Fetch solved problems only if they haven't been fetched yet
           if (solvedProblems.length === 0) {
             try {
@@ -139,6 +146,11 @@ const Problem = () => {
         }
       } catch (err) {
         console.error("Error fetching data:", err);
+        setLoadError(
+          err?.response?.data?.message ||
+            err?.message ||
+            "Failed to load problems. Please try again.",
+        );
         toast.error("Failed to load problems. Please try again.");
       } finally {
         setLoading(false);
@@ -173,7 +185,7 @@ const Problem = () => {
   }, [hasMore, page, allProblems]);
 
   // Add error display for solved problems fetch failure
-  const solvedProblemsError = useSelector((state) => state.problems.error);
+  const solvedProblemsError = problemState?.error || null;
 
   // Update stats whenever problems or solvedProblems change
   useEffect(() => {
@@ -1418,6 +1430,17 @@ const Problem = () => {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Error Display for Problems Fetch */}
+      {loadError && (
+        <div className="fixed bottom-6 left-6 p-4 bg-red-500/90 backdrop-blur-sm border border-red-400/30 rounded-xl text-white shadow-lg z-50 max-w-sm">
+          <div className="flex items-center gap-2 mb-1">
+            <X className="w-4 h-4" />
+            <span className="font-medium">Error Loading Problems</span>
+          </div>
+          <p className="text-sm text-red-100">{loadError}</p>
         </div>
       )}
 

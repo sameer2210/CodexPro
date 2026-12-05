@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Trophy,
   Clock,
@@ -20,27 +20,37 @@ import axiosClient from "../../utils/axiosClient";
 import LoadingSpinner from "../../components/ui/LoadingSpinner";
 
 const ContestPage = () => {
-  const [contests, setContests] = useState([]);
+  const [contests, setContests] = useState(null);
   const [timeLeft, setTimeLeft] = useState({});
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
 
     const fetchTodayContest = async () => {
       try {
+        setError(null);
         const res = await axiosClient.get("/contest/today", {
           signal: controller.signal,
         });
 
-        if (res.data && !res.data.error) {
+        if (res.data && !res.data.error && res.data._id) {
           setContests(res.data);
         } else {
-          console.log("No contest found for today or error:", res.data?.error);
+          setContests(null);
         }
       } catch (err) {
-        if (err.name !== "AbortError") {
-          console.log("Error fetching today's contest:", err);
+        if (err.name !== "AbortError" && err.name !== "CanceledError") {
+          if (err.response?.status === 404) {
+            setContests(null);
+          } else {
+            setError(
+              err.response?.data?.message ||
+                err.message ||
+                "Failed to load today's contest",
+            );
+          }
         }
       } finally {
         setIsLoading(false);
@@ -170,7 +180,21 @@ const ContestPage = () => {
 
         {/* Main Contest Card */}
         <AnimatePresence>
-          {!contests ? (
+          {error ? (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="text-center py-20"
+            >
+              <div className="bg-rose-950/30 backdrop-blur-sm rounded-3xl border border-rose-500/30 p-12 max-w-2xl mx-auto">
+                <Trophy className="text-rose-400 mx-auto mb-6" size={64} />
+                <h3 className="text-2xl font-bold text-white mb-4">
+                  Unable to Load Contest
+                </h3>
+                <p className="text-rose-200/80 text-lg">{error}</p>
+              </div>
+            </motion.div>
+          ) : !contests ? (
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}

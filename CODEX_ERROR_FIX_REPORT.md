@@ -143,3 +143,37 @@
 - `Frontend` `npm run test:run`: **PASS** — 8 files, 23/23 tests passed (30.28 s).
 - `Frontend` `npm run lint`: **PASS** — 0 errors, 89 pre-existing warnings.
 - `Frontend` `npm run build`: **PASS** — Vite production build succeeded.
+
+---
+
+## 7. Authentication Consolidation, Runtime Crash Fixes & Governance Update
+
+### 1. Root Causes & Changes
+- **Auth Consolidation (`/login` & `/register`):**
+  - *Old:* Separate `/academy/login` (`AcademyLogin.jsx`) and `/academy/register` (`AcademyRegister.jsx`) screens existed alongside Team-only `/login` (`Login.jsx`) and `/register` (`Register.jsx`).
+  - *Change:* Consolidated Individual Account (email/password, OTP verification & 60s resend cooldown, Google Sign-In) and Team Workspace authentication into unified [Login.jsx](file:///c:/Users/Sam/Desktop/codexpro/Frontend/src/views/Auth/Login.jsx) and [Register.jsx](file:///c:/Users/Sam/Desktop/codexpro/Frontend/src/views/Auth/Register.jsx) with an explicit `Individual Account` / `Team Workspace` mode switcher. Removed `AcademyLogin.jsx`, `AcademyRegister.jsx`, `AcademyLogin.test.jsx`, and `AcademyRegister.test.jsx`. Replaced `/academy/login` and `/academy/register` in `Routes.jsx` with `<Navigate to="/login" replace />` and `<Navigate to="/register" replace />`. Updated `api/config.jsx` and `DashboardPage.jsx` redirects/links to `/login`.
+  - *Navigation:* Added **Explore** (`/homepage`) link to [Sidebar.jsx](file:///c:/Users/Sam/Desktop/codexpro/Frontend/src/components/layout/Sidebar.jsx) and routed authenticated individual users to `/dashboard`.
+- **Problems Page Crash (`/problems` — `TypeError: Cannot read properties of undefined (reading 'error')`):**
+  - *Root Cause:* `Frontend/src/store/store.js` registers `problem: problemSlice` (singular), while `Problem.jsx` accessed `state.problems` (plural, `undefined`) and `state.problems.error`.
+  - *Fix:* Updated `Problem.jsx` to read `state.problem` (`state.problem?.solvedProblems || []`, `state.problem?.error || null`), normalize `problemsRes.data` array/object shapes, and display `loadError` safely on API failure.
+- **Contests Page Crash (`/contests` — `ReferenceError: motion is not defined`):**
+  - *Root Cause:* `Frontend/src/views/Arena/ContestPage.jsx` used `<motion.div>` without importing `motion` from `framer-motion`, and initialized `contests` as `[]` (truthy) instead of `null`.
+  - *Fix:* Imported `motion` from `framer-motion`, initialized `contests` to `null`, handled `404` as `"No Active Contest"`, and added an `error` UI state for API failures.
+- **Regression Audit Defects Fixed:**
+  - `Backend/src/common/utils/sessionStore.js`: `isTokenRevoked` now propagates MongoDB errors instead of returning `false`, and `userMiddleware.js` catches revocation store errors and fails closed with `503`.
+  - `Backend/src/modules/identity/models/revokedToken.model.js`: Removed redundant `index: true` on `expiresAt` while keeping the TTL index `schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 })` and unique `tokenHash` index.
+- **AI Governance (`AGENTS.md`):**
+  - Updated root `AGENTS.md` `Required task startup` with the mandatory 11-step sequence (governance discovery → architecture/docs → git inspection → read-only impact analysis → plan → authorized implementation → test/lint/build → docs/reports).
+
+### 2. Final Verification Results
+| Check | Command | Result |
+|---|---|---|
+| **Backend Tests** | `cd Backend && npm test` | **PASS** — 4 suites, **45/45 tests passed** (44.38 s), including `RevokedToken.exists` failure → `503` fail-closed test. |
+| **Frontend Tests** | `cd Frontend && npm run test:run` | **PASS** — 8 files, **26/26 tests passed** (31.27 s), including `Problem.test.jsx`, `ContestPage.test.jsx`, `Login.test.jsx`, `Register.test.jsx`, `DashboardPage.test.jsx`, `Homepage.test.jsx`. |
+| **Frontend Lint** | `cd Frontend && npm run lint` | **PASS** — **0 errors**, 88 pre-existing warnings. |
+| **Frontend Build** | `cd Frontend && npm run build` | **PASS** — Vite production build succeeded in 15.24 s (`✓ 3341 modules transformed`). |
+
+### 3. Environment-Dependent / Manual Scenarios Not Live-Verified
+- Live SMTP OTP email delivery (`EMAIL_USER`/`EMAIL_PASS` unset in `Backend/.env`).
+- Live Google Identity Services popup & token exchange (`VITE_GOOGLE_CLIENT_ID` unset in `Frontend/.env`).
+- Live production Redis cluster connectivity (`REDIS_PORT_NO` unset; verified in-memory and with Redis-disconnected MongoDB fallback).

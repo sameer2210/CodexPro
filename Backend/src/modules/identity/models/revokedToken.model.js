@@ -18,7 +18,6 @@ const revokedTokenSchema = new Schema(
     expiresAt: {
       type: Date,
       required: true,
-      index: true,
     },
   },
   { timestamps: true },
