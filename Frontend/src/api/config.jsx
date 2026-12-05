@@ -51,6 +51,8 @@ const AUTH_FORM_PATHS = [
   "/user/login",
   "/user/register",
   "/user/googleLogin",
+  "/user/verifyEmailOTP",
+  "/user/requestEmailVerificationOTP",
 ];
 
 api.interceptors.response.use(

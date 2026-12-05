@@ -1,4 +1,5 @@
 import UserSession from "../../modules/identity/models/userSession.model.js";
+import RevokedToken from "../../modules/identity/models/revokedToken.model.js";
 import redisWrapper from "../../config/redis.js";
 import tokenService from "./tokenService.js";
 
@@ -69,22 +70,54 @@ export class SessionStore {
   }
 
   async isTokenRevoked(token) {
+    if (!token) return false;
     try {
-      const isBlocked = await redisWrapper.exists(`token:${token}`);
-      if (isBlocked === 1 || isBlocked === true) {
-        return true;
+      if (redisWrapper.isReady()) {
+        const isBlocked = await redisWrapper.exists(`token:${token}`);
+        if (isBlocked === 1 || isBlocked === true) {
+          return true;
+        }
       }
     } catch (e) {
-      // Redis offline, fallback to false
+      // Fall through to MongoDB revocation check
     }
-    return false;
+
+    try {
+      const tokenHash = tokenService.hashToken(token);
+      const revoked = await RevokedToken.exists({
+        tokenHash,
+        expiresAt: { $gt: new Date() },
+      });
+      return !!revoked;
+    } catch (e) {
+      return false;
+    }
   }
 
-  async blockToken(token, expiresInSeconds = 86400) {
+  async blockToken(token, expiresInSeconds = 86400, userId = null) {
+    if (!token) return;
     try {
-      await redisWrapper.set(`token:${token}`, "blocked");
-      await redisWrapper.expire(`token:${token}`, expiresInSeconds);
-    } catch (e) {}
+      if (redisWrapper.isReady()) {
+        await redisWrapper.set(`token:${token}`, "blocked");
+        await redisWrapper.expire(`token:${token}`, expiresInSeconds);
+      }
+    } catch (e) {
+      // Redis optional; MongoDB fallback below persists revocation
+    }
+
+    try {
+      const tokenHash = tokenService.hashToken(token);
+      const expiresAt = new Date(
+        Date.now() + Math.max(expiresInSeconds, 60) * 1000,
+      );
+      await RevokedToken.updateOne(
+        { tokenHash },
+        { $setOnInsert: { tokenHash, userId, expiresAt } },
+        { upsert: true },
+      );
+    } catch (e) {
+      // Ignore duplicate or transient write errors
+    }
   }
 }
 

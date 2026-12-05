@@ -9,7 +9,8 @@
     "start": "node server.js",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules NODE_ENV=test JWT_SECRET=codex-auth-test-jwt-secret-32chars-min!! GOOGLE_CLIENT_ID=test-google-client-id.apps.googleusercontent.com FRONTEND_URLS=http://localhost:5173 MONGODB_URI=mongodb://127.0.0.1:27017/codex-auth-test jest --runInBand --config jest.config.cjs --passWithNoTests"
+    "test": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --runInBand --forceExit",
+    "test:watch": "cross-env NODE_OPTIONS=--experimental-vm-modules jest --watch"
   },
   "keywords": [
     "express",

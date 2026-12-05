@@ -30,12 +30,11 @@ import { userMiddleware } from "../middlewares/userMiddleware.js";
 import { rateLimiter } from "../middlewares/authMiddleware.js";
 
 const authRouter = express.Router();
-authRouter.use(rateLimiter);
 
-authRouter.post("/register", register);
-authRouter.post("/login", login);
+authRouter.post("/register", rateLimiter, register);
+authRouter.post("/login", rateLimiter, login);
 authRouter.post("/logout", userMiddleware, logout);
-authRouter.post("/admin/register", adminMiddleware, adminRegister);
+authRouter.post("/admin/register", rateLimiter, adminMiddleware, adminRegister);
 authRouter.get("/getProfile", userMiddleware, getProfile);
 authRouter.put("/updateProfile", userMiddleware, updateProfile);
 authRouter.delete("/deleteProfile", userMiddleware, deleteProfile);
@@ -48,15 +47,19 @@ authRouter.put(
   updateAllProfileImages,
 );
 
-authRouter.post("/googleLogin", googleLogin);
+authRouter.post("/googleLogin", rateLimiter, googleLogin);
 
-authRouter.post("/requestEmailVerificationOTP", requestEmailVerificationOTP);
-authRouter.post("/verifyEmailOTP", verifyEmailOTP);
+authRouter.post(
+  "/requestEmailVerificationOTP",
+  rateLimiter,
+  requestEmailVerificationOTP,
+);
+authRouter.post("/verifyEmailOTP", rateLimiter, verifyEmailOTP);
 
-authRouter.post("/signupWithVerification", signupWithVerification);
-authRouter.post("/verifySignupOTP", verifySignupOTP);
-authRouter.post("/forgot-password", requestPasswordResetOTP);
-authRouter.post("/reset-password/:token", resetPassword);
+authRouter.post("/signupWithVerification", rateLimiter, signupWithVerification);
+authRouter.post("/verifySignupOTP", rateLimiter, verifySignupOTP);
+authRouter.post("/forgot-password", rateLimiter, requestPasswordResetOTP);
+authRouter.post("/reset-password/:token", rateLimiter, resetPassword);
 authRouter.post("/changePassword", userMiddleware, changePassword);
 
 authRouter.get("/streaks", userMiddleware, dashboardController.getUserStreaks);

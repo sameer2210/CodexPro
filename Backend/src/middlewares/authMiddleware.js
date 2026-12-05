@@ -84,6 +84,9 @@ const requestCounts = new Map();
 const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
 const MAX_REQUESTS = 50; // Max requests per window
 export const rateLimiter = (req, res, next) => {
+  if (process.env.NODE_ENV === 'test') {
+    return next();
+  }
   const clientIP =
     req.ip ||
     req.connection.remoteAddress ||
@@ -116,7 +119,7 @@ export const rateLimiter = (req, res, next) => {
 };
 
 // Clean up old rate limit data periodically
-setInterval(
+const cleanupInterval = setInterval(
   () => {
     const now = Date.now();
     const windowStart = now - RATE_LIMIT_WINDOW;
@@ -134,3 +137,7 @@ setInterval(
   },
   5 * 60 * 1000,
 ); // Clean up every 5 minutes
+
+if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
+  cleanupInterval.unref();
+}

@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import redisWrapper from "../config/redis.js";
 import User from "../models/user.js";
 import config from "../config/config.js";
+import sessionStore from "../common/utils/sessionStore.js";
 
 export const userMiddleware = async (req, res, next) => {
   try {
@@ -39,13 +40,16 @@ export const userMiddleware = async (req, res, next) => {
       });
     }
 
-    const isBlocked = await redisWrapper.exists(`token:${token}`);
-    if (isBlocked === null) {
-      return res.status(503).json({
+    if (result.status && result.status !== "active") {
+      return res.status(403).json({
         success: false,
-        message: "Authentication service temporarily unavailable",
+        message: `Account is ${result.status}. Please contact support.`,
       });
     }
+
+    // Check token revocation via Redis (when connected) or MongoDB RevokedToken fallback.
+    // Redis unavailability must not return 503 for all authenticated requests.
+    const isBlocked = await sessionStore.isTokenRevoked(token);
     if (isBlocked) {
       return res.status(401).json({
         success: false,

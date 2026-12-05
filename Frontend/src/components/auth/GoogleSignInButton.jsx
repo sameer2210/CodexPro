@@ -99,7 +99,7 @@ const GoogleSignInButton = ({
 
   if (configError) {
     return (
-      <p className="text-center text-xs font-mono text-white/40">{configError}</p>
+      <p className="text-center text-xs font-mono opacity-60">{configError}</p>
     );
   }
 

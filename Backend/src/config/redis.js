@@ -24,6 +24,7 @@ client.on("end", () => {
 });
 
 const redisWrapper = {
+  isReady: () => client.isOpen,
   connect: async () => {
     if (!client.isOpen && process.env.REDIS_STRING) {
       await client.connect();

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, Eye, EyeOff } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { HUDLabel } from "../../components/background/HUD";
@@ -10,7 +10,13 @@ import { notify } from "../../lib/notify";
 
 const AcademyRegister = () => {
   const navigate = useNavigate();
-  const { register, loginWithGoogle, isLoading } = useAuth();
+  const {
+    register,
+    verifyEmailOtp,
+    resendVerificationOtp,
+    loginWithGoogle,
+    isLoading,
+  } = useAuth();
   const { isDarkMode } = useTheme();
   const [form, setForm] = useState({
     firstName: "",
@@ -20,7 +26,18 @@ const AcademyRegister = () => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
+  const [infoMessage, setInfoMessage] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState(null);
+  const [unverifiedExistingEmail, setUnverifiedExistingEmail] = useState(null);
+  const [otp, setOtp] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const onChange = (field) => (e) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
@@ -48,6 +65,8 @@ const AcademyRegister = () => {
 
     setSubmitting(true);
     setError(null);
+    setInfoMessage(null);
+    setUnverifiedExistingEmail(null);
     const result = await register({
       firstName,
       emailId,
@@ -57,15 +76,62 @@ const AcademyRegister = () => {
     setSubmitting(false);
 
     if (result.success) {
-      notify(
-        "Account created. Please verify your email if prompted.",
-        "success",
-      );
+      if (result.needsVerification) {
+        setVerificationEmail(result.email || emailId.toLowerCase());
+        setResendCooldown(60);
+        setInfoMessage(
+          result.message ||
+            "Account created. Enter the 6-digit verification OTP to activate your account.",
+        );
+        notify(result.message || "Verification required", "success");
+        return;
+      }
+      notify("Account created.", "success");
       navigate("/homepage");
       return;
     }
+    if (result.needsVerification) {
+      setUnverifiedExistingEmail(result.email || emailId.toLowerCase());
+    }
     setError(result.message || "Registration failed");
     notify(result.message || "Registration failed", "error");
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError("Please enter the 6-digit verification OTP.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    const result = await verifyEmailOtp(verificationEmail, otp.trim());
+    setSubmitting(false);
+    if (result.success) {
+      notify("Email verified! Welcome to CodeX Academy.", "success");
+      navigate("/homepage");
+      return;
+    }
+    setError(result.message || "OTP verification failed");
+    notify(result.message || "OTP verification failed", "error");
+  };
+
+  const handleResendOtp = async (targetEmail = verificationEmail) => {
+    if (resendCooldown > 0 || !targetEmail) return;
+    setSubmitting(true);
+    setError(null);
+    const result = await resendVerificationOtp(targetEmail);
+    setSubmitting(false);
+    if (result.success) {
+      setVerificationEmail(targetEmail);
+      setUnverifiedExistingEmail(null);
+      setResendCooldown(60);
+      setInfoMessage(result.message || "Verification OTP sent.");
+      notify(result.message || "Verification OTP requested", "success");
+      return;
+    }
+    setError(result.message || "Failed to resend OTP");
+    notify(result.message || "Failed to resend OTP", "error");
   };
 
   const handleGoogleCredential = useCallback(
@@ -135,80 +201,164 @@ const AcademyRegister = () => {
                 exit={{ opacity: 0 }}
                 className="mb-4 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-300"
               >
-                {error}
+                <p>{error}</p>
+                {unverifiedExistingEmail && (
+                  <button
+                    type="button"
+                    onClick={() => handleResendOtp(unverifiedExistingEmail)}
+                    disabled={busy}
+                    className="mt-2 underline text-[#17E1FF] font-semibold text-xs"
+                  >
+                    Verify existing account / Resend OTP
+                  </button>
+                )}
+              </motion.div>
+            )}
+            {infoMessage && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300"
+              >
+                {infoMessage}
               </motion.div>
             )}
           </AnimatePresence>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {[
-              { key: "firstName", label: "First name", type: "text" },
-              { key: "emailId", label: "Email", type: "email" },
-            ].map(({ key, label, type }) => (
-              <label key={key} className="block">
+          {verificationEmail ? (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <p
+                className={`text-sm ${
+                  isDarkMode ? "text-white/70" : "text-[#0B0E11]/70"
+                }`}
+              >
+                Enter the 6-digit OTP for{" "}
+                <span className="font-semibold text-[#17E1FF]">
+                  {verificationEmail}
+                </span>
+              </p>
+              <label className="block">
                 <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
-                  {label}
+                  Verification OTP
                 </span>
                 <input
-                  type={type}
-                  value={form[key]}
-                  onChange={onChange(key)}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                  disabled={busy}
+                  placeholder="123456"
+                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 tracking-[0.3em] font-mono outline-none focus:border-[#17E1FF] ${
+                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                  }`}
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={busy}
+                className="group w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {busy ? "Verifying…" : "Verify Email"}
+                {!busy && <ChevronRight size={16} />}
+              </button>
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => handleResendOtp(verificationEmail)}
+                  disabled={busy || resendCooldown > 0}
+                  className="underline text-[#17E1FF] disabled:opacity-50"
+                >
+                  {resendCooldown > 0
+                    ? `Resend code (${resendCooldown}s)`
+                    : "Resend verification code"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVerificationEmail(null);
+                    setOtp("");
+                    setError(null);
+                    setInfoMessage(null);
+                  }}
+                  className="opacity-60 hover:opacity-100 underline"
+                >
+                  Back
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {[
+                { key: "firstName", label: "First name", type: "text" },
+                { key: "emailId", label: "Email", type: "email" },
+              ].map(({ key, label, type }) => (
+                <label key={key} className="block">
+                  <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
+                    {label}
+                  </span>
+                  <input
+                    type={type}
+                    value={form[key]}
+                    onChange={onChange(key)}
+                    disabled={busy}
+                    className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                      isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                    }`}
+                  />
+                </label>
+              ))}
+
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
+                  Password
+                </span>
+                <div className="relative mt-2">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={form.password}
+                    onChange={onChange("password")}
+                    disabled={busy}
+                    className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
+                      isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </label>
+
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
+                  Confirm password
+                </span>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={form.confirmPassword}
+                  onChange={onChange("confirmPassword")}
                   disabled={busy}
                   className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
                     isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                   }`}
                 />
               </label>
-            ))}
 
-            <label className="block">
-              <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
-                Password
-              </span>
-              <div className="relative mt-2">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={form.password}
-                  onChange={onChange("password")}
-                  disabled={busy}
-                  className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
-                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50"
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </label>
-
-            <label className="block">
-              <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
-                Confirm password
-              </span>
-              <input
-                type={showPassword ? "text" : "password"}
-                value={form.confirmPassword}
-                onChange={onChange("confirmPassword")}
+              <button
+                type="submit"
                 disabled={busy}
-                className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                  isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                }`}
-              />
-            </label>
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="group w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {busy ? "Creating…" : "Create Account"}
-              {!busy && <ChevronRight size={16} />}
-            </button>
-          </form>
+                className="group w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {busy ? "Creating…" : "Create Account"}
+                {!busy && <ChevronRight size={16} />}
+              </button>
+            </form>
+          )}
 
           <div className="my-6 flex items-center gap-3">
             <div

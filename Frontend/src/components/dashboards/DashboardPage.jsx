@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
   fetchUserProfile,
   fetchProblemsSolved,
@@ -9,6 +9,7 @@ import {
   fetchAllUserSubmissions,
   fetchHeatmapData,
 } from "../../utils/apis/dashboardApi";
+import { getAcademyToken } from "../../api/authTokens";
 import SidebarProfileCard from "../common/SidebarProfileCard";
 import StatsOverview from "../project/StatsOverview";
 import HeatmapCalendar from "../common/HeatmapCalendar";
@@ -58,87 +59,101 @@ const DashboardPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [partialErrors, setPartialErrors] = useState([]);
+  const [requiresAcademyAuth, setRequiresAcademyAuth] = useState(false);
+  const isFetchingRef = useRef(false);
 
   const fetchDashboardData = useCallback(async () => {
+    if (!getAcademyToken()) {
+      setRequiresAcademyAuth(true);
+      setLoading(false);
+      return;
+    }
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    setRequiresAcademyAuth(false);
     setLoading(true);
     setError(null);
     setPartialErrors([]);
 
-    const results = await Promise.allSettled([
-      fetchUserProfile(),
-      fetchProblemsSolved(),
-      fetchAllProblems(),
-      fetchUserStreaks(),
-      fetchUserBadges(),
-      fetchUserRank(),
-      fetchAllUserSubmissions(),
-      fetchHeatmapData(),
-    ]);
+    try {
+      const results = await Promise.allSettled([
+        fetchUserProfile(),
+        fetchProblemsSolved(),
+        fetchAllProblems(),
+        fetchUserStreaks(),
+        fetchUserBadges(),
+        fetchUserRank(),
+        fetchAllUserSubmissions(),
+        fetchHeatmapData(),
+      ]);
 
-    const labels = [
-      "profile",
-      "solved",
-      "problems",
-      "streaks",
-      "badges",
-      "rank",
-      "submissions",
-      "heatmap",
-    ];
-    const failures = results
-      .map((r, i) =>
-        r.status === "rejected"
-          ? `${labels[i]}: ${r.reason?.message || "failed"}`
-          : null,
-      )
-      .filter(Boolean);
+      const labels = [
+        "profile",
+        "solved",
+        "problems",
+        "streaks",
+        "badges",
+        "rank",
+        "submissions",
+        "heatmap",
+      ];
+      const failures = results
+        .map((r, i) =>
+          r.status === "rejected"
+            ? `${labels[i]}: ${r.reason?.response?.data?.message || r.reason?.message || "failed"}`
+            : null,
+        )
+        .filter(Boolean);
 
-    // Hard fail only if every request failed
-    if (failures.length === results.length) {
-      setError(failures.join("; ") || "Failed to fetch dashboard data");
+      // Hard fail only if every request failed
+      if (failures.length === results.length) {
+        setError(failures.join("; ") || "Failed to fetch dashboard data");
+        setLoading(false);
+        return;
+      }
+
+      if (failures.length) setPartialErrors(failures);
+
+      const profile = settledValue(results[0], null);
+      const solvedPayload = settledValue(results[1], { problems: [] });
+      const allProblems = settledValue(results[2], []);
+      const streaks = settledValue(results[3], {
+        currentStreak: 0,
+        maxStreak: 0,
+      });
+      const badgesPayload = settledValue(results[4], { badges: [] });
+      const rank = settledValue(results[5], null);
+      const submissions = settledValue(results[6], []);
+      const heatmap = settledValue(results[7], {});
+
+      const solvedProblems = Array.isArray(solvedPayload)
+        ? solvedPayload
+        : solvedPayload?.problems || [];
+      const badges = Array.isArray(badgesPayload)
+        ? badgesPayload
+        : badgesPayload?.badges || [];
+      const activity = Array.isArray(heatmap)
+        ? heatmap
+        : heatmap?.submissions || [];
+
+      setProfileUser(profile);
+      setDashboardData({
+        problemsSolved: solvedProblems,
+        allProblems: buildProblemStats(allProblems, solvedProblems),
+        streaks: {
+          currentStreak:
+            streaks?.currentStreak ?? profile?.streak ?? 0,
+          maxStreak: streaks?.maxStreak ?? 0,
+        },
+        badges,
+        rank,
+        fullSubmissions: Array.isArray(submissions) ? submissions : [],
+        activity: Array.isArray(activity) ? activity : [],
+      });
       setLoading(false);
-      return;
+    } finally {
+      isFetchingRef.current = false;
     }
-
-    if (failures.length) setPartialErrors(failures);
-
-    const profile = settledValue(results[0], null);
-    const solvedPayload = settledValue(results[1], { problems: [] });
-    const allProblems = settledValue(results[2], []);
-    const streaks = settledValue(results[3], {
-      currentStreak: 0,
-      maxStreak: 0,
-    });
-    const badgesPayload = settledValue(results[4], { badges: [] });
-    const rank = settledValue(results[5], null);
-    const submissions = settledValue(results[6], []);
-    const heatmap = settledValue(results[7], {});
-
-    const solvedProblems = Array.isArray(solvedPayload)
-      ? solvedPayload
-      : solvedPayload?.problems || [];
-    const badges = Array.isArray(badgesPayload)
-      ? badgesPayload
-      : badgesPayload?.badges || [];
-    const activity = Array.isArray(heatmap)
-      ? heatmap
-      : heatmap?.submissions || [];
-
-    setProfileUser(profile);
-    setDashboardData({
-      problemsSolved: solvedProblems,
-      allProblems: buildProblemStats(allProblems, solvedProblems),
-      streaks: {
-        currentStreak:
-          streaks?.currentStreak ?? profile?.streak ?? 0,
-        maxStreak: streaks?.maxStreak ?? 0,
-      },
-      badges,
-      rank,
-      fullSubmissions: Array.isArray(submissions) ? submissions : [],
-      activity: Array.isArray(activity) ? activity : [],
-    });
-    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -168,15 +183,56 @@ const DashboardPage = () => {
     );
   }
 
-  if (error) return <ErrorDisplay message={error} />;
+  if (requiresAcademyAuth) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-900 to-black font-poppins text-gray-100">
+        <Navbar />
+        <div className="min-h-[80vh] flex items-center justify-center p-6">
+          <div className="bg-gray-800/80 border border-cyan-500/30 rounded-2xl p-8 max-w-md text-center backdrop-blur-sm">
+            <h2 className="text-2xl font-bold text-white mb-3">
+              Academy Account Required
+            </h2>
+            <p className="text-gray-300 text-sm mb-6">
+              You are currently signed in with a Team Collaboration session.
+              Sign in with your individual Academy account to view personal
+              problem-solving stats, streaks, and submissions.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Link
+                to="/academy/login"
+                className="px-6 py-2.5 bg-cyan-500 text-black rounded-lg hover:bg-cyan-400 transition-colors font-semibold text-sm"
+              >
+                Academy Sign In
+              </Link>
+              <Link
+                to="/dashboard"
+                className="px-6 py-2.5 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors font-semibold text-sm"
+              >
+                Back to Workspace
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) return <ErrorDisplay message={error} onRetry={fetchDashboardData} />;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-900 to-black font-poppins text-gray-100">
       <Navbar />
       <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-4 gap-8 p-6 md:p-8">
         {partialErrors.length > 0 && (
-          <div className="lg:col-span-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-            Some widgets could not load: {partialErrors.join(" · ")}
+          <div className="lg:col-span-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 flex flex-wrap items-center justify-between gap-3">
+            <span>Some widgets could not load: {partialErrors.join(" · ")}</span>
+            <button
+              type="button"
+              onClick={fetchDashboardData}
+              className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-medium transition-colors"
+            >
+              Retry
+            </button>
           </div>
         )}
 
@@ -255,7 +311,7 @@ const DashboardPage = () => {
   );
 };
 
-const ErrorDisplay = ({ message }) => (
+const ErrorDisplay = ({ message, onRetry }) => (
   <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-900 to-black">
     <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-8 max-w-md text-center backdrop-blur-sm">
       <div className="text-6xl mb-4">⚠️</div>
@@ -264,7 +320,8 @@ const ErrorDisplay = ({ message }) => (
       </h3>
       <p className="text-gray-300 mb-6">{message}</p>
       <button
-        onClick={() => window.location.reload()}
+        type="button"
+        onClick={onRetry}
         className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors duration-200 font-semibold"
       >
         Try Again

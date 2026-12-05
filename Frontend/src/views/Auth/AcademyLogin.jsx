@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, Eye, EyeOff } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { HUDLabel, LEDIndicator } from "../../components/background/HUD";
@@ -10,13 +10,29 @@ import { notify } from "../../lib/notify";
 
 const AcademyLogin = () => {
   const navigate = useNavigate();
-  const { login, loginWithGoogle, isLoading } = useAuth();
+  const {
+    login,
+    verifyEmailOtp,
+    resendVerificationOtp,
+    loginWithGoogle,
+    isLoading,
+  } = useAuth();
   const { isDarkMode } = useTheme();
   const [emailId, setEmailId] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
+  const [infoMessage, setInfoMessage] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState(null);
+  const [otp, setOtp] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,6 +43,7 @@ const AcademyLogin = () => {
     }
     setSubmitting(true);
     setError(null);
+    setInfoMessage(null);
     const result = await login(email, password);
     setSubmitting(false);
     if (result.success) {
@@ -35,14 +52,50 @@ const AcademyLogin = () => {
       return;
     }
     if (result.needsVerification) {
+      setVerificationEmail(result.email || email.toLowerCase());
       setError(
         result.message ||
-          "Please verify your email before signing in. Check your inbox for an OTP.",
+          "Email not verified. Verify your email with the 6-digit OTP below.",
       );
       return;
     }
     setError(result.message || "Login failed");
     notify(result.message || "Login failed", "error");
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError("Please enter the 6-digit verification OTP.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    const result = await verifyEmailOtp(verificationEmail, otp.trim());
+    setSubmitting(false);
+    if (result.success) {
+      notify("Email verified and signed in", "success");
+      navigate("/homepage");
+      return;
+    }
+    setError(result.message || "OTP verification failed");
+    notify(result.message || "OTP verification failed", "error");
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || !verificationEmail) return;
+    setSubmitting(true);
+    setError(null);
+    const result = await resendVerificationOtp(verificationEmail);
+    setSubmitting(false);
+    if (result.success) {
+      setResendCooldown(60);
+      setInfoMessage(result.message || "Verification OTP generated.");
+      notify(result.message || "Verification OTP requested", "success");
+      return;
+    }
+    setError(result.message || "Failed to resend OTP");
+    notify(result.message || "Failed to resend OTP", "error");
   };
 
   const handleGoogleCredential = useCallback(
@@ -123,59 +176,135 @@ const AcademyLogin = () => {
                 {error}
               </motion.div>
             )}
+            {infoMessage && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mb-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300"
+              >
+                {infoMessage}
+              </motion.div>
+            )}
           </AnimatePresence>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <label className="block">
-              <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
-                Email
-              </span>
-              <input
-                type="email"
-                autoComplete="email"
-                value={emailId}
-                onChange={(e) => setEmailId(e.target.value)}
-                disabled={busy}
-                className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                  isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+          {verificationEmail ? (
+            <form onSubmit={handleVerifyOtp} className="space-y-5">
+              <p
+                className={`text-sm ${
+                  isDarkMode ? "text-white/70" : "text-[#0B0E11]/70"
                 }`}
-              />
-            </label>
-            <label className="block">
-              <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
-                Password
-              </span>
-              <div className="relative mt-2">
+              >
+                Verify account{" "}
+                <span className="font-semibold text-[#17E1FF]">
+                  {verificationEmail}
+                </span>
+              </p>
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
+                  6-Digit Verification OTP
+                </span>
                 <input
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                   disabled={busy}
-                  className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
+                  placeholder="123456"
+                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 tracking-[0.3em] font-mono outline-none focus:border-[#17E1FF] ${
                     isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                   }`}
                 />
+              </label>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="group w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {busy ? "Verifying…" : "Verify & Sign In"}
+                {!busy && <ChevronRight size={16} />}
+              </button>
+
+              <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
-                  aria-label="Toggle password visibility"
+                  onClick={handleResendOtp}
+                  disabled={busy || resendCooldown > 0}
+                  className="underline text-[#17E1FF] disabled:opacity-50"
                 >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  {resendCooldown > 0
+                    ? `Resend code (${resendCooldown}s)`
+                    : "Resend verification code"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVerificationEmail(null);
+                    setOtp("");
+                    setError(null);
+                    setInfoMessage(null);
+                  }}
+                  className="opacity-60 hover:opacity-100 underline"
+                >
+                  Back to sign in
                 </button>
               </div>
-            </label>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
+                  Email
+                </span>
+                <input
+                  type="email"
+                  autoComplete="email"
+                  value={emailId}
+                  onChange={(e) => setEmailId(e.target.value)}
+                  disabled={busy}
+                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                  }`}
+                />
+              </label>
+              <label className="block">
+                <span className="font-mono text-[10px] uppercase tracking-widest opacity-50">
+                  Password
+                </span>
+                <div className="relative mt-2">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={busy}
+                    className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
+                      isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </label>
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="group w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {busy ? "Signing in…" : "Sign In"}
-              {!busy && <ChevronRight size={16} />}
-            </button>
-          </form>
+              <button
+                type="submit"
+                disabled={busy}
+                className="group w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {busy ? "Signing in…" : "Sign In"}
+                {!busy && <ChevronRight size={16} />}
+              </button>
+            </form>
+          )}
 
           <div className="my-6 flex items-center gap-3">
             <div

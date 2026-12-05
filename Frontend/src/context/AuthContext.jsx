@@ -78,9 +78,10 @@ export const AuthProvider = ({ children }) => {
     async ({ firstName, emailId, password, confirmPassword }) => {
       setIsLoading(true);
       try {
+        const normalizedEmail = String(emailId || "").trim().toLowerCase();
         const response = await axiosClient.post("/user/register", {
           firstName: String(firstName || "").trim(),
-          emailId: String(emailId || "").trim().toLowerCase(),
+          emailId: normalizedEmail,
           password,
           confirmPassword,
         });
@@ -89,19 +90,34 @@ export const AuthProvider = ({ children }) => {
           persistAcademySession(data.user, data.token);
           setToken(data.token);
           setUser(data.user);
-          return { success: true, user: data.user, needsVerification: true };
+          return {
+            success: true,
+            user: data.user,
+            needsVerification: !!data?.needsVerification,
+          };
+        }
+        if (data?.success && data?.needsVerification) {
+          return {
+            success: true,
+            needsVerification: true,
+            email: data.email || normalizedEmail,
+            emailDelivered: !!data.emailDelivered,
+            message: data.message,
+            user: data.user,
+          };
         }
         return {
           success: false,
           message: data?.message || "Registration failed",
         };
       } catch (error) {
+        const data = error.response?.data;
         return {
           success: false,
           message:
-            error.response?.data?.message ||
-            error.message ||
-            "Registration failed",
+            data?.message || error.message || "Registration failed",
+          needsVerification: !!data?.needsVerification,
+          email: data?.email,
         };
       } finally {
         setIsLoading(false);
@@ -109,6 +125,68 @@ export const AuthProvider = ({ children }) => {
     },
     [],
   );
+
+  const verifyEmailOtp = useCallback(async (email, otp) => {
+    setIsLoading(true);
+    try {
+      const response = await axiosClient.post("/user/verifyEmailOTP", {
+        email: String(email || "").trim().toLowerCase(),
+        otp: String(otp || "").trim(),
+      });
+      const data = response?.data;
+      if (data?.token && data?.user) {
+        persistAcademySession(data.user, data.token);
+        setToken(data.token);
+        setUser(data.user);
+        return { success: true, user: data.user, message: data.message };
+      }
+      if (data?.success) {
+        return { success: true, user: data.user, message: data.message };
+      }
+      return {
+        success: false,
+        message: data?.message || "Verification failed",
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "Verification failed",
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const resendVerificationOtp = useCallback(async (email) => {
+    setIsLoading(true);
+    try {
+      const response = await axiosClient.post(
+        "/user/requestEmailVerificationOTP",
+        {
+          email: String(email || "").trim().toLowerCase(),
+        },
+      );
+      const data = response?.data;
+      return {
+        success: !!data?.success,
+        emailDelivered: !!data?.emailDelivered,
+        message: data?.message || "Verification code requested",
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to resend verification code",
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   const loginWithGoogle = useCallback(async (credential) => {
     setIsLoading(true);
@@ -159,6 +237,8 @@ export const AuthProvider = ({ children }) => {
       isLoading,
       login,
       register,
+      verifyEmailOtp,
+      resendVerificationOtp,
       loginWithGoogle,
       logout,
       identity: "academy",
@@ -170,6 +250,8 @@ export const AuthProvider = ({ children }) => {
       isLoading,
       login,
       register,
+      verifyEmailOtp,
+      resendVerificationOtp,
       loginWithGoogle,
       logout,
     ],
@@ -188,6 +270,8 @@ export const useAuth = () => {
       isLoading: false,
       login: async () => ({ success: false }),
       register: async () => ({ success: false }),
+      verifyEmailOtp: async () => ({ success: false }),
+      resendVerificationOtp: async () => ({ success: false }),
       loginWithGoogle: async () => ({ success: false }),
       logout: async () => {},
       identity: "academy",

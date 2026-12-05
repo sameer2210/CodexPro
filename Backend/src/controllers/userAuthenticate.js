@@ -3,14 +3,14 @@ import bcrypt from "bcryptjs";
 import { v2 as cloudinary } from "cloudinary";
 import jwt from "jsonwebtoken";
 import multer from "multer";
-import redisWrapper from "../config/redis.js";
+import sessionStore from "../common/utils/sessionStore.js";
 import Contest from "../models/contest.js";
 import Problem from "../models/problem.js";
 import Submission from "../models/submission.js";
 import User from "../models/user.js";
 import { generateProfileImage } from "../services/profileImageGenerator.js";
-import validate from "../services/validator.js";
 import config from "../config/config.js";
+import { issueEmailVerificationOTP } from "./userVerification.js";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -52,11 +52,16 @@ export const register = async (req, res) => {
         .json({ success: false, message: "Passwords do not match" });
     }
 
-    const existingUser = await User.findOne({ emailId: emailId.toLowerCase() });
+    const normalizedEmail = String(emailId).trim().toLowerCase();
+    const existingUser = await User.findOne({ emailId: normalizedEmail });
     if (existingUser) {
       return res.status(400).json({
         success: false,
-        message: "User with this email already exists",
+        message: existingUser.emailVerified
+          ? "User with this email already exists"
+          : "User with this email already exists and is not verified. Please verify your email or request a new OTP.",
+        needsVerification: !existingUser.emailVerified,
+        email: normalizedEmail,
       });
     }
 
@@ -64,7 +69,7 @@ export const register = async (req, res) => {
 
     const newUser = new User({
       firstName,
-      emailId: emailId.toLowerCase(),
+      emailId: normalizedEmail,
       password: hashedPassword,
       emailVerified: false,
     });
@@ -79,21 +84,25 @@ export const register = async (req, res) => {
 
     await newUser.save();
 
-    const token = jwt.sign(
-      { _id: newUser._id, emailId: newUser.emailId, role: newUser.role },
-      config.JWT_SECRET,
-      { expiresIn: 604800 },
-    );
-    res.cookie("token", token, {
-      maxAge: 604800000,
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    });
+    let emailDelivered = false;
+    try {
+      const otpResult = await issueEmailVerificationOTP(
+        normalizedEmail,
+        newUser._id,
+      );
+      emailDelivered = !!otpResult?.delivered;
+    } catch (otpError) {
+      console.error("Failed to issue verification OTP on register:", otpError);
+    }
 
     res.status(201).json({
       success: true,
-      message: "User registered successfully. Please verify your email.",
+      needsVerification: true,
+      email: newUser.emailId,
+      emailDelivered,
+      message: emailDelivered
+        ? "User registered successfully. Verification OTP sent to your email."
+        : "User registered successfully. Email verification is required (SMTP not configured in this environment).",
       user: {
         _id: newUser._id,
         firstName: newUser.firstName,
@@ -101,7 +110,6 @@ export const register = async (req, res) => {
         emailVerified: newUser.emailVerified,
         profileImage: newUser.profileImage,
       },
-      token,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: "Internal server error" });
@@ -182,11 +190,11 @@ export const logout = async (req, res) => {
         ? req.headers.authorization.slice(7)
         : null);
     if (token) {
-      await redisWrapper.set(`token:${token}`, "Blocked");
       const payload = jwt.decode(token);
-      if (payload?.exp) {
-        await redisWrapper.expireAt(`token:${token}`, payload.exp);
-      }
+      const ttlSeconds = payload?.exp
+        ? Math.max(payload.exp - Math.floor(Date.now() / 1000), 60)
+        : 604800;
+      await sessionStore.blockToken(token, ttlSeconds, req.result?._id || null);
     }
 
     res.cookie("token", null, {

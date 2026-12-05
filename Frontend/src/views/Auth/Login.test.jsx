@@ -4,6 +4,21 @@ import { MemoryRouter } from "react-router-dom";
 
 const dispatch = vi.fn();
 const navigate = vi.fn();
+const loginWithGoogle = vi.fn();
+
+vi.mock("../../context/AuthContext", () => ({
+  useAuth: () => ({
+    loginWithGoogle,
+  }),
+}));
+
+vi.mock("../../components/auth/GoogleSignInButton", () => ({
+  default: ({ onCredential }) => (
+    <button type="button" onClick={() => onCredential("mock-google-token")}>
+      Mock Google Sign-In
+    </button>
+  ),
+}));
 
 vi.mock("../../store/hooks", () => ({
   useAppDispatch: () => dispatch,
@@ -78,6 +93,20 @@ describe("Team Login", () => {
     expect(dispatch).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: "auth/loginUser" }),
     );
+  });
+
+  it("renders Google Sign-In and routes to /homepage on success", async () => {
+    loginWithGoogle.mockResolvedValue({ success: true });
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /mock google sign-in/i }));
+    await vi.waitFor(() =>
+      expect(loginWithGoogle).toHaveBeenCalledWith("mock-google-token"),
+    );
+    expect(navigate).toHaveBeenCalledWith("/homepage");
   });
 });
 

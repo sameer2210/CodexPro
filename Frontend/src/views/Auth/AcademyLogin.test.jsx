@@ -3,12 +3,16 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const login = vi.fn();
+const verifyEmailOtp = vi.fn();
+const resendVerificationOtp = vi.fn();
 const loginWithGoogle = vi.fn();
 const navigate = vi.fn();
 
 vi.mock("../../context/AuthContext", () => ({
   useAuth: () => ({
     login,
+    verifyEmailOtp,
+    resendVerificationOtp,
     loginWithGoogle,
     isLoading: false,
   }),
@@ -48,6 +52,8 @@ import AcademyLogin from "./AcademyLogin";
 describe("AcademyLogin", () => {
   beforeEach(() => {
     login.mockReset();
+    verifyEmailOtp.mockReset();
+    resendVerificationOtp.mockReset();
     loginWithGoogle.mockReset();
     navigate.mockReset();
   });
@@ -83,12 +89,19 @@ describe("AcademyLogin", () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/homepage"));
   });
 
-  it("shows needsVerification message", async () => {
+  it("shows needsVerification OTP flow and verifies + resends code", async () => {
     login.mockResolvedValue({
       success: false,
       needsVerification: true,
+      email: "unverified@example.com",
       message: "Email not verified",
     });
+    resendVerificationOtp.mockResolvedValue({
+      success: true,
+      message: "Verification OTP generated",
+    });
+    verifyEmailOtp.mockResolvedValue({ success: true });
+
     render(
       <MemoryRouter>
         <AcademyLogin />
@@ -102,6 +115,22 @@ describe("AcademyLogin", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
     expect(await screen.findByText(/email not verified/i)).toBeInTheDocument();
+
+    // Resend verification code
+    fireEvent.click(screen.getByRole("button", { name: /resend verification code/i }));
+    await waitFor(() =>
+      expect(resendVerificationOtp).toHaveBeenCalledWith("unverified@example.com"),
+    );
+
+    // Enter OTP and verify
+    fireEvent.change(screen.getByPlaceholderText("123456"), {
+      target: { value: "654321" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /verify & sign in/i }));
+    await waitFor(() =>
+      expect(verifyEmailOtp).toHaveBeenCalledWith("unverified@example.com", "654321"),
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/homepage"));
   });
 
   it("handles mocked Google credential success", async () => {

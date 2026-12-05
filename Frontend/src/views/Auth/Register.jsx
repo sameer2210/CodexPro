@@ -6,9 +6,11 @@ import {
   EyeOff,
   UserPlus,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { HUDLabel, LEDIndicator } from "../../components/background/HUD";
+import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { notify } from "../../lib/notify";
 import { useAppDispatch } from "../../store/hooks";
@@ -26,8 +28,33 @@ const Register = () => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const { isDarkMode } = useTheme();
+  const { loginWithGoogle } = useAuth();
+
+  const handleGoogleCredential = useCallback(
+    async (credential) => {
+      if (googleSubmitting) return;
+      setGoogleSubmitting(true);
+      setError(null);
+      const result = await loginWithGoogle(credential);
+      setGoogleSubmitting(false);
+      if (result.success) {
+        notify("Registered with Google", "success");
+        navigate("/homepage");
+        return;
+      }
+      const msg = result.message || "Google sign-in failed";
+      setError(msg);
+      notify(msg, "error");
+    },
+    [googleSubmitting, loginWithGoogle, navigate],
+  );
+
+  const handleGoogleError = useCallback((message) => {
+    setError(message);
+  }, []);
 
   // Form handling
   const handleChange = (e) => {
@@ -430,6 +457,26 @@ const Register = () => {
               </motion.button>
             </motion.div>
           </form>
+
+          {/* Google Sign-Up */}
+          <div className="my-8 flex items-center gap-3">
+            <div
+              className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
+            />
+            <span className="font-mono text-[10px] uppercase opacity-40">
+              or continue with individual account
+            </span>
+            <div
+              className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
+            />
+          </div>
+
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            onError={handleGoogleError}
+            disabled={isLoading || googleSubmitting}
+            text="signup_with"
+          />
 
           {/* Protocol Links */}
           <motion.div

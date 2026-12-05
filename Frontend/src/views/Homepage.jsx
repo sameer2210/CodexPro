@@ -1076,7 +1076,7 @@ const Homepage = () => {
               <div className="flex items-center space-x-2 mb-4">
                 <div className="w-8 h-8  flex items-center justify-center">
                   {/* <img src={codeway}  height={30} width={40} alt="codeway-logo" /> */}
-                  <FaCode className="w-6 h-6 text-orange-400" />
+                  <Code2 className="w-6 h-6 text-orange-400" />
                 </div>
                 <span className="text-xl font-bold text-white">
                   The CodeWay
