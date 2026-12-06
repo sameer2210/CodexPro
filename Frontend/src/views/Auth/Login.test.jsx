@@ -7,6 +7,10 @@ const navigate = vi.fn();
 const login = vi.fn();
 const verifyEmailOtp = vi.fn();
 const resendVerificationOtp = vi.fn();
+const requestEmailLoginOtp = vi.fn();
+const verifyEmailLoginOtp = vi.fn();
+const requestMobileOtp = vi.fn();
+const verifyMobileOtp = vi.fn();
 const loginWithGoogle = vi.fn();
 
 vi.mock("../../store/hooks", () => ({
@@ -22,6 +26,10 @@ vi.mock("../../context/AuthContext", () => ({
     login,
     verifyEmailOtp,
     resendVerificationOtp,
+    requestEmailLoginOtp,
+    verifyEmailLoginOtp,
+    requestMobileOtp,
+    verifyMobileOtp,
     loginWithGoogle,
     isLoading: false,
   }),
@@ -109,7 +117,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(login).toHaveBeenCalledWith("learner@example.com", "secret123"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/stats"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
   });
 
   it("handles unverified account OTP flow and resend", async () => {
@@ -151,7 +159,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(verifyEmailOtp).toHaveBeenCalledWith("unverified@example.com", "654321"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/stats"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
   });
 
   it("validates required team fields in Team Workspace mode", async () => {
@@ -181,6 +189,79 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(loginWithGoogle).toHaveBeenCalledWith("mock-google-token"),
     );
-    expect(navigate).toHaveBeenCalledWith("/stats");
+    expect(navigate).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("supports Email + OTP sign-in and navigates to /dashboard", async () => {
+    requestEmailLoginOtp.mockResolvedValue({
+      success: true,
+      emailDelivered: true,
+      cooldownSeconds: 60,
+      message: "OTP sent",
+    });
+    verifyEmailLoginOtp.mockResolvedValue({ success: true });
+
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /email otp/i }));
+    fireEvent.change(screen.getByPlaceholderText("you@example.com"), {
+      target: { value: "otp@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /send email otp/i }));
+
+    await waitFor(() =>
+      expect(requestEmailLoginOtp).toHaveBeenCalledWith("otp@example.com"),
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("123456"), {
+      target: { value: "654321" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /verify & sign in/i }));
+
+    await waitFor(() =>
+      expect(verifyEmailLoginOtp).toHaveBeenCalledWith("otp@example.com", "654321"),
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  it("supports Mobile + OTP sign-in with country code and navigates to /dashboard", async () => {
+    requestMobileOtp.mockResolvedValue({
+      success: true,
+      smsDelivered: true,
+      phoneNumber: "+919876543210",
+      cooldownSeconds: 60,
+      message: "SMS OTP sent",
+    });
+    verifyMobileOtp.mockResolvedValue({ success: true });
+
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /mobile otp/i }));
+    fireEvent.change(screen.getByPlaceholderText("9876543210"), {
+      target: { value: "9876543210" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /send mobile otp/i }));
+
+    await waitFor(() =>
+      expect(requestMobileOtp).toHaveBeenCalledWith("9876543210", "+91"),
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("123456"), {
+      target: { value: "112233" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /verify & sign in/i }));
+
+    await waitFor(() =>
+      expect(verifyMobileOtp).toHaveBeenCalledWith("+919876543210", "+91", "112233"),
+    );
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
   });
 });

@@ -17,11 +17,17 @@ const userScehma = Schema(
     },
     emailId: {
       type: String,
-      required: true,
-      unique: true,
-      immutable: true,
+      required: function () {
+        return !this.phoneNumber;
+      },
       trim: true,
       lowercase: true,
+      default: undefined,
+    },
+    phoneNumber: {
+      type: String,
+      trim: true,
+      default: undefined,
     },
     googleId: {
       type: String,
@@ -31,10 +37,14 @@ const userScehma = Schema(
     },
     password: {
       type: String,
-      // Google-only accounts are not required to have a password
+      // Google-only, mobile-OTP, and passwordless OTP accounts do not require a password
       required: function () {
-        return !this.googleId;
+        return !this.googleId && !this.phoneNumber && !this.isPasswordless;
       },
+    },
+    isPasswordless: {
+      type: Boolean,
+      default: false,
     },
     age: {
       type: Number,
@@ -85,6 +95,15 @@ const userScehma = Schema(
       type: Boolean,
       default: false,
     },
+    phoneVerified: {
+      type: Boolean,
+      default: false,
+    },
+    authProviders: {
+      type: [String],
+      enum: ["password", "email_otp", "mobile_otp", "google"],
+      default: [],
+    },
     socialLinks: {
       linkedin: { type: String, default: "" },
       github: { type: String, default: "" },
@@ -129,6 +148,18 @@ const userScehma = Schema(
     ],
   },
   { timestamps: true },
+);
+
+userScehma.index(
+  { emailId: 1 },
+  { unique: true, partialFilterExpression: { emailId: { $type: "string" } } },
+);
+userScehma.index(
+  { phoneNumber: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { phoneNumber: { $type: "string" } },
+  },
 );
 
 userScehma.post("findOneAndDelete", async (userInfo) => {

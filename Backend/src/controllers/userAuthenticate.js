@@ -500,15 +500,31 @@ export const googleLogin = async (req, res) => {
             message: "This email is linked to a different Google account",
           });
         }
-        if (!existingByEmail.googleId) {
+        if (!existingByEmail.emailVerified) {
           return res.status(409).json({
             success: false,
             message:
-              "An account with this email already exists. Sign in with your password. Google linking requires an authenticated account flow.",
+              "An unverified account with this email already exists. Please verify your email first before linking Google Sign-In.",
           });
         }
+        // Existing email is already verified and Google ID token is verified server-side:
+        // safely link Google ID to the existing user without creating a duplicate account.
+        existingByEmail.googleId = sub;
+        if (!existingByEmail.profileImage && payload.picture) {
+          existingByEmail.profileImage = payload.picture;
+        }
+        if (!existingByEmail.authProviders?.includes("google")) {
+          existingByEmail.authProviders = [
+            ...(existingByEmail.authProviders || []),
+            "google",
+          ];
+        }
+        await existingByEmail.save();
+        user = existingByEmail;
       }
+    }
 
+    if (!user) {
       const givenName = (payload.given_name || email.split("@")[0] || "User")
         .toString()
         .slice(0, 20);
@@ -524,6 +540,7 @@ export const googleLogin = async (req, res) => {
         googleId: sub,
         profileImage: payload.picture || null,
         emailVerified: true,
+        authProviders: ["google"],
         role: "user",
         socialLinks: {},
       });
@@ -547,10 +564,12 @@ export const googleLogin = async (req, res) => {
       user: {
         firstName: user.firstName,
         emailId: user.emailId,
+        phoneNumber: user.phoneNumber || null,
         _id: user._id,
         role: user.role,
         profileImage: user.profileImage,
         emailVerified: user.emailVerified,
+        phoneVerified: Boolean(user.phoneVerified),
       },
       token: jwtToken,
       message: "Logged in with Google successfully",

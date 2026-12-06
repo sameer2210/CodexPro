@@ -39,10 +39,22 @@ const Login = () => {
   const [individualSubmitting, setIndividualSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
+  const [individualMethod, setIndividualMethod] = useState("password"); // "password" | "email_otp" | "mobile_otp"
+  const [emailOtpTarget, setEmailOtpTarget] = useState("");
+  const [emailOtpSent, setEmailOtpSent] = useState(false);
+  const [countryCode, setCountryCode] = useState("+91");
+  const [mobileNumber, setMobileNumber] = useState("");
+  const [mobileOtpSent, setMobileOtpSent] = useState(false);
+  const [normalizedMobileTarget, setNormalizedMobileTarget] = useState("");
+
   const {
     login,
     verifyEmailOtp,
     resendVerificationOtp,
+    requestEmailLoginOtp,
+    verifyEmailLoginOtp,
+    requestMobileOtp,
+    verifyMobileOtp,
     loginWithGoogle,
     isLoading: authLoading,
   } = useAuth();
@@ -73,10 +85,8 @@ const Login = () => {
     const hasTeamToken = !!localStorage.getItem("codex_token");
     const hasAcademyToken = !!localStorage.getItem("academy_token");
     if (location.pathname === "/login") {
-      if (isAuthenticated || hasTeamToken) {
+      if (isAuthenticated || hasTeamToken || hasAcademyToken) {
         navigate("/dashboard", { replace: true });
-      } else if (hasAcademyToken) {
-        navigate("/stats", { replace: true });
       }
     }
   }, [isAuthenticated, navigate, location.pathname]);
@@ -91,7 +101,7 @@ const Login = () => {
       setGoogleSubmitting(false);
       if (result.success) {
         notify("Signed in with Google", "success");
-        navigate("/stats");
+        navigate("/dashboard");
         return;
       }
       const msg = result.message || "Google sign-in failed";
@@ -153,7 +163,7 @@ const Login = () => {
 
     if (result.success) {
       notify("Login successful", "success");
-      navigate("/stats");
+      navigate("/dashboard");
       return;
     }
     if (result.needsVerification) {
@@ -181,7 +191,7 @@ const Login = () => {
     setIndividualSubmitting(false);
     if (result.success) {
       notify("Email verified and signed in", "success");
-      navigate("/stats");
+      navigate("/dashboard");
       return;
     }
     const msg = result.message || "OTP verification failed";
@@ -481,74 +491,394 @@ const Login = () => {
               </form>
             ) : (
               <>
-                <form
-                  onSubmit={handleIndividualSubmit}
-                  className="space-y-5"
-                  aria-busy={isLoading}
+                <div
+                  className={`mb-5 grid grid-cols-3 rounded-xl border p-1 ${
+                    isDarkMode
+                      ? "border-white/10 bg-white/[0.02]"
+                      : "border-[#0B0E11]/10 bg-black/[0.02]"
+                  }`}
+                  role="tablist"
+                  aria-label="Individual sign-in method"
                 >
-                  <label className="block">
-                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                      Email
-                    </span>
-                    <input
-                      type="email"
-                      autoComplete="email"
-                      value={emailId}
-                      onChange={(e) => setEmailId(e.target.value)}
-                      disabled={isLoading}
-                      placeholder="you@example.com"
-                      className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                        isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                  {[
+                    { id: "password", label: "Password" },
+                    { id: "email_otp", label: "Email OTP" },
+                    { id: "mobile_otp", label: "Mobile OTP" },
+                  ].map((method) => (
+                    <button
+                      key={method.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={individualMethod === method.id}
+                      onClick={() => {
+                        setIndividualMethod(method.id);
+                        setLocalError(null);
+                        setInfoMessage(null);
+                        setOtp("");
+                      }}
+                      className={`rounded-lg py-2 text-[11px] font-mono uppercase tracking-wider transition-all ${
+                        individualMethod === method.id
+                          ? isDarkMode
+                            ? "bg-white/15 text-white font-bold"
+                            : "bg-[#0B0E11] text-white font-bold"
+                          : isDarkMode
+                            ? "text-white/55 hover:text-white"
+                            : "text-[#0B0E11]/60 hover:text-[#0B0E11]"
                       }`}
-                    />
-                  </label>
+                    >
+                      {method.label}
+                    </button>
+                  ))}
+                </div>
 
-                  <label className="block">
-                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                      Password
-                    </span>
-                    <div className="relative mt-2">
+                {individualMethod === "password" && (
+                  <form
+                    onSubmit={handleIndividualSubmit}
+                    className="space-y-5"
+                    aria-busy={isLoading}
+                  >
+                    <label className="block">
+                      <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                        Email
+                      </span>
                       <input
-                        type={showPassword ? "text" : "password"}
-                        autoComplete="current-password"
-                        value={individualPassword}
-                        onChange={(e) => setIndividualPassword(e.target.value)}
+                        type="email"
+                        autoComplete="email"
+                        value={emailId}
+                        onChange={(e) => setEmailId(e.target.value)}
                         disabled={isLoading}
-                        placeholder="••••••••"
-                        className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
+                        placeholder="you@example.com"
+                        className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
                           isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
                         }`}
                       />
+                    </label>
+
+                    <label className="block">
+                      <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                        Password
+                      </span>
+                      <div className="relative mt-2">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          autoComplete="current-password"
+                          value={individualPassword}
+                          onChange={(e) => setIndividualPassword(e.target.value)}
+                          disabled={isLoading}
+                          placeholder="••••••••"
+                          className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
+                            isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
+                          aria-label="Toggle password visibility"
+                        >
+                          {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                    </label>
+
+                    <div className="flex justify-end">
                       <button
                         type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
-                        aria-label="Toggle password visibility"
+                        onClick={() => navigate("/forgot-password")}
+                        className="text-xs underline text-[#17E1FF] opacity-80 hover:opacity-100"
                       >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                        Forgot password?
                       </button>
                     </div>
-                  </label>
 
-                  <div className="flex justify-end">
                     <button
-                      type="button"
-                      onClick={() => navigate("/forgot-password")}
-                      className="text-xs underline text-[#17E1FF] opacity-80 hover:opacity-100"
+                      type="submit"
+                      disabled={isLoading}
+                      className="group w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                     >
-                      Forgot password?
+                      {isLoading ? "Signing in…" : "Sign In"}
+                      {!isLoading && <ChevronRight size={16} />}
                     </button>
-                  </div>
+                  </form>
+                )}
 
-                  <button
-                    type="submit"
-                    disabled={isLoading}
-                    className="group w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                {individualMethod === "email_otp" && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (isLoading) return;
+                      const target = (emailOtpTarget || emailId).trim().toLowerCase();
+                      if (!target) {
+                        setLocalError("Please enter your email address.");
+                        return;
+                      }
+                      if (!emailOtpSent) {
+                        setIndividualSubmitting(true);
+                        setLocalError(null);
+                        setInfoMessage(null);
+                        const res = await requestEmailLoginOtp(target);
+                        setIndividualSubmitting(false);
+                        if (res.success) {
+                          setEmailOtpTarget(target);
+                          setEmailOtpSent(true);
+                          setResendCooldown(res.cooldownSeconds || 60);
+                          setInfoMessage(res.message);
+                        } else {
+                          setLocalError(res.message || "Failed to send OTP.");
+                        }
+                        return;
+                      }
+                      if (!/^\d{6}$/.test(otp.trim())) {
+                        setLocalError("Please enter the 6-digit verification code.");
+                        return;
+                      }
+                      setIndividualSubmitting(true);
+                      setLocalError(null);
+                      const res = await verifyEmailLoginOtp(target, otp.trim());
+                      setIndividualSubmitting(false);
+                      if (res.success) {
+                        notify("Signed in with Email OTP", "success");
+                        navigate("/dashboard");
+                        return;
+                      }
+                      setLocalError(res.message || "Invalid or expired OTP.");
+                    }}
+                    className="space-y-5"
+                    aria-busy={isLoading}
                   >
-                    {isLoading ? "Signing in…" : "Sign In"}
-                    {!isLoading && <ChevronRight size={16} />}
-                  </button>
-                </form>
+                    <label className="block">
+                      <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                        Email Address
+                      </span>
+                      <input
+                        type="email"
+                        autoComplete="email"
+                        value={emailOtpTarget || emailId}
+                        onChange={(e) => {
+                          setEmailOtpTarget(e.target.value);
+                          setEmailOtpSent(false);
+                        }}
+                        disabled={isLoading}
+                        placeholder="you@example.com"
+                        className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                          isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                        }`}
+                      />
+                    </label>
+
+                    {emailOtpSent && (
+                      <label className="block">
+                        <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                          6-Digit Email OTP
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                          disabled={isLoading}
+                          placeholder="123456"
+                          className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 tracking-[0.3em] font-mono outline-none focus:border-[#17E1FF] ${
+                            isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                          }`}
+                        />
+                      </label>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {isLoading
+                        ? emailOtpSent
+                          ? "Verifying…"
+                          : "Sending Code…"
+                        : emailOtpSent
+                          ? "Verify & Sign In"
+                          : "Send Email OTP"}
+                      {!isLoading && <ChevronRight size={16} />}
+                    </button>
+
+                    {emailOtpSent && (
+                      <div className="flex justify-between text-xs">
+                        <button
+                          type="button"
+                          disabled={isLoading || resendCooldown > 0}
+                          onClick={async () => {
+                            const target = (emailOtpTarget || emailId).trim().toLowerCase();
+                            setIndividualSubmitting(true);
+                            setLocalError(null);
+                            const res = await requestEmailLoginOtp(target);
+                            setIndividualSubmitting(false);
+                            if (res.success) {
+                              setResendCooldown(res.cooldownSeconds || 60);
+                              setInfoMessage(res.message);
+                            } else {
+                              setLocalError(res.message);
+                            }
+                          }}
+                          className="underline text-[#17E1FF] disabled:opacity-50"
+                        >
+                          {resendCooldown > 0
+                            ? `Resend code (${resendCooldown}s)`
+                            : "Resend code"}
+                        </button>
+                      </div>
+                    )}
+                  </form>
+                )}
+
+                {individualMethod === "mobile_otp" && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (isLoading) return;
+                      if (!mobileNumber.trim()) {
+                        setLocalError("Please enter your mobile number.");
+                        return;
+                      }
+                      if (!mobileOtpSent) {
+                        setIndividualSubmitting(true);
+                        setLocalError(null);
+                        setInfoMessage(null);
+                        const res = await requestMobileOtp(mobileNumber.trim(), countryCode);
+                        setIndividualSubmitting(false);
+                        if (res.success) {
+                          setNormalizedMobileTarget(res.phoneNumber || mobileNumber.trim());
+                          setMobileOtpSent(true);
+                          setResendCooldown(res.cooldownSeconds || 60);
+                          setInfoMessage(res.message);
+                        } else {
+                          setLocalError(res.message || "Failed to send SMS OTP.");
+                        }
+                        return;
+                      }
+                      if (!/^\d{6}$/.test(otp.trim())) {
+                        setLocalError("Please enter the 6-digit SMS verification code.");
+                        return;
+                      }
+                      setIndividualSubmitting(true);
+                      setLocalError(null);
+                      const res = await verifyMobileOtp(
+                        normalizedMobileTarget || mobileNumber.trim(),
+                        countryCode,
+                        otp.trim(),
+                      );
+                      setIndividualSubmitting(false);
+                      if (res.success) {
+                        notify("Signed in with Mobile OTP", "success");
+                        navigate("/dashboard");
+                        return;
+                      }
+                      setLocalError(res.message || "Invalid or expired SMS OTP.");
+                    }}
+                    className="space-y-5"
+                    aria-busy={isLoading}
+                  >
+                    <div>
+                      <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                        Mobile Number
+                      </span>
+                      <div className="mt-2 flex gap-2">
+                        <select
+                          aria-label="Country code"
+                          value={countryCode}
+                          onChange={(e) => {
+                            setCountryCode(e.target.value);
+                            setMobileOtpSent(false);
+                          }}
+                          disabled={isLoading}
+                          className={`rounded-xl border bg-transparent px-3 py-3 text-sm outline-none focus:border-[#17E1FF] ${
+                            isDarkMode ? "border-white/15 bg-[#0B0E11]" : "border-[#0B0E11]/15 bg-white"
+                          }`}
+                        >
+                          <option value="+91">+91 (IN)</option>
+                          <option value="+1">+1 (US)</option>
+                          <option value="+44">+44 (UK)</option>
+                          <option value="+61">+61 (AU)</option>
+                          <option value="+65">+65 (SG)</option>
+                        </select>
+                        <input
+                          type="tel"
+                          autoComplete="tel-national"
+                          value={mobileNumber}
+                          onChange={(e) => {
+                            setMobileNumber(e.target.value);
+                            setMobileOtpSent(false);
+                          }}
+                          disabled={isLoading}
+                          placeholder="9876543210"
+                          className={`flex-1 rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
+                            isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    {mobileOtpSent && (
+                      <label className="block">
+                        <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
+                          6-Digit SMS OTP
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                          disabled={isLoading}
+                          placeholder="123456"
+                          className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 tracking-[0.3em] font-mono outline-none focus:border-[#17E1FF] ${
+                            isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
+                          }`}
+                        />
+                      </label>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      className="w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                    >
+                      {isLoading
+                        ? mobileOtpSent
+                          ? "Verifying…"
+                          : "Sending SMS…"
+                        : mobileOtpSent
+                          ? "Verify & Sign In"
+                          : "Send Mobile OTP"}
+                      {!isLoading && <ChevronRight size={16} />}
+                    </button>
+
+                    {mobileOtpSent && (
+                      <div className="flex justify-between text-xs">
+                        <button
+                          type="button"
+                          disabled={isLoading || resendCooldown > 0}
+                          onClick={async () => {
+                            setIndividualSubmitting(true);
+                            setLocalError(null);
+                            const res = await requestMobileOtp(mobileNumber.trim(), countryCode);
+                            setIndividualSubmitting(false);
+                            if (res.success) {
+                              setResendCooldown(res.cooldownSeconds || 60);
+                              setInfoMessage(res.message);
+                            } else {
+                              setLocalError(res.message);
+                            }
+                          }}
+                          className="underline text-[#17E1FF] disabled:opacity-50"
+                        >
+                          {resendCooldown > 0
+                            ? `Resend SMS (${resendCooldown}s)`
+                            : "Resend SMS code"}
+                        </button>
+                      </div>
+                    )}
+                  </form>
+                )}
 
                 <div className="my-6 flex items-center gap-3">
                   <div

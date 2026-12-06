@@ -76,7 +76,7 @@ const Register = () => {
       setGoogleSubmitting(false);
       if (result.success) {
         notify("Registered with Google", "success");
-        navigate("/stats");
+        navigate("/dashboard");
         return;
       }
       const msg = result.message || "Google sign-in failed";
@@ -175,7 +175,7 @@ const Register = () => {
         return;
       }
       notify("Account created.", "success");
-      navigate("/stats");
+      navigate("/dashboard");
       return;
     }
     if (result.needsVerification) {
@@ -198,7 +198,7 @@ const Register = () => {
     setSubmitting(false);
     if (result.success) {
       notify("Email verified! Welcome to CodeX.", "success");
-      navigate("/stats");
+      navigate("/dashboard");
       return;
     }
     const msg = result.message || "OTP verification failed";

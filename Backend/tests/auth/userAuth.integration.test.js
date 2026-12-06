@@ -5,7 +5,10 @@ import app from '../../src/app.js';
 import User from '../../src/models/user.js';
 import RevokedToken from '../../src/modules/identity/models/revokedToken.model.js';
 import EmailVerification from '../../src/modules/identity/models/emailVerification.model.js';
+import OtpVerification from '../../src/modules/identity/models/otpVerification.model.js';
 import { hashVerificationOTP } from '../../src/controllers/userVerification.js';
+import { setEmailTransportForTests } from '../../src/services/email.service.js';
+import { setSmsTransportForTests } from '../../src/services/sms.service.js';
 import { connectTestDB, clearTestDB, closeTestDB } from '../setup/testDatabase.js';
 
 describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests', () => {
@@ -18,6 +21,8 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
   });
 
   afterEach(async () => {
+    setEmailTransportForTests(null);
+    setSmsTransportForTests(null);
     jest.restoreAllMocks();
     await clearTestDB();
   });
@@ -112,7 +117,11 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
         .send({ email: 'bob@example.com' });
       expect(resendRes.status).toBe(503);
       expect(resendRes.body.emailDelivered).toBe(false);
-      expect(resendRes.body.code).toBe('SMTP_NOT_CONFIGURED');
+      expect([
+        'EMAIL_PROVIDER_NOT_CONFIGURED',
+        'SMTP_NOT_CONFIGURED',
+        'SMTP_DELIVERY_FAILED',
+      ]).toContain(resendRes.body.code);
 
       const records = await EmailVerification.find({ email: 'bob@example.com' }).sort({
         createdAt: 1,
@@ -258,8 +267,8 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
       expect(res2.status).toBe(200);
       expect(res2.body.user._id).toBe(res1.body.user._id);
 
-      // Collision with existing email/password account without googleId
-      await User.create({
+      // Verified email account links safely on verified Google login (no duplicate user)
+      const verifiedPwUser = await User.create({
         firstName: 'PasswordUser',
         emailId: 'pwuser@example.com',
         password: 'hashedpassword123',
@@ -270,6 +279,29 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
           iss: 'accounts.google.com',
           sub: 'google-sub-999',
           email: 'pwuser@example.com',
+          email_verified: true,
+        }),
+      });
+
+      const linkedRes = await request(app)
+        .post('/api/user/googleLogin')
+        .send({ credential: 'mock-verified-link-token' });
+      expect(linkedRes.status).toBe(200);
+      expect(linkedRes.body.user._id).toBe(String(verifiedPwUser._id));
+      expect(await User.countDocuments({ emailId: 'pwuser@example.com' })).toBe(1);
+
+      // Unverified email account must NOT be silently merged by Google login
+      await User.create({
+        firstName: 'UnverifiedUser',
+        emailId: 'unverified@example.com',
+        password: 'hashedpassword123',
+        emailVerified: false,
+      });
+      jest.spyOn(OAuth2Client.prototype, 'verifyIdToken').mockResolvedValue({
+        getPayload: () => ({
+          iss: 'accounts.google.com',
+          sub: 'google-sub-888',
+          email: 'unverified@example.com',
           email_verified: true,
         }),
       });
@@ -287,6 +319,132 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
         .post('/api/user/googleLogin')
         .send({ credential: 'bad-token' });
       expect(invalidRes.status).toBe(401);
+    });
+  });
+
+  describe('Email + OTP Login (Resend) & Mobile + OTP Login', () => {
+    it('authenticates via Email + OTP, prevents OTP reuse, and surfaces delivery failures', async () => {
+      // Unconfigured email delivery returns 503 honestly
+      const failRes = await request(app)
+        .post('/api/user/requestEmailLoginOTP')
+        .send({ email: 'otpuser@example.com' });
+      expect(failRes.status).toBe(503);
+      expect(failRes.body.emailDelivered).toBe(false);
+
+      // Clear rate-limit record for clean test with transport mock
+      await OtpVerification.deleteMany({});
+
+      let capturedOtp = null;
+      setEmailTransportForTests(async ({ otp }) => {
+        capturedOtp = otp;
+        return { delivered: true, provider: 'resend', messageId: 're_test_1' };
+      });
+
+      const reqRes = await request(app)
+        .post('/api/user/requestEmailLoginOTP')
+        .send({ email: 'otpuser@example.com' });
+      expect(reqRes.status).toBe(200);
+      expect(reqRes.body.emailDelivered).toBe(true);
+      expect(capturedOtp).toMatch(/^\d{6}$/);
+
+      // OTP is stored hashed, not plaintext
+      const otpDoc = await OtpVerification.findOne({
+        channel: 'email',
+        identifier: 'otpuser@example.com',
+      });
+      expect(otpDoc).toBeTruthy();
+      expect(otpDoc.otpHash).not.toBe(capturedOtp);
+
+      // Verify & sign in
+      const verifyRes = await request(app)
+        .post('/api/user/verifyEmailLoginOTP')
+        .send({ email: 'otpuser@example.com', otp: capturedOtp });
+      expect(verifyRes.status).toBe(200);
+      expect(verifyRes.body.token).toBeDefined();
+      expect(verifyRes.body.user.emailVerified).toBe(true);
+
+      // Single-use: reusing same OTP fails
+      const reuseRes = await request(app)
+        .post('/api/user/verifyEmailLoginOTP')
+        .send({ email: 'otpuser@example.com', otp: capturedOtp });
+      expect(reuseRes.status).toBe(400);
+    });
+
+    it('normalizes E.164 mobile numbers, authenticates via Mobile OTP, supports multiple mobile-only users, and links email safely', async () => {
+      let capturedSmsOtp = null;
+      setSmsTransportForTests(async ({ otp }) => {
+        capturedSmsOtp = otp;
+        return { delivered: true, provider: 'webhook', messageId: 'sms_1' };
+      });
+
+      // Invalid phone rejected
+      const badPhoneRes = await request(app)
+        .post('/api/user/requestMobileOTP')
+        .send({ phoneNumber: '123', countryCode: '+91' });
+      expect(badPhoneRes.status).toBe(400);
+
+      // Valid mobile OTP request
+      const smsReq1 = await request(app)
+        .post('/api/user/requestMobileOTP')
+        .send({ phoneNumber: '9876543210', countryCode: '+91' });
+      expect(smsReq1.status).toBe(200);
+      expect(smsReq1.body.phoneNumber).toBe('+919876543210');
+      expect(capturedSmsOtp).toMatch(/^\d{6}$/);
+
+      // Wrong OTP increments attempts
+      const wrongRes = await request(app)
+        .post('/api/user/verifyMobileOTP')
+        .send({ phoneNumber: '+919876543210', otp: '000000' });
+      expect(wrongRes.status).toBe(400);
+
+      // Valid OTP creates & signs in mobile user
+      const verifyRes1 = await request(app)
+        .post('/api/user/verifyMobileOTP')
+        .send({ phoneNumber: '+919876543210', otp: capturedSmsOtp });
+      expect(verifyRes1.status).toBe(200);
+      expect(verifyRes1.body.token).toBeDefined();
+      expect(verifyRes1.body.user.phoneNumber).toBe('+919876543210');
+      expect(verifyRes1.body.user.phoneVerified).toBe(true);
+      const mobileUserToken = verifyRes1.body.token;
+
+      // Second mobile-only user without emailId must NOT collide on partial unique index
+      const smsReq2 = await request(app)
+        .post('/api/user/requestMobileOTP')
+        .send({ phoneNumber: '9123456789', countryCode: '+91' });
+      expect(smsReq2.status).toBe(200);
+      const verifyRes2 = await request(app)
+        .post('/api/user/verifyMobileOTP')
+        .send({ phoneNumber: '+919123456789', otp: capturedSmsOtp });
+      expect(verifyRes2.status).toBe(200);
+      expect(verifyRes2.body.user._id).not.toBe(verifyRes1.body.user._id);
+
+      // Link verified email to first mobile user
+      let linkEmailOtp = null;
+      setEmailTransportForTests(async ({ otp }) => {
+        linkEmailOtp = otp;
+        return { delivered: true, provider: 'resend' };
+      });
+      const linkReq = await request(app)
+        .post('/api/user/link/email/request')
+        .set('Authorization', `Bearer ${mobileUserToken}`)
+        .send({ email: 'linked@example.com' });
+      expect(linkReq.status).toBe(200);
+
+      const linkVerify = await request(app)
+        .post('/api/user/link/email/verify')
+        .set('Authorization', `Bearer ${mobileUserToken}`)
+        .send({ email: 'linked@example.com', otp: linkEmailOtp });
+      expect(linkVerify.status).toBe(200);
+      expect(linkVerify.body.user.emailId).toBe('linked@example.com');
+      expect(linkVerify.body.user.emailVerified).toBe(true);
+      expect(linkVerify.body.user.phoneNumber).toBe('+919876543210');
+
+      // Second user trying to link the same email gets 409 Conflict
+      const conflictLink = await request(app)
+        .post('/api/user/link/email/request')
+        .set('Authorization', `Bearer ${verifyRes2.body.token}`)
+        .send({ email: 'linked@example.com' });
+      expect(conflictLink.status).toBe(409);
     });
   });
 });

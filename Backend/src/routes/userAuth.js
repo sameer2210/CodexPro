@@ -20,10 +20,18 @@ import {
 } from "../controllers/userSignupVerification.js";
 import {
   changePassword,
+  requestEmailLoginOTP,
   requestEmailVerificationOTP,
+  requestLinkEmailOTP,
+  requestLinkMobileOTP,
+  requestMobileOTP,
   requestPasswordResetOTP,
   resetPassword,
+  verifyEmailLoginOTP,
   verifyEmailOTP,
+  verifyLinkEmailOTP,
+  verifyLinkMobileOTP,
+  verifyMobileOTP,
 } from "../controllers/userVerification.js";
 import adminMiddleware from "../middlewares/adminMiddleware.js";
 import { userMiddleware } from "../middlewares/userMiddleware.js";
@@ -55,6 +63,34 @@ authRouter.post(
   requestEmailVerificationOTP,
 );
 authRouter.post("/verifyEmailOTP", rateLimiter, verifyEmailOTP);
+authRouter.post("/requestEmailLoginOTP", rateLimiter, requestEmailLoginOTP);
+authRouter.post("/verifyEmailLoginOTP", rateLimiter, verifyEmailLoginOTP);
+authRouter.post("/requestMobileOTP", rateLimiter, requestMobileOTP);
+authRouter.post("/verifyMobileOTP", rateLimiter, verifyMobileOTP);
+authRouter.post(
+  "/link/mobile/request",
+  rateLimiter,
+  userMiddleware,
+  requestLinkMobileOTP,
+);
+authRouter.post(
+  "/link/mobile/verify",
+  rateLimiter,
+  userMiddleware,
+  verifyLinkMobileOTP,
+);
+authRouter.post(
+  "/link/email/request",
+  rateLimiter,
+  userMiddleware,
+  requestLinkEmailOTP,
+);
+authRouter.post(
+  "/link/email/verify",
+  rateLimiter,
+  userMiddleware,
+  verifyLinkEmailOTP,
+);
 
 authRouter.post("/signupWithVerification", rateLimiter, signupWithVerification);
 authRouter.post("/verifySignupOTP", rateLimiter, verifySignupOTP);

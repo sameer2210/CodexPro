@@ -188,6 +188,130 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  const requestEmailLoginOtp = useCallback(async (email) => {
+    setIsLoading(true);
+    try {
+      const response = await axiosClient.post("/user/requestEmailLoginOTP", {
+        email: String(email || "").trim().toLowerCase(),
+      });
+      const data = response?.data;
+      return {
+        success: !!data?.success,
+        emailDelivered: !!data?.emailDelivered,
+        cooldownSeconds: data?.cooldownSeconds || 60,
+        message: data?.message || "Verification code sent to email",
+      };
+    } catch (error) {
+      return {
+        success: false,
+        retryAfterSeconds: error.response?.data?.retryAfterSeconds,
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to send verification code",
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const verifyEmailLoginOtp = useCallback(async (email, otp, firstName) => {
+    setIsLoading(true);
+    try {
+      const response = await axiosClient.post("/user/verifyEmailLoginOTP", {
+        email: String(email || "").trim().toLowerCase(),
+        otp: String(otp || "").trim(),
+        ...(firstName ? { firstName: String(firstName).trim() } : {}),
+      });
+      const data = response?.data;
+      if (data?.token && data?.user) {
+        persistAcademySession(data.user, data.token);
+        setToken(data.token);
+        setUser(data.user);
+        return { success: true, user: data.user, message: data.message };
+      }
+      return {
+        success: false,
+        message: data?.message || "Verification failed",
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "Verification failed",
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const requestMobileOtp = useCallback(async (phoneNumber, countryCode = "+91") => {
+    setIsLoading(true);
+    try {
+      const response = await axiosClient.post("/user/requestMobileOTP", {
+        phoneNumber: String(phoneNumber || "").trim(),
+        countryCode: String(countryCode || "").trim(),
+      });
+      const data = response?.data;
+      return {
+        success: !!data?.success,
+        smsDelivered: !!data?.smsDelivered,
+        phoneNumber: data?.phoneNumber,
+        cooldownSeconds: data?.cooldownSeconds || 60,
+        message: data?.message || "Verification code sent to mobile number",
+      };
+    } catch (error) {
+      return {
+        success: false,
+        retryAfterSeconds: error.response?.data?.retryAfterSeconds,
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to send SMS OTP",
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const verifyMobileOtp = useCallback(
+    async (phoneNumber, countryCode, otp, firstName) => {
+      setIsLoading(true);
+      try {
+        const response = await axiosClient.post("/user/verifyMobileOTP", {
+          phoneNumber: String(phoneNumber || "").trim(),
+          countryCode: String(countryCode || "").trim(),
+          otp: String(otp || "").trim(),
+          ...(firstName ? { firstName: String(firstName).trim() } : {}),
+        });
+        const data = response?.data;
+        if (data?.token && data?.user) {
+          persistAcademySession(data.user, data.token);
+          setToken(data.token);
+          setUser(data.user);
+          return { success: true, user: data.user, message: data.message };
+        }
+        return {
+          success: false,
+          message: data?.message || "Mobile verification failed",
+        };
+      } catch (error) {
+        return {
+          success: false,
+          message:
+            error.response?.data?.message ||
+            error.message ||
+            "Mobile verification failed",
+        };
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
+
   const loginWithGoogle = useCallback(async (credential) => {
     setIsLoading(true);
     try {
@@ -239,6 +363,10 @@ export const AuthProvider = ({ children }) => {
       register,
       verifyEmailOtp,
       resendVerificationOtp,
+      requestEmailLoginOtp,
+      verifyEmailLoginOtp,
+      requestMobileOtp,
+      verifyMobileOtp,
       loginWithGoogle,
       logout,
       identity: "academy",
@@ -252,6 +380,10 @@ export const AuthProvider = ({ children }) => {
       register,
       verifyEmailOtp,
       resendVerificationOtp,
+      requestEmailLoginOtp,
+      verifyEmailLoginOtp,
+      requestMobileOtp,
+      verifyMobileOtp,
       loginWithGoogle,
       logout,
     ],
@@ -272,6 +404,10 @@ export const useAuth = () => {
       register: async () => ({ success: false }),
       verifyEmailOtp: async () => ({ success: false }),
       resendVerificationOtp: async () => ({ success: false }),
+      requestEmailLoginOtp: async () => ({ success: false }),
+      verifyEmailLoginOtp: async () => ({ success: false }),
+      requestMobileOtp: async () => ({ success: false }),
+      verifyMobileOtp: async () => ({ success: false }),
       loginWithGoogle: async () => ({ success: false }),
       logout: async () => {},
       identity: "academy",

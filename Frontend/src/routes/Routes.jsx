@@ -121,14 +121,20 @@ const PublicRoute = () => {
   const path = window.location.pathname;
 
   if (path === "/login" || path === "/register") {
-    if (reduxIsAuth || teamToken) {
+    if (reduxIsAuth || teamToken || academyToken) {
       return <Navigate to="/dashboard" replace />;
-    }
-    if (academyToken) {
-      return <Navigate to="/stats" replace />;
     }
   }
   return <Outlet />;
+};
+
+const DashboardRoute = () => {
+  const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
+  const teamToken = localStorage.getItem("codex_token");
+  if (reduxIsAuth || teamToken) {
+    return <Dashboard />;
+  }
+  return <StatsDashboard />;
 };
 
 const Routes = () => {
@@ -158,8 +164,8 @@ const Routes = () => {
 
           {/* Protected Routes */}
           <Route element={<PrivateRoute />}>
-            {/* CodeX IDE & Projects */}
-            <Route path="/dashboard" element={<Dashboard />} />
+            {/* CodeX IDE & Projects / Individual Learning Dashboard */}
+            <Route path="/dashboard" element={<DashboardRoute />} />
             <Route path="/projects" element={<Dashboard />} />
             <Route path="/create-project" element={<CreateProject />} />
             <Route path="/project/:id" element={<Project />} />
