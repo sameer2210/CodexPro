@@ -250,13 +250,13 @@ const MainDashboard = () => {
         />
       </div>
 
-      {/* Main Content Area */}
+      {/* Main Content Area — fixed 80px desktop rail offset so hover sidebar overlays without compressing layout */}
       <motion.main
         animate={{
-          marginLeft: isLargeScreen ? (isSidebarCollapsed ? 80 : 256) : 0,
+          marginLeft: isLargeScreen ? 80 : 0,
         }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 p-4 sm:p-6 lg:p-12 min-h-screen"
+        className="relative z-10 p-4 sm:p-6 lg:p-12 min-h-screen min-w-0"
       >
         {!hasTeamSession && (
           <div

@@ -117,7 +117,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(login).toHaveBeenCalledWith("learner@example.com", "secret123"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard", { replace: true }));
   });
 
   it("handles unverified account OTP flow and resend", async () => {
@@ -159,7 +159,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(verifyEmailOtp).toHaveBeenCalledWith("unverified@example.com", "654321"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard", { replace: true }));
   });
 
   it("validates required team fields in Team Workspace mode", async () => {
@@ -189,7 +189,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(loginWithGoogle).toHaveBeenCalledWith("mock-google-token"),
     );
-    expect(navigate).toHaveBeenCalledWith("/dashboard");
+    expect(navigate).toHaveBeenCalledWith("/dashboard", { replace: true });
   });
 
   it("supports Email + OTP sign-in and navigates to /dashboard", async () => {
@@ -225,7 +225,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(verifyEmailLoginOtp).toHaveBeenCalledWith("otp@example.com", "654321"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard", { replace: true }));
   });
 
   it("supports Mobile + OTP sign-in with country code and navigates to /dashboard", async () => {
@@ -262,7 +262,7 @@ describe("Unified Login", () => {
     await waitFor(() =>
       expect(verifyMobileOtp).toHaveBeenCalledWith("+919876543210", "+91", "112233"),
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard", { replace: true }));
   });
 
   it("clears OTP on failed verification, preserves email, and handles 503 / 429 cooldown", async () => {

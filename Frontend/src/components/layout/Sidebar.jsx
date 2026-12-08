@@ -44,14 +44,14 @@ const Sidebar = ({
       ? collapsedWidth
       : expandedWidth;
 
-  const handleLogout = async (redirectTo = "/login") => {
+  const handleLogout = async (redirectTo = "/") => {
     if (localStorage.getItem("codex_token")) {
       dispatch(logout());
     }
     if (localStorage.getItem("academy_token")) {
       await logoutAcademy();
     }
-    navigate(redirectTo);
+    navigate(redirectTo, { replace: true });
     if (isMobile && onClose) {
       onClose();
     }
@@ -151,21 +151,21 @@ const Sidebar = ({
       onMouseEnter={handleHoverExpand}
       onMouseLeave={handleHoverCollapse}
       aria-hidden={isMobile && !isOpen}
-      className={`fixed left-0 top-0 h-screen z-50 group overflow-hidden ${
+      className={`fixed left-0 top-0 h-screen z-50 group flex flex-col overflow-hidden ${
         isDarkMode
           ? "bg-[#0B0E11] border-r border-white/5"
           : "bg-[#E6E8E5] border-r border-[#0B0E11]/15"
-      } ${isMobile && !isOpen ? "pointer-events-none" : ""}`}
+      } ${!isMobile && !isCollapsed ? "shadow-2xl" : ""} ${isMobile && !isOpen ? "pointer-events-none" : ""}`}
     >
       {/* Subtle glow effect */}
       <div className="absolute inset-0 bg-gradient-to-b from-[#17E1FF]/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
 
       <div
-        className={`h-full flex flex-col relative z-10 ${isCollapsedView ? "px-4 py-4" : "p-4"}`}
+        className={`h-full min-h-0 flex flex-col relative z-10 ${isCollapsedView ? "px-3 py-4" : "p-4"}`}
       >
         {/* Brand Header */}
         <div
-          className={`mb-10 ${
+          className={`shrink-0 mb-6 ${
             isCollapsedView
               ? "flex flex-col items-center gap-4"
               : "flex items-center justify-between"
@@ -178,13 +178,16 @@ const Sidebar = ({
               x: 0,
               scale: isCollapsedView ? 0.95 : 1,
             }}
-            onClick={() => handleLogout("/")}
+            onClick={() => {
+              navigate("/dashboard");
+              handleNavClick();
+            }}
             className={`flex items-center justify-center rounded-full transition-all ${
               isDarkMode
                 ? "bg-white/5 hover:bg-white/10 border border-white/10"
                 : "bg-white/90 hover:bg-white border border-[#0B0E11]/15"
             } ${isCollapsedView ? "w-12 h-12" : "w-11 h-11"}`}
-            aria-label="Logout and return to landing page"
+            aria-label="Go to Main Dashboard"
           >
             <img
               src="/logo.png"
@@ -255,15 +258,14 @@ const Sidebar = ({
           ))}
         </nav>
 
-        {/* Bottom Section */}
+        {/* Bottom Section — Fixed 3 Actions (Settings, Help, Logout) */}
         <motion.div
           initial={false}
           animate={{ opacity: 1 }}
-          className="space-y-2 mb-6"
+          className={`shrink-0 pt-3 mt-2 border-t space-y-1.5 ${
+            isDarkMode ? "border-white/10" : "border-[#0B0E11]/10"
+          }`}
         >
-          <div
-            className={`h-px my-6 ${isDarkMode ? "bg-white/5" : "bg-[#0B0E11]/10"}`}
-          />
 
           {/* Settings & Help */}
           {bottomItems.map((item) => (
@@ -293,9 +295,10 @@ const Sidebar = ({
 
           {/* Logout Button */}
           <button
-            onClick={() => handleLogout("/login")}
-            className={`group/item relative w-full flex items-center rounded-2xl transition-all ${
-              isCollapsedView ? "justify-center p-2" : "gap-3 px-4 py-3.5"
+            type="button"
+            onClick={() => handleLogout("/")}
+            className={`group/item relative w-full flex items-center rounded-full transition-all ${
+              isCollapsedView ? "justify-center p-1" : "gap-3 px-4 py-3.5"
             } ${
               isDarkMode
                 ? "text-[#E6E8E5]/50 hover:bg-red-500/10 hover:text-red-400"
@@ -319,62 +322,6 @@ const Sidebar = ({
             </span>
           </button>
         </motion.div>
-
-        {/* CTA Card */}
-        {!isCollapsedView && (
-          <motion.div
-            initial={false}
-            animate={{ opacity: 1, y: 0 }}
-            className="relative overflow-hidden rounded-3xl border p-6 backdrop-blur-sm transition-all duration-500"
-            style={{
-              borderColor: isDarkMode
-                ? "rgba(23, 225, 255, 0.1)"
-                : "rgba(11, 14, 17, 0.1)",
-              backgroundColor: isDarkMode
-                ? "rgba(23, 225, 255, 0.05)"
-                : "rgba(11, 14, 17, 0.03)",
-            }}
-          >
-            {/* Decorative Background */}
-            <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-[#17E1FF] blur-3xl opacity-10" />
-            <div className="absolute bottom-0 left-0 w-20 h-20 rounded-full bg-[#17E1FF] blur-2xl opacity-5" />
-
-            <div className="relative z-10">
-              <div className="w-10 h-10 rounded-full bg-[#17E1FF]/20 flex items-center justify-center mb-4">
-                <svg
-                  className="w-5 h-5 text-[#17E1FF]"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                  />
-                </svg>
-              </div>
-              <h4
-                className={`font-black text-sm mb-1 uppercase tracking-tight ${
-                  isDarkMode ? "text-[#E6E8E5]" : "text-[#0B0E11]"
-                }`}
-              >
-                Upgrade Pro
-              </h4>
-              <p
-                className={`text-xs mb-4 leading-relaxed font-light ${
-                  isDarkMode ? "text-[#E6E8E5]/50" : "text-[#0B0E11]/70"
-                }`}
-              >
-                Unlock advanced features and unlimited projects.
-              </p>
-              <button className="w-full py-2.5 rounded-2xl bg-[#E6E8E5] text-[#0B0E11] text-sm font-black border uppercase tracking-wide hover:scale-[1.02] transition-transform shadow-lg">
-                Upgrade Now
-              </button>
-            </div>
-          </motion.div>
-        )}
       </div>
     </motion.aside>
   );

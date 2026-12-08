@@ -130,14 +130,21 @@ describe("Dashboard Routing & Architecture Separation", () => {
     }
   });
 
-  it("redirects authenticated users on /login, /register, or unknown routes to /dashboard", async () => {
+  it("redirects authenticated users on /, /login, /register, or unknown routes to /dashboard", async () => {
     localStorage.setItem("academy_token", "ind-jwt-token");
 
-    for (const path of ["/login", "/register", "/some-unknown-route"]) {
+    for (const path of ["/", "/login", "/register", "/some-unknown-route"]) {
       window.history.pushState({}, "", path);
       const { unmount } = render(<AppRoutesComponent />);
       expect(await screen.findByTestId("main-dashboard")).toBeInTheDocument();
+      expect(screen.queryByTestId("landing-page")).not.toBeInTheDocument();
       unmount();
     }
+  });
+
+  it("renders public Landing page at / when unauthenticated", async () => {
+    window.history.pushState({}, "", "/");
+    render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("landing-page")).toBeInTheDocument();
   });
 });

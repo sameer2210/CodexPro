@@ -12,8 +12,9 @@ Directory names show intended organization, not that every feature works. Prefer
 | Area | Path | Status |
 |------|------|--------|
 | Entry | `main.jsx` → providers → `App.jsx` → `routes/Routes.jsx` | Verified |
-| IDE dashboard | `views/Dashboard.jsx` → `/dashboard`, `/projects`, `/team`, `/activity` | Active |
-| Analytics dashboard | `components/dashboards/DashboardPage.jsx` → `/stats` | **Implemented** (data mapping repaired) |
+| IDE / Main dashboard | `views/MainDashboard.jsx` → `/dashboard`, `/projects`, `/team`, `/activity` | Active |
+| Study dashboard | `views/Study/StudyDashboard.jsx` (`components/dashboards/DashboardPage.jsx`) → `/study`, `/stats` | **Implemented** |
+| Arena dashboard | `views/Arena/ArenaDashboard.jsx` (`views/Arena/ContestPage.jsx`) → `/arena`, `/contests` | **Implemented** |
 | Premium checkout UI | `components/common/Premium.jsx` → `/premium` | **Implemented** (route only; no payment logic change) |
 | PremiumDashboard | `components/dashboards/PremiumDashboard.jsx` | **Deferred** (expects auth.profile fields absent from authSlice) |
 | Doubt AI | `components/Ai/DoubtAi.jsx` → ProblemSolve + `/doubt-ai` | **Implemented** |

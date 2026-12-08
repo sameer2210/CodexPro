@@ -23,12 +23,12 @@
 - **Trade-offs:** Academy users cannot join team sockets without a team session; simpler than a risky migration.
 - **Evidence:** `auth.routes.js`, `userAuth.js`, `authSlice`, `AuthContext`, `server.js` handshake.
 
-### ADR-002: Split IDE dashboard vs Individual learning dashboard
-- **Status:** Updated (2026-12-06)
-- **Date:** 2026-11-20 (updated 2026-12-06)
-- **Context:** `views/Dashboard.jsx` is the Team Workspace IDE/projects home; `DashboardPage.jsx` (`StatsDashboard`) is the Individual learning dashboard.
-- **Decision:** Use `DashboardRoute` on `/dashboard` in `routes/Routes.jsx` to render `views/Dashboard.jsx` when a Team session (`codex_token` / Redux `isAuthenticated`) is active and `DashboardPage.jsx` for Individual-only (`academy_token`) sessions. `/stats` remains directly accessible.
-- **Evidence:** `Routes.jsx` (`DashboardRoute`), `DashboardPage.jsx` (`useAuth().user` fallback).
+### ADR-002: Restored MainDashboard (`/dashboard`), Separate Study (`/study`) & Arena (`/arena`), and Authenticated Routing
+- **Status:** Updated (2026-12-09)
+- **Date:** 2026-11-20 (updated 2026-12-09)
+- **Context:** Temporarily rendering `DashboardPage` at `/dashboard` for Individual sessions displaced the Main Workspace Dashboard (`MainDashboard.jsx`), and `/` lacked an authenticated redirect.
+- **Decision:** Always render `MainDashboard.jsx` at `/dashboard` (gating Team API calls on `codex_token`), mount `StudyDashboard.jsx` at `/study` (and `/stats` alias) + `DSAVisualizer` at `/study/dsa`, and mount `ArenaDashboard.jsx` at `/arena` (and `/contests` alias). Redirect authenticated users on `/` to `/dashboard`, use `{ replace: true }` on auth entry transitions, and navigate to `/` on logout.
+- **Evidence:** `Routes.jsx`, `MainDashboard.jsx`, `StudyDashboard.jsx`, `ArenaDashboard.jsx`, `Sidebar.jsx`, `Routes.test.jsx`.
 
 ### ADR-003: AI router ownership
 - **Status:** Accepted

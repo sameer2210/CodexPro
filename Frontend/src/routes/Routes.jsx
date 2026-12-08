@@ -5,6 +5,7 @@ import {
   Navigate,
   Outlet,
   Route,
+  useLocation,
 } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import { useAppSelector } from "../store/hooks";
@@ -111,14 +112,21 @@ const PrivateRoute = () => {
   return <Outlet />;
 };
 
-// Public auth pages — do not cross-redirect Team ↔ Academy sessions
+// Public auth & landing pages — redirect authenticated users to /dashboard
 const PublicRoute = () => {
   const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
   const teamToken = localStorage.getItem("codex_token");
   const academyToken = localStorage.getItem("academy_token");
-  const path = window.location.pathname;
+  const { pathname } = useLocation();
 
-  if (path === "/login" || path === "/register") {
+  const authOnlyPublicPaths = [
+    "/",
+    "/login",
+    "/register",
+    "/academy/login",
+    "/academy/register",
+  ];
+  if (authOnlyPublicPaths.includes(pathname)) {
     if (reduxIsAuth || teamToken || academyToken) {
       return <Navigate to="/dashboard" replace />;
     }

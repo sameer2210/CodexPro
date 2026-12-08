@@ -106,7 +106,7 @@ const Login = () => {
       setGoogleSubmitting(false);
       if (result.success) {
         notify("Signed in with Google", "success");
-        navigate("/dashboard");
+        navigate("/dashboard", { replace: true });
         return;
       }
       const msg = result.message || "Google sign-in failed";
@@ -134,7 +134,7 @@ const Login = () => {
         if (res.data?.token && res.data?.user) {
           dispatch(setTeamSession({ user: res.data.user, token: res.data.token }));
           notify("Signed in to Team Workspace with Google", "success");
-          navigate("/dashboard");
+          navigate("/dashboard", { replace: true });
           return;
         }
         setLocalError(res.data?.message || "Google workspace login failed");
@@ -168,7 +168,7 @@ const Login = () => {
 
     if (result.success) {
       notify("Login successful", "success");
-      navigate("/dashboard");
+      navigate("/dashboard", { replace: true });
       return;
     }
     if (result.needsVerification) {
@@ -196,7 +196,7 @@ const Login = () => {
     setIndividualSubmitting(false);
     if (result.success) {
       notify("Email verified and signed in", "success");
-      navigate("/dashboard");
+      navigate("/dashboard", { replace: true });
       return;
     }
     const msg = result.message || "OTP verification failed";
@@ -246,7 +246,7 @@ const Login = () => {
 
       if (loginUser.fulfilled.match(result)) {
         notify("Login successful", "success");
-        navigate("/dashboard");
+        navigate("/dashboard", { replace: true });
       } else {
         const errorMessage =
           result.payload || "Login failed. Please try again.";
@@ -651,7 +651,7 @@ const Login = () => {
                       setIndividualSubmitting(false);
                       if (res.success) {
                         notify("Signed in with Email OTP", "success");
-                        navigate("/dashboard");
+                        navigate("/dashboard", { replace: true });
                         return;
                       }
                       setOtp("");
@@ -796,7 +796,7 @@ const Login = () => {
                       setIndividualSubmitting(false);
                       if (res.success) {
                         notify("Signed in with Mobile OTP", "success");
-                        navigate("/dashboard");
+                        navigate("/dashboard", { replace: true });
                         return;
                       }
                       setOtp("");

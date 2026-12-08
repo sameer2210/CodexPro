@@ -57,12 +57,17 @@ Target student workflow (Proposed):
 | `POST /api/ai/chat`, `POST /api/ai/assistant`, health/capabilities | `routes/AiChat.js` |
 | Interview create/continue/end/session/feedback/resume/recording | `routes/aiInterview.js` |
 
-### Dashboard split (Implemented)
+### Dashboard split & Sidebar layout (Implemented)
 
 | Route | Owner | Purpose |
 |-------|-------|---------|
-| `/dashboard` | `DashboardRoute` in `routes/Routes.jsx` | Renders `views/Dashboard.jsx` when Team session (`codex_token` / Redux `isAuthenticated`) is active; renders `dashboards/DashboardPage.jsx` for Individual-only (`academy_token`) sessions |
-| `/stats` | `dashboards/DashboardPage.jsx` | Problem analytics / heatmap / submissions (`academy_token`) |
+| `/dashboard`, `/projects`, `/team`, `/activity` | `views/MainDashboard.jsx` | Default authenticated Main Workspace Dashboard (projects, team, analytics, timer); gates Team API calls on `codex_token` |
+| `/study`, `/stats` | `views/Study/StudyDashboard.jsx` (`dashboards/DashboardPage.jsx`) | Learning & coding practice analytics (`academy_token`) |
+| `/study/dsa`, `/visualizer` | `components/academy/DSAVisualizer.jsx` | Interactive DSA visualizer |
+| `/arena`, `/contests` | `views/Arena/ArenaDashboard.jsx` (`views/Arena/ContestPage.jsx`) | Coding competitions & arena |
+
+- **Authenticated routing & back-navigation:** `PublicRoute` redirects authenticated sessions (`codex_token` or `academy_token`) from `/`, `/login`, and `/register` to `/dashboard` (`replace`); `Login.jsx`/`Register.jsx` navigate with `{ replace: true }`; `Sidebar` logout clears only the active session(s) and navigates to `/`.
+- **Sidebar layout (`components/layout/Sidebar.jsx`):** Flex-column shell (`shrink-0` logo header, `flex-1 min-h-0 overflow-y-auto` grouped middle nav, `shrink-0` 3 fixed bottom actions: Settings, Help, Logout). Desktop hover expansion overlays (`z-50`) while `MainDashboard` retains a stable `80px` left offset so top tabs/content never compress.
 
 ## 3. Socket.IO / WebRTC (Verified intent; preserve contracts)
 

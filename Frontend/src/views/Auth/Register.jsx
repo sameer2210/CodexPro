@@ -76,7 +76,7 @@ const Register = () => {
       setGoogleSubmitting(false);
       if (result.success) {
         notify("Registered with Google", "success");
-        navigate("/dashboard");
+        navigate("/dashboard", { replace: true });
         return;
       }
       const msg = result.message || "Google sign-in failed";
@@ -109,7 +109,7 @@ const Register = () => {
         if (res.data?.token && res.data?.user) {
           dispatch(setTeamSession({ user: res.data.user, token: res.data.token }));
           notify("Team Workspace created with Google", "success");
-          navigate("/dashboard");
+          navigate("/dashboard", { replace: true });
           return;
         }
         setError(res.data?.message || "Google workspace registration failed");
@@ -175,7 +175,7 @@ const Register = () => {
         return;
       }
       notify("Account created.", "success");
-      navigate("/dashboard");
+      navigate("/dashboard", { replace: true });
       return;
     }
     if (result.needsVerification) {
@@ -198,7 +198,7 @@ const Register = () => {
     setSubmitting(false);
     if (result.success) {
       notify("Email verified! Welcome to CodeX.", "success");
-      navigate("/dashboard");
+      navigate("/dashboard", { replace: true });
       return;
     }
     const msg = result.message || "OTP verification failed";
