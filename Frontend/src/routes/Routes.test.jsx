@@ -1,0 +1,143 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { render, screen } from "@testing-library/react";
+
+let mockAuthState = { isAuthenticated: false };
+
+vi.mock("../store/hooks", () => ({
+  useAppSelector: (sel) => sel({ auth: mockAuthState }),
+  useAppDispatch: () => vi.fn(),
+}));
+
+vi.mock("../views/MainDashboard", () => ({
+  default: () => <div data-testid="main-dashboard">MainDashboard</div>,
+}));
+vi.mock("../views/Study/StudyDashboard", () => ({
+  default: () => <div data-testid="study-dashboard">StudyDashboard</div>,
+}));
+vi.mock("../views/Arena/ArenaDashboard", () => ({
+  default: () => <div data-testid="arena-dashboard">ArenaDashboard</div>,
+}));
+vi.mock("../components/academy/DSAVisualizer", () => ({
+  default: () => <div data-testid="dsa-visualizer">DSAVisualizer</div>,
+}));
+vi.mock("../components/project/CreateProject", () => ({
+  default: () => <div data-testid="create-project">CreateProject</div>,
+}));
+vi.mock("../components/project/Project", () => ({
+  default: () => <div data-testid="project-view">Project</div>,
+}));
+vi.mock("../components/page/Settings", () => ({
+  default: () => <div data-testid="settings-page">Settings</div>,
+}));
+vi.mock("../components/page/Help", () => ({
+  default: () => <div data-testid="help-page">Help</div>,
+}));
+vi.mock("../views/Landing", () => ({
+  default: () => <div data-testid="landing-page">Landing</div>,
+}));
+vi.mock("../views/Auth/Login", () => ({
+  default: () => <div data-testid="login-page">Login</div>,
+}));
+vi.mock("../views/Auth/Register", () => ({
+  default: () => <div data-testid="register-page">Register</div>,
+}));
+vi.mock("../components/layout/Layout", async () => {
+  const { Outlet } = await import("react-router-dom");
+  return {
+    default: () => <Outlet />,
+  };
+});
+
+import AppRoutesComponent from "./Routes";
+
+describe("Dashboard Routing & Architecture Separation", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockAuthState = { isAuthenticated: false };
+    window.history.pushState({}, "", "/");
+  });
+
+  it("blocks unauthenticated access to /dashboard, /study, and /arena by redirecting to /login", async () => {
+    for (const path of ["/dashboard", "/study", "/arena", "/projects"]) {
+      window.history.pushState({}, "", path);
+      const { unmount } = render(<AppRoutesComponent />);
+      expect(await screen.findByTestId("login-page")).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("redirects unknown unauthenticated routes to public landing page /", async () => {
+    window.history.pushState({}, "", "/unknown-public-route");
+    render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("landing-page")).toBeInTheDocument();
+  });
+
+  it("renders MainDashboard (not StudyDashboard) at /dashboard for Individual academy_token users", async () => {
+    localStorage.setItem("academy_token", "ind-jwt-token");
+    window.history.pushState({}, "", "/dashboard");
+    render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("main-dashboard")).toBeInTheDocument();
+    expect(screen.queryByTestId("study-dashboard")).not.toBeInTheDocument();
+    expect(localStorage.getItem("codex_token")).toBeNull();
+  });
+
+  it("renders MainDashboard at /dashboard for Team codex_token users", async () => {
+    localStorage.setItem("codex_token", "team-jwt-token");
+    mockAuthState = { isAuthenticated: true };
+    window.history.pushState({}, "", "/dashboard");
+    render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("main-dashboard")).toBeInTheDocument();
+    expect(localStorage.getItem("academy_token")).toBeNull();
+  });
+
+  it("renders StudyDashboard at /study, DSAVisualizer at /study/dsa, and ArenaDashboard at /arena", async () => {
+    localStorage.setItem("academy_token", "ind-jwt-token");
+
+    window.history.pushState({}, "", "/study");
+    const studyRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("study-dashboard")).toBeInTheDocument();
+    studyRender.unmount();
+
+    window.history.pushState({}, "", "/study/dsa");
+    const dsaRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("dsa-visualizer")).toBeInTheDocument();
+    dsaRender.unmount();
+
+    window.history.pushState({}, "", "/arena");
+    render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("arena-dashboard")).toBeInTheDocument();
+  });
+
+  it("keeps /projects, /create-project, /project/:id, /settings, /team, /activity, and /help accessible", async () => {
+    localStorage.setItem("codex_token", "team-jwt-token");
+    mockAuthState = { isAuthenticated: true };
+
+    const checks = [
+      ["/projects", "main-dashboard"],
+      ["/create-project", "create-project"],
+      ["/project/proj-123", "project-view"],
+      ["/settings", "settings-page"],
+      ["/team", "main-dashboard"],
+      ["/activity", "main-dashboard"],
+      ["/help", "help-page"],
+    ];
+
+    for (const [path, testId] of checks) {
+      window.history.pushState({}, "", path);
+      const { unmount } = render(<AppRoutesComponent />);
+      expect(await screen.findByTestId(testId)).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("redirects authenticated users on /login, /register, or unknown routes to /dashboard", async () => {
+    localStorage.setItem("academy_token", "ind-jwt-token");
+
+    for (const path of ["/login", "/register", "/some-unknown-route"]) {
+      window.history.pushState({}, "", path);
+      const { unmount } = render(<AppRoutesComponent />);
+      expect(await screen.findByTestId("main-dashboard")).toBeInTheDocument();
+      unmount();
+    }
+  });
+});

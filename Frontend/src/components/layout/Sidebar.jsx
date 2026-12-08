@@ -1,21 +1,25 @@
 import {
   ArrowRightOnRectangleIcon,
+  AcademicCapIcon,
+  BoltIcon,
   ChatBubbleLeftRightIcon,
   CodeBracketIcon,
   Cog6ToothIcon,
   CpuChipIcon,
   FolderIcon,
-  GlobeAltIcon,
+  PlusCircleIcon,
   QuestionMarkCircleIcon,
   ShieldCheckIcon,
   SparklesIcon,
   Squares2X2Icon,
   TrophyIcon,
+  UserGroupIcon,
   UserIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { motion } from "framer-motion";
 import { NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { useAppDispatch } from "../../store/hooks";
 import { logout } from "../../store/slices/authSlice";
@@ -30,6 +34,7 @@ const Sidebar = ({
 }) => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { logout: logoutAcademy } = useAuth();
   const { isDarkMode } = useTheme();
   const expandedWidth = 256;
   const collapsedWidth = 80;
@@ -39,8 +44,13 @@ const Sidebar = ({
       ? collapsedWidth
       : expandedWidth;
 
-  const handleLogout = (redirectTo = "/login") => {
-    dispatch(logout());
+  const handleLogout = async (redirectTo = "/login") => {
+    if (localStorage.getItem("codex_token")) {
+      dispatch(logout());
+    }
+    if (localStorage.getItem("academy_token")) {
+      await logoutAcademy();
+    }
     navigate(redirectTo);
     if (isMobile && onClose) {
       onClose();
@@ -65,19 +75,41 @@ const Sidebar = ({
     }
   };
 
-  const navItems = [
-    { name: "Dashboard", path: "/dashboard", icon: Squares2X2Icon },
-    { name: "Explore", path: "/homepage", icon: GlobeAltIcon },
-    { name: "Stats", path: "/stats", icon: TrophyIcon },
-    { name: "Projects", path: "/projects", icon: FolderIcon },
-    { name: "Problems", path: "/problems", icon: CodeBracketIcon },
-    { name: "Contests", path: "/contests", icon: TrophyIcon },
-    { name: "Discuss", path: "/discuss", icon: ChatBubbleLeftRightIcon },
-    { name: "Visualizer", path: "/visualizer", icon: CpuChipIcon },
-    { name: "AI Mock", path: "/interview", icon: SparklesIcon },
-    { name: "Premium", path: "/premium", icon: SparklesIcon },
-    { name: "Profile", path: "/profile", icon: UserIcon },
-    { name: "Admin", path: "/admin", icon: ShieldCheckIcon },
+  const navSections = [
+    {
+      label: "Main Workspace",
+      items: [
+        { name: "Dashboard", path: "/dashboard", icon: Squares2X2Icon },
+        { name: "Projects", path: "/projects", icon: FolderIcon },
+        { name: "Create Project", path: "/create-project", icon: PlusCircleIcon },
+        { name: "Team", path: "/team", icon: UserGroupIcon },
+        { name: "Activity", path: "/activity", icon: BoltIcon },
+      ],
+    },
+    {
+      label: "Learning",
+      items: [
+        { name: "Study Dashboard", path: "/study", icon: AcademicCapIcon },
+        { name: "DSA", path: "/study/dsa", icon: CpuChipIcon },
+        { name: "Problems", path: "/problems", icon: CodeBracketIcon },
+        { name: "AI Mock", path: "/interview", icon: SparklesIcon },
+      ],
+    },
+    {
+      label: "Competition",
+      items: [
+        { name: "Arena", path: "/arena", icon: TrophyIcon },
+        { name: "Discuss", path: "/discuss", icon: ChatBubbleLeftRightIcon },
+      ],
+    },
+    {
+      label: "Account",
+      items: [
+        { name: "Premium", path: "/premium", icon: SparklesIcon },
+        { name: "Profile", path: "/profile", icon: UserIcon },
+        { name: "Admin", path: "/admin", icon: ShieldCheckIcon },
+      ],
+    },
   ];
 
   const bottomItems = [
@@ -178,41 +210,48 @@ const Sidebar = ({
         </div>
 
         {/* Main Navigation */}
-        <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto scrollbar-hide">
-          {navItems.map((item, i) => (
-            <motion.div
-              key={item.path}
-              initial={{ x: -20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ delay: i * 0.05, duration: 0.4 }}
-            >
-              <NavLink
-                to={item.path}
-                className={({ isActive }) => navLinkClass(isActive)}
-                title={isCollapsedView ? item.name : undefined}
-                onClick={handleNavClick}
-              >
-                {/* Hover glow effect */}
-                <div className="absolute inset-0 bg-gradient-to-r from-[#17E1FF]/0 via-[#17E1FF]/5 to-[#17E1FF]/0 opacity-0 group-hover/item:opacity-100 transition-opacity duration-500" />
-
-                <span
-                  className={`relative z-10 flex items-center ${
-                    isCollapsedView ? "justify-center w-full" : "gap-3"
+        <nav className="flex-1 min-h-0 space-y-4 overflow-y-auto scrollbar-hide">
+          {navSections.map((section) => (
+            <div key={section.label} className="space-y-1">
+              {!isCollapsedView && (
+                <p
+                  className={`px-4 pt-1 pb-1 text-[10px] font-mono uppercase tracking-widest ${
+                    isDarkMode ? "text-[#E6E8E5]/35" : "text-[#0B0E11]/45"
                   }`}
                 >
-                  <span className={iconShellClass}>
-                    <item.icon className="w-5 h-5 flex-shrink-0" />
-                  </span>
-                  {isCollapsedView ? (
-                    <span className="sr-only">{item.name}</span>
-                  ) : (
-                    <span className="text-sm relative z-10 whitespace-nowrap">
-                      {item.name}
+                  {section.label}
+                </p>
+              )}
+              {section.items.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  end={item.path === "/study" || item.path === "/dashboard"}
+                  className={({ isActive }) => navLinkClass(isActive)}
+                  title={isCollapsedView ? item.name : undefined}
+                  onClick={handleNavClick}
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#17E1FF]/0 via-[#17E1FF]/5 to-[#17E1FF]/0 opacity-0 group-hover/item:opacity-100 transition-opacity duration-500" />
+
+                  <span
+                    className={`relative z-10 flex items-center ${
+                      isCollapsedView ? "justify-center w-full" : "gap-3"
+                    }`}
+                  >
+                    <span className={iconShellClass}>
+                      <item.icon className="w-5 h-5 flex-shrink-0" />
                     </span>
-                  )}
-                </span>
-              </NavLink>
-            </motion.div>
+                    {isCollapsedView ? (
+                      <span className="sr-only">{item.name}</span>
+                    ) : (
+                      <span className="text-sm relative z-10 whitespace-nowrap">
+                        {item.name}
+                      </span>
+                    )}
+                  </span>
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 

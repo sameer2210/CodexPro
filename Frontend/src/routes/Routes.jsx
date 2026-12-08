@@ -17,10 +17,9 @@ const ForgotPassword = lazy(() => import("../components/auth/ForgotPassword"));
 const ResetPassword = lazy(() => import("../components/auth/ResetPassword"));
 
 const Landing = lazy(() => import("../views/Landing"));
-const Dashboard = lazy(() => import("../views/Dashboard"));
-const StatsDashboard = lazy(
-  () => import("../components/dashboards/DashboardPage"),
-);
+const MainDashboard = lazy(() => import("../views/MainDashboard"));
+const StudyDashboard = lazy(() => import("../views/Study/StudyDashboard"));
+const ArenaDashboard = lazy(() => import("../views/Arena/ArenaDashboard"));
 const Premium = lazy(() => import("../components/common/Premium"));
 const DoubtAi = lazy(() => import("../components/Ai/DoubtAi"));
 const CreateProject = lazy(() => import("../components/project/CreateProject"));
@@ -37,7 +36,6 @@ const Explore = lazy(() => import("../components/academy/Explore"));
 const Interview = lazy(() => import("../components/academy/Interview"));
 
 // Contest Arena
-const ContestPage = lazy(() => import("../views/Arena/ContestPage"));
 const ContestDetails = lazy(
   () => import("../components/contest/ContestDetails"),
 );
@@ -128,13 +126,12 @@ const PublicRoute = () => {
   return <Outlet />;
 };
 
-const DashboardRoute = () => {
+const UnknownRouteFallback = () => {
   const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
   const teamToken = localStorage.getItem("codex_token");
-  if (reduxIsAuth || teamToken) {
-    return <Dashboard />;
-  }
-  return <StatsDashboard />;
+  const academyToken = localStorage.getItem("academy_token");
+  const isAuthenticated = reduxIsAuth || !!teamToken || !!academyToken;
+  return <Navigate to={isAuthenticated ? "/dashboard" : "/"} replace />;
 };
 
 const Routes = () => {
@@ -164,14 +161,16 @@ const Routes = () => {
 
           {/* Protected Routes */}
           <Route element={<PrivateRoute />}>
-            {/* CodeX IDE & Projects / Individual Learning Dashboard */}
-            <Route path="/dashboard" element={<DashboardRoute />} />
-            <Route path="/projects" element={<Dashboard />} />
+            {/* Main Workspace Dashboard & Projects */}
+            <Route path="/dashboard" element={<MainDashboard />} />
+            <Route path="/projects" element={<MainDashboard />} />
             <Route path="/create-project" element={<CreateProject />} />
             <Route path="/project/:id" element={<Project />} />
 
-            {/* Learning analytics (separate from IDE dashboard) */}
-            <Route path="/stats" element={<StatsDashboard />} />
+            {/* Study Area (DSA & Learning Progress) */}
+            <Route path="/study" element={<StudyDashboard />} />
+            <Route path="/study/dsa" element={<DSAVisualizer />} />
+            <Route path="/stats" element={<StudyDashboard />} />
             <Route path="/premium" element={<Premium />} />
 
             {/* Platform Academy & Problem Solving */}
@@ -186,7 +185,8 @@ const Routes = () => {
             <Route path="/doubt-ai" element={<DoubtAi />} />
 
             {/* Contest Arena */}
-            <Route path="/contests" element={<ContestPage />} />
+            <Route path="/arena" element={<ArenaDashboard />} />
+            <Route path="/contests" element={<ArenaDashboard />} />
             <Route path="/contest/:contestId" element={<ContestDetails />} />
             <Route
               path="/contest/:contestId/leaderboard"
@@ -210,8 +210,8 @@ const Routes = () => {
             {/* User & Platform Core */}
             <Route path="/profile" element={<UserProfile />} />
             <Route path="/homepage" element={<Homepage />} />
-            <Route path="/team" element={<Dashboard />} />
-            <Route path="/activity" element={<Dashboard />} />
+            <Route path="/team" element={<MainDashboard />} />
+            <Route path="/activity" element={<MainDashboard />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/help" element={<Help />} />
             <Route path="/notifications" element={<Notification />} />
@@ -240,7 +240,7 @@ const Routes = () => {
 
           {/* 404 & Fallback */}
           <Route path="/not-found" element={<NotFound />} />
-          <Route path="*" element={<Navigate to="/not-found" replace />} />
+          <Route path="*" element={<UnknownRouteFallback />} />
         </AppRoutes>
       </Suspense>
     </AppRouter>

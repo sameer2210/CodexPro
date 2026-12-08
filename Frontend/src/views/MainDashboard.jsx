@@ -34,7 +34,7 @@ import { fetchDashboardData } from "../store/slices/projectSlice";
 
 const EASE = [0.22, 1, 0.36, 1];
 
-const Dashboard = () => {
+const MainDashboard = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { stats, projects, teamMembers } = useAppSelector(
@@ -189,55 +189,6 @@ const Dashboard = () => {
     ref?.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  if (!hasTeamSession) {
-    return (
-      <div
-        className={`min-h-screen font-sans flex items-center justify-center p-6 ${
-          isDarkMode
-            ? "bg-[#0B0E11] text-[#E6E8E5]"
-            : "bg-[#E6E8E5] text-[#0B0E11]"
-        }`}
-      >
-        <div
-          className={`max-w-md w-full rounded-2xl border p-8 text-center ${
-            isDarkMode
-              ? "border-white/10 bg-white/[0.03]"
-              : "border-[#0B0E11]/10 bg-white"
-          }`}
-        >
-          <h2 className="text-2xl font-bold mb-3">
-            Team Workspace Sign In Required
-          </h2>
-          <p className="text-sm opacity-70 mb-6">
-            You are signed in with an Individual account. Sign in to a Team
-            Workspace to manage collaborative projects and team members, or
-            continue to your Individual Stats &amp; Practice Dashboard.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <button
-              type="button"
-              onClick={() => navigate("/login")}
-              className="px-5 py-2.5 rounded-full bg-[#17E1FF] text-black font-semibold text-sm hover:opacity-90 transition-opacity"
-            >
-              Team Workspace Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/stats")}
-              className={`px-5 py-2.5 rounded-full border font-semibold text-sm transition-colors ${
-                isDarkMode
-                  ? "border-white/15 hover:bg-white/5"
-                  : "border-[#0B0E11]/15 hover:bg-black/5"
-              }`}
-            >
-              Go to My Stats
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div
       className={`min-h-screen font-sans transition-colors duration-500 relative ${
@@ -307,6 +258,43 @@ const Dashboard = () => {
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 p-4 sm:p-6 lg:p-12 min-h-screen"
       >
+        {!hasTeamSession && (
+          <div
+            className={`mb-6 rounded-2xl border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              isDarkMode
+                ? "border-[#17E1FF]/25 bg-[#17E1FF]/5 text-[#E6E8E5]"
+                : "border-[#0B0E11]/15 bg-white text-[#0B0E11]"
+            }`}
+          >
+            <p className="text-xs sm:text-sm opacity-80">
+              Signed in with an Individual account. Connect a Team Workspace to
+              sync collaborative projects, or switch to{" "}
+              <button
+                type="button"
+                onClick={() => navigate("/study")}
+                className="underline font-semibold text-[#17E1FF]"
+              >
+                Study Dashboard
+              </button>{" "}
+              or{" "}
+              <button
+                type="button"
+                onClick={() => navigate("/arena")}
+                className="underline font-semibold text-[#17E1FF]"
+              >
+                Arena
+              </button>
+              .
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate("/login")}
+              className="shrink-0 px-4 py-2 rounded-full bg-[#17E1FF] text-black font-semibold text-xs hover:opacity-90 transition-opacity"
+            >
+              Connect Team Workspace
+            </button>
+          </div>
+        )}
         {/* Header */}
         <header className="mb-12 lg:mb-16">
           <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-6 mb-8 lg:mb-12">
@@ -909,4 +897,4 @@ const Dashboard = () => {
   );
 };
 
-export default Dashboard;
+export default MainDashboard;
