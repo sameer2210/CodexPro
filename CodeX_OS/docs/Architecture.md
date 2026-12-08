@@ -43,12 +43,12 @@ Target student workflow (Proposed):
 
 ### Dual auth boundaries (Verified)
 
-| System | Pages | Mounts | Token | Frontend |
-|--------|-------|--------|-------|----------|
-| Team | `/login`, `/register` | `/api/auth`, projects, messages, webrtc, sockets | `codex_token` | `authSlice` |
-| Academy | `/academy/login`, `/academy/register` | `/api/user` + academy APIs | `academy_token` | `AuthContext` + Google GIS |
+| System | UI Mode | Mounts | Token | Frontend |
+|--------|---------|--------|-------|----------|
+| Team | `/login`, `/register` (`Team Workspace` tab) | `/api/auth`, projects, messages, webrtc, sockets | `codex_token` | `authSlice` + Team Google OAuth (`/auth/google`) |
+| Academy / Individual | `/login`, `/register` (`Individual Account` tab; `/academy/login` & `/academy/register` redirect here) | `/api/user` + academy APIs | `academy_token` | `AuthContext` + Password / Email OTP / Mobile OTP / Google GIS (`/user/googleLogin`) |
 
-**Decision:** Preserve both; separate pages; path-based tokens. See ADR-001, ADR-006, ADR-007.
+**Decision:** Preserve both isolated token domains and backends; unify only the `/login` and `/register` entry pages via explicit mode tabs. See ADR-001, ADR-006, ADR-007.
 
 ### AI router ownership (Implemented)
 
@@ -61,8 +61,8 @@ Target student workflow (Proposed):
 
 | Route | Owner | Purpose |
 |-------|-------|---------|
-| `/dashboard` | `views/Dashboard.jsx` | IDE / projects / team |
-| `/stats` | `dashboards/DashboardPage.jsx` | Problem analytics / heatmap / submissions |
+| `/dashboard` | `DashboardRoute` in `routes/Routes.jsx` | Renders `views/Dashboard.jsx` when Team session (`codex_token` / Redux `isAuthenticated`) is active; renders `dashboards/DashboardPage.jsx` for Individual-only (`academy_token`) sessions |
+| `/stats` | `dashboards/DashboardPage.jsx` | Problem analytics / heatmap / submissions (`academy_token`) |
 
 ## 3. Socket.IO / WebRTC (Verified intent; preserve contracts)
 

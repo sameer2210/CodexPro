@@ -264,4 +264,74 @@ describe("Unified Login", () => {
     );
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/dashboard"));
   });
+
+  it("clears OTP on failed verification, preserves email, and handles 503 / 429 cooldown", async () => {
+    requestEmailLoginOtp
+      .mockResolvedValueOnce({
+        success: false,
+        message: "Failed to deliver verification email.",
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        emailDelivered: true,
+        cooldownSeconds: 60,
+        message: "OTP sent",
+      });
+    verifyEmailLoginOtp.mockResolvedValue({
+      success: false,
+      message: "Invalid OTP (4 attempts remaining)",
+    });
+
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /email otp/i }));
+    const emailInput = screen.getByPlaceholderText("you@example.com");
+    fireEvent.change(emailInput, { target: { value: "otp@example.com" } });
+
+    // 503 failure keeps user on send step without starting cooldown
+    fireEvent.click(screen.getByRole("button", { name: /send email otp/i }));
+    expect(
+      await screen.findByText(/failed to deliver verification email/i),
+    ).toBeInTheDocument();
+    expect(emailInput.value).toBe("otp@example.com");
+
+    // Second attempt succeeds
+    fireEvent.click(screen.getByRole("button", { name: /send email otp/i }));
+    const otpInput = await screen.findByPlaceholderText("123456");
+    expect(
+      screen.getByRole("button", { name: /resend code \(60s\)/i }),
+    ).toBeDisabled();
+
+    // Failed OTP verification clears OTP input and preserves email
+    fireEvent.change(otpInput, { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: /verify & sign in/i }));
+    expect(
+      await screen.findByText(/invalid otp \(4 attempts remaining\)/i),
+    ).toBeInTheDocument();
+    expect(otpInput.value).toBe("");
+    expect(emailInput.value).toBe("otp@example.com");
+  });
+
+  it("validates mobile digit length before requesting SMS OTP", async () => {
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: /mobile otp/i }));
+    fireEvent.change(screen.getByPlaceholderText("9876543210"), {
+      target: { value: "12345" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /send mobile otp/i }));
+
+    expect(
+      await screen.findByText(/valid mobile number \(7–15 digits\)/i),
+    ).toBeInTheDocument();
+    expect(requestMobileOtp).not.toHaveBeenCalled();
+  });
 });

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight, CornerDownRight, Eye, EyeOff } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../api/config";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
@@ -68,8 +68,13 @@ const Login = () => {
   const isLoading = reduxLoading || authLoading || individualSubmitting || googleSubmitting;
   const error = localError || reduxError;
 
+  const isMountedRef = useRef(true);
+  const otpRequestSeqRef = useRef(0);
+
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       dispatch(clearError());
       setLocalError(null);
     };
@@ -511,6 +516,7 @@ const Login = () => {
                       role="tab"
                       aria-selected={individualMethod === method.id}
                       onClick={() => {
+                        otpRequestSeqRef.current += 1;
                         setIndividualMethod(method.id);
                         setLocalError(null);
                         setInfoMessage(null);
@@ -613,10 +619,12 @@ const Login = () => {
                         return;
                       }
                       if (!emailOtpSent) {
+                        const seq = ++otpRequestSeqRef.current;
                         setIndividualSubmitting(true);
                         setLocalError(null);
                         setInfoMessage(null);
                         const res = await requestEmailLoginOtp(target);
+                        if (!isMountedRef.current || seq !== otpRequestSeqRef.current) return;
                         setIndividualSubmitting(false);
                         if (res.success) {
                           setEmailOtpTarget(target);
@@ -624,6 +632,9 @@ const Login = () => {
                           setResendCooldown(res.cooldownSeconds || 60);
                           setInfoMessage(res.message);
                         } else {
+                          if (res.retryAfterSeconds) {
+                            setResendCooldown(res.retryAfterSeconds);
+                          }
                           setLocalError(res.message || "Failed to send OTP.");
                         }
                         return;
@@ -632,15 +643,18 @@ const Login = () => {
                         setLocalError("Please enter the 6-digit verification code.");
                         return;
                       }
+                      const seq = ++otpRequestSeqRef.current;
                       setIndividualSubmitting(true);
                       setLocalError(null);
                       const res = await verifyEmailLoginOtp(target, otp.trim());
+                      if (!isMountedRef.current || seq !== otpRequestSeqRef.current) return;
                       setIndividualSubmitting(false);
                       if (res.success) {
                         notify("Signed in with Email OTP", "success");
                         navigate("/dashboard");
                         return;
                       }
+                      setOtp("");
                       setLocalError(res.message || "Invalid or expired OTP.");
                     }}
                     className="space-y-5"
@@ -708,14 +722,19 @@ const Login = () => {
                           disabled={isLoading || resendCooldown > 0}
                           onClick={async () => {
                             const target = (emailOtpTarget || emailId).trim().toLowerCase();
+                            const seq = ++otpRequestSeqRef.current;
                             setIndividualSubmitting(true);
                             setLocalError(null);
                             const res = await requestEmailLoginOtp(target);
+                            if (!isMountedRef.current || seq !== otpRequestSeqRef.current) return;
                             setIndividualSubmitting(false);
                             if (res.success) {
                               setResendCooldown(res.cooldownSeconds || 60);
                               setInfoMessage(res.message);
                             } else {
+                              if (res.retryAfterSeconds) {
+                                setResendCooldown(res.retryAfterSeconds);
+                              }
                               setLocalError(res.message);
                             }
                           }}
@@ -735,15 +754,18 @@ const Login = () => {
                     onSubmit={async (e) => {
                       e.preventDefault();
                       if (isLoading) return;
-                      if (!mobileNumber.trim()) {
-                        setLocalError("Please enter your mobile number.");
+                      const digitsOnly = mobileNumber.replace(/[^\d]/g, "");
+                      if (!digitsOnly || digitsOnly.length < 7 || digitsOnly.length > 15) {
+                        setLocalError("Please enter a valid mobile number (7–15 digits).");
                         return;
                       }
                       if (!mobileOtpSent) {
+                        const seq = ++otpRequestSeqRef.current;
                         setIndividualSubmitting(true);
                         setLocalError(null);
                         setInfoMessage(null);
                         const res = await requestMobileOtp(mobileNumber.trim(), countryCode);
+                        if (!isMountedRef.current || seq !== otpRequestSeqRef.current) return;
                         setIndividualSubmitting(false);
                         if (res.success) {
                           setNormalizedMobileTarget(res.phoneNumber || mobileNumber.trim());
@@ -751,6 +773,9 @@ const Login = () => {
                           setResendCooldown(res.cooldownSeconds || 60);
                           setInfoMessage(res.message);
                         } else {
+                          if (res.retryAfterSeconds) {
+                            setResendCooldown(res.retryAfterSeconds);
+                          }
                           setLocalError(res.message || "Failed to send SMS OTP.");
                         }
                         return;
@@ -759,6 +784,7 @@ const Login = () => {
                         setLocalError("Please enter the 6-digit SMS verification code.");
                         return;
                       }
+                      const seq = ++otpRequestSeqRef.current;
                       setIndividualSubmitting(true);
                       setLocalError(null);
                       const res = await verifyMobileOtp(
@@ -766,12 +792,14 @@ const Login = () => {
                         countryCode,
                         otp.trim(),
                       );
+                      if (!isMountedRef.current || seq !== otpRequestSeqRef.current) return;
                       setIndividualSubmitting(false);
                       if (res.success) {
                         notify("Signed in with Mobile OTP", "success");
                         navigate("/dashboard");
                         return;
                       }
+                      setOtp("");
                       setLocalError(res.message || "Invalid or expired SMS OTP.");
                     }}
                     className="space-y-5"

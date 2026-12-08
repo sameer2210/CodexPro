@@ -43,6 +43,10 @@ const otpVerificationSchema = new Schema(
       type: Date,
       default: null,
     },
+    deliveryFailed: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true },
 );

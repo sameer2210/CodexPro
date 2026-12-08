@@ -5,6 +5,19 @@
 ## Environments
 Maintain separate development, staging, and production configuration and credentials. Never commit `.env`. Validate required environment variables at startup and fail fast when required secrets or connection strings are missing.
 
+### Authentication & OTP Environment Requirements
+- **Core:** `JWT_SECRET` (32+ chars), `MONGODB_URI`, `FRONTEND_URLS`, `GOOGLE_CLIENT_ID` (Backend) + `VITE_GOOGLE_CLIENT_ID` (Frontend).
+- **Email OTP (Resend primary, SMTP fallback):** `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (must be a Resend-verified sender domain).
+- **Mobile OTP (optional; Resend does not support SMS):** `SMS_PROVIDER=webhook`, HTTPS `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` (or an approved SMS provider adapter). Mobile OTP returns `503` when unconfigured.
+- **OTP Policy:** `OTP_EXPIRY_MINUTES` (default 10), `OTP_MAX_ATTEMPTS` (default 5), `OTP_RESEND_COOLDOWN_SECONDS` (default 60).
+
+## Pre-Deployment Verification Boundaries (Current Status)
+- **Automated Tests (Verified with Mocks):** Backend Jest (7 suites, 64 tests), Frontend Vitest (10 files, 33 tests), ESLint, and Vite production build pass using `MongoMemoryServer` and mocked Resend/SMS/Google transports.
+- **Pending Live Infrastructure Verification (Not Yet Production-Verified):**
+  1. **Live MongoDB Migration:** `Backend/scripts/migrate-email-partial-index.js` has not been executed against live `codex.users`; run `mongodump` backup, dry-run, and `--execute --operator <id> --reason <text>` before allowing multiple mobile-only users.
+  2. **Live Resend Email Delivery:** Not yet verified end-to-end in a networked environment against a verified sender domain.
+  3. **Live SMS Provider:** No production SMS gateway is configured (`SMS_WEBHOOK_URL` unset); do not enable Mobile OTP in production until configured and verified.
+
 ## Before deployment
 - Review Git diff and ensure no unrelated changes or secrets.
 - Run relevant tests, lint, type checks, and production build.

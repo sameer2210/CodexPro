@@ -23,12 +23,12 @@
 - **Trade-offs:** Academy users cannot join team sockets without a team session; simpler than a risky migration.
 - **Evidence:** `auth.routes.js`, `userAuth.js`, `authSlice`, `AuthContext`, `server.js` handshake.
 
-### ADR-002: Split IDE dashboard vs learning stats
-- **Status:** Accepted
-- **Date:** 2026-11-20
-- **Context:** `views/Dashboard.jsx` is the IDE/projects home; orphaned `DashboardPage` is analytics UI.
-- **Decision:** Keep `/dashboard` for IDE. Reconnect analytics as `/stats` after repairing API mapping. Do not replace IDE dashboard.
-- **Evidence:** Routes + DashboardPage Promise.allSettled repair.
+### ADR-002: Split IDE dashboard vs Individual learning dashboard
+- **Status:** Updated (2026-12-06)
+- **Date:** 2026-11-20 (updated 2026-12-06)
+- **Context:** `views/Dashboard.jsx` is the Team Workspace IDE/projects home; `DashboardPage.jsx` (`StatsDashboard`) is the Individual learning dashboard.
+- **Decision:** Use `DashboardRoute` on `/dashboard` in `routes/Routes.jsx` to render `views/Dashboard.jsx` when a Team session (`codex_token` / Redux `isAuthenticated`) is active and `DashboardPage.jsx` for Individual-only (`academy_token`) sessions. `/stats` remains directly accessible.
+- **Evidence:** `Routes.jsx` (`DashboardRoute`), `DashboardPage.jsx` (`useAuth().user` fallback).
 
 ### ADR-003: AI router ownership
 - **Status:** Accepted
@@ -51,13 +51,20 @@
 
 ---
 
-### ADR-006: Separate Academy auth pages + Google ID token
+### ADR-006: Unified Auth Entry Pages with Isolated Sessions & Verified-Email Google Linking
+- **Status:** Updated (2026-12-09)
+- **Date:** 2026-11-20 (updated 2026-12-09)
+- **Context:** Separate `/academy/login` and `/academy/register` pages caused confusion; both Individual and Team users needed Google Sign-In, while Individual users also gained Email+OTP and Mobile+OTP login.
+- **Decision:** Consolidate UI entry at `/login` and `/register` with explicit `Individual Account` and `Team Workspace` tabs (`/academy/login` and `/academy/register` redirect to `/login` and `/register`), keeping `codex_token` (`/api/auth`) and `academy_token` (`/api/user`) strictly isolated.
+- **Account linking:** Google ID tokens (`POST /api/user/googleLogin`) link to an existing user **only** when `emailVerified === true` (and `googleId` does not conflict); unverified email accounts return `409`.
+- **Evidence:** `Login.jsx`, `Register.jsx`, `AuthContext.jsx`, `userAuthenticate.googleLogin`, `userAuth.integration.test.js`.
+
+### ADR-008: Atomic OTP Rate Limiting, Concurrency Reservation & SSRF-Safe SMS Webhook
 - **Status:** Accepted
-- **Date:** 2026-11-20
-- **Context:** Team Login/Register serve collaboration identity only. Google Sign-In fits individual Academy users.
-- **Decision:** Keep `/login` and `/register` as Team auth. Add `/academy/login` and `/academy/register`. Google Sign-In is Academy-only via GIS ID token verified with `google-auth-library` at `POST /api/user/googleLogin`.
-- **Account linking:** Do not auto-link Google to existing password accounts by email; return 409.
-- **Evidence:** Auth pages, AuthContext, `userAuthenticate.googleLogin`, user `googleId` field.
+- **Date:** 2026-12-09
+- **Context:** Failed OTP deliveries previously blocked retries for 60s or bypassed the 5-per-10m abuse cap, concurrent requests could double-send, and `fetch()` webhook calls lacked DNS pinning and full IPv4/IPv6 SSRF protection.
+- **Decision:** Use MongoDB `OtpRateLimit` (`reserveOtpSlot` / `finalizeOtpSlot` with 20s `inFlightUntil` lease) to separate 60s resend cooldown (released on failure) from the 5-per-10m abuse counter (counts all attempts including failures). Enforce atomic `$inc` on OTP verification attempts and pinned-IP `http/https.request` with redirect blocking for SMS webhooks.
+- **Evidence:** `otpRateLimit.model.js`, `userVerification.js`, `sms.service.js`, `otpHardening.test.js`, `smsSsrf.test.js`.
 
 ### ADR-007: Dual token isolation
 - **Status:** Accepted

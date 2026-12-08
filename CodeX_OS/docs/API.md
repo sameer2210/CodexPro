@@ -6,9 +6,9 @@
 
 - Base URL: `VITE_API_URL` or `${VITE_BACKEND_URL||http://localhost:8000}/api`
 - Instance: `Frontend/src/api/config.jsx`
-- Auth header: `Bearer` from `codex_token` || `token`
-- SSE: `apiFetch(path, options)` — same base URL and token
-- 401 (non-auth pages): clear storage → `/login`
+- Auth header: Path-based `Bearer` via `getAuthTokenForUrl(url)` (`codex_token` for Team paths, `academy_token` for Academy/User paths)
+- SSE: `apiFetch(path, options)` — same base URL and path-based token
+- 401 (non-auth pages, non-`AUTH_FORM_PATHS`): Scoped cleanup (`clearTeamSession()` or `clearAcademySession()`) → `/login` only if no other active session holds the shell
 
 ## Mounted prefixes (Verified)
 
@@ -42,15 +42,21 @@
 
 `GET /api/contest/user/history` is registered **before** `GET /api/contest/:id` so `user` is not captured as an id.
 
-## User login contract (Verified)
+## User authentication & OTP contracts (Verified)
 
-`POST /api/user/login` expects `{ emailId, password }`. Response `{ user, token, message }` (no `success: true` required). Email is normalized to lowercase on login.
+- `POST /api/user/register`: Creates unverified user (`emailVerified: false`), issues hashed Email OTP, omits JWT (`201`, `needsVerification: true`, `emailDelivered`). Concurrent duplicate email returns `409`; existing unverified email returns `400` with `needsVerification: true`.
+- `POST /api/user/login`: Expects `{ emailId, password }`. Rejects unverified email (`403`, `needsVerification: true`) and differentiates Google-only vs passwordless OTP accounts (`403`).
+- `POST /api/user/requestEmailVerificationOTP` & `POST /api/user/verifyEmailOTP`: Resends/verifies registration OTP (`200` issues JWT on verify; `400`/`429`/`503` on invalid, rate-limited, or undelivered).
+- `POST /api/user/requestEmailLoginOTP` & `POST /api/user/verifyEmailLoginOTP`: Passwordless Email + OTP login (Resend primary, SMTP fallback). Generic `200` on send; `429` with `retryAfterSeconds` on cooldown/abuse cap; `503` on delivery failure.
+- `POST /api/user/requestMobileOTP` & `POST /api/user/verifyMobileOTP`: E.164 normalized Mobile + OTP login/registration via `sms.service.js` (`503` when no SMS provider is configured).
+- `POST /api/user/link/mobile/request`, `/link/mobile/verify`, `/link/email/request`, `/link/email/verify`: `userMiddleware`-protected identity linking; rejects identity collisions with `409`.
 
 ## Google Sign-In (Implemented)
 
-`POST /api/user/googleLogin` body `{ credential }` (Google ID token from GIS).
-Server verifies signature, audience (`GOOGLE_CLIENT_ID`), issuer, `sub`, email, `email_verified`.
-Response `{ user, token, message }` (Academy JWT). Does not accept access tokens.
+- `POST /api/user/googleLogin` body `{ credential }` (Google ID token from GIS).
+- Server verifies signature, `aud === GOOGLE_CLIENT_ID`, `iss`, `exp`, `sub`, `email`, and `email_verified === true`.
+- Links `googleId` to an existing user only if `emailVerified === true` (and `googleId` does not conflict); unverified email collisions return `409`. Concurrent `E11000` returns `409`. Does not accept access tokens.
+- Team Workspace Google OAuth: `POST /api/auth/google` (isolated under `codex_token`).
 
 ## Frontend token selection (Implemented)
 

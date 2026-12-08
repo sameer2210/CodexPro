@@ -14,6 +14,24 @@ Fields shown include `teamName`, optional `projectId`, `username`, `message`, an
 
 Verify constraints, indexes, uniqueness/collation, ownership checks, data retention, and actual query patterns in the full codebase.
 
+### User (`Backend/src/models/user.js`)
+- Core identity fields: `firstName`, `lastName`, `emailId` (lowercase, required only when `!this.phoneNumber`), `phoneNumber` (E.164, optional), `googleId`, `password` (required unless `googleId`, `phoneNumber`, or `isPasswordless`), `isPasswordless`, `emailVerified`, `phoneVerified`, `authProviders` (`["password", "email_otp", "mobile_otp", "google"]`), `role`.
+- Unique indexes:
+  - `{ emailId: 1 }` — `unique: true`, `partialFilterExpression: { emailId: { $type: "string" } }`
+  - `{ phoneNumber: 1 }` — `unique: true`, `partialFilterExpression: { phoneNumber: { $type: "string" } }`
+  - `{ googleId: 1 }` — `unique: true`, `sparse: true`
+
+### Identity & Session Support Collections
+- `EmailVerification` (`Backend/src/modules/identity/models/emailVerification.model.js`): SHA-256 `otpHash`, `expiresAt` TTL index, `attempts` (max 5), `usedAt`, `deliveryFailed`.
+- `OtpVerification` (`Backend/src/modules/identity/models/otpVerification.model.js`): `channel` (`email` | `mobile`), `identifier`, `purpose` (`verify` | `login` | `link`), SHA-256 `otpHash`, `expiresAt` TTL index, `attempts`, `usedAt`, `deliveryFailed`.
+- `OtpRateLimit` (`Backend/src/modules/identity/models/otpRateLimit.model.js`): unique `key` (`channel:purpose:identifier`), `windowStart`, `attemptCount`, `cooldownUntil`, `inFlightUntil`, `expiresAt` TTL index.
+- `RevokedToken` (`Backend/src/modules/identity/models/revokedToken.model.js`): unique `tokenHash`, `expiresAt` TTL index (MongoDB fallback when Redis is offline).
+
+### Pending Live MongoDB Migration (`Backend/scripts/migrate-email-partial-index.js`)
+- **Status:** Implemented and verified against `MongoMemoryServer` (`Backend/tests/auth/migration.test.js`); **NOT YET EXECUTED against live `codex.users`**.
+- **Reason:** Live `codex.users` previously had a legacy non-partial `emailId_1` index (`unique: true`, `sparse: false`), which causes `E11000` on `{ emailId: null }` when creating more than one mobile-only user.
+- **Safety:** Script defaults to dry-run, requires `--execute --operator <id> --reason <text>`, checks duplicate/null/whitespace emails before execution, never calls `syncIndexes()` or drops unrelated indexes, and includes `checkRollbackCompatibility()` (recreating the legacy non-partial index will fail if >1 mobile-only user exists).
+
 ## Proposed future entities/concepts
 Problem, Topic, Submission, ExecutionJob, LearningProgress, StudyRoom, RoomMembership, Contest, ContestEntry, ScoreEvent/LeaderboardSnapshot, AIUsage, SystemDesignExercise, and Evaluation.
 

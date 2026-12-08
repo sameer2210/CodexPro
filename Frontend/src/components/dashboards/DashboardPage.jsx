@@ -18,7 +18,7 @@ import ProblemCard from "../contest/ProblemCard";
 import Navbar from "../layout/Navbar";
 import LoadingSpinner from "../ui/LoadingSpinner";
 import { getSocket } from "../../utils/socket";
-import { useSelector } from "react-redux";
+import { useAuth } from "../../context/AuthContext";
 import { Link } from "react-router-dom";
 
 const settledValue = (result, fallback) =>
@@ -45,7 +45,7 @@ const buildProblemStats = (allProblems, solvedProblems) => {
 };
 
 const DashboardPage = () => {
-  const { user: authUser } = useSelector((state) => state.auth);
+  const { user: academyUser } = useAuth();
   const [profileUser, setProfileUser] = useState(null);
   const [dashboardData, setDashboardData] = useState({
     problemsSolved: [],
@@ -173,7 +173,7 @@ const DashboardPage = () => {
     };
   }, [fetchDashboardData]);
 
-  const displayUser = profileUser || authUser;
+  const displayUser = profileUser || academyUser;
 
   if (loading) {
     return (

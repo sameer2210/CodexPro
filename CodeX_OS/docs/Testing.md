@@ -13,10 +13,14 @@
 
 | Layer | Tool | Location | Notes |
 | --- | --- | --- | --- |
-| FE unit | Vitest + RTL | `Frontend/src/**/*.test.{js,jsx}` | Pages + `authTokens` isolation |
-| BE unit (mocked Google) | Jest | `Backend/src/__tests__/googleLogin*.test.js` | Mocked `verifyIdToken` only |
-| BE integration | Jest + Supertest | `Backend/src/__tests__/auth.integration.test.js` | In-memory Mongo `codex-auth-test` |
-| E2E (mocked GIS) | Playwright | `Frontend/e2e/auth.spec.js` | Intercepts API; stubs GIS |
+| FE unit | Vitest + RTL | `Frontend/src/**/*.test.{js,jsx}` | Login, Register, DashboardPage, `authTokens` isolation, ContestPage, Homepage, Problem, TeamInvitationsModal |
+| BE integration (Team) | Jest + Supertest | `Backend/tests/auth/auth.integration.test.js` | `MongoMemoryServer`; `/api/auth/*`, RBAC, Team Google OAuth, invitations |
+| BE integration (User/OTP/Google) | Jest + Supertest | `Backend/tests/auth/userAuth.integration.test.js` | `MongoMemoryServer`; mocked Resend/SMS/Google `verifyIdToken`; E11000 & concurrency |
+| BE OTP hardening | Jest + Supertest | `Backend/tests/auth/otpHardening.test.js` | `OtpRateLimit` abuse cap vs cooldown, 20-request burst, 10-attempt atomic `$inc` |
+| BE SMS SSRF | Jest | `Backend/tests/auth/smsSsrf.test.js` | IPv4/IPv6/mapped-IPv6 blocking, DNS pinning, redirect/oversized/JSON validation |
+| BE DB migration | Jest | `Backend/tests/auth/migration.test.js` | Dry-run, `--execute`, duplicate blocking, idempotency, `checkRollbackCompatibility` |
+| BE middleware | Jest | `Backend/tests/middleware/authMiddleware.test.js` | `verifyToken`, `checkTeamAccess`, `requireAdmin` |
+| E2E (mocked GIS) | Playwright | `Frontend/e2e/auth.spec.js` | Intercepts API; stubs GIS (not run in offline sandbox) |
 | E2E (live Google) | Playwright | `Frontend/e2e/google.live.spec.js` | **Skipped** unless `RUN_LIVE_GOOGLE_E2E=1` + real Google test account |
 
 ### Google Sign-In distinction
@@ -28,8 +32,14 @@
 # Frontend unit
 cd Frontend && npm run test:run
 
-# Backend auth (unit + integration)
+# Backend auth, security, concurrency & migration (unit + integration)
 cd Backend && npm test
+
+# Backend lint & ESM syntax check
+cd Backend && npm run lint && node --check server.js && node --check src/app.js && node --check scripts/migrate-email-partial-index.js
+
+# Frontend lint & build
+cd Frontend && npm run lint && npm run build
 
 # Playwright E2E (starts Vite; mocked Google only by default)
 cd Frontend && npm run test:e2e

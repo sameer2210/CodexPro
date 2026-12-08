@@ -54,6 +54,14 @@ const AUTH_FORM_PATHS = [
   "/user/googleLogin",
   "/user/verifyEmailOTP",
   "/user/requestEmailVerificationOTP",
+  "/user/requestEmailLoginOTP",
+  "/user/verifyEmailLoginOTP",
+  "/user/requestMobileOTP",
+  "/user/verifyMobileOTP",
+  "/user/link/mobile/request",
+  "/user/link/mobile/verify",
+  "/user/link/email/request",
+  "/user/link/email/verify",
 ];
 
 let teamRedirectInProgress = false;

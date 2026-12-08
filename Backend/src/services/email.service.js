@@ -60,10 +60,10 @@ async function sendViaResend({ to, subject, text, html }) {
     return null;
   }
 
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
 
+  try {
     const response = await fetch(RESEND_API_URL, {
       method: "POST",
       headers: {
@@ -79,8 +79,6 @@ async function sendViaResend({ to, subject, text, html }) {
       }),
       signal: controller.signal,
     });
-
-    clearTimeout(timeout);
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
@@ -101,13 +99,19 @@ async function sendViaResend({ to, subject, text, html }) {
       messageId: payload?.id || null,
     };
   } catch (err) {
-    console.error("[Email] Resend request error:", err.message);
+    const isTimeout = err?.name === "AbortError";
+    console.error(
+      isTimeout ? "[Email] Resend request timed out" : "[Email] Resend request error:",
+      err.message,
+    );
     return {
       delivered: false,
       provider: "resend",
-      reason: "RESEND_REQUEST_ERROR",
+      reason: isTimeout ? "RESEND_TIMEOUT" : "RESEND_REQUEST_ERROR",
       error: err.message,
     };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

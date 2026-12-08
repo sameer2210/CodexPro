@@ -23,7 +23,6 @@ const emailVerificationSchema = new Schema(
     expiresAt: {
       type: Date,
       required: true,
-      index: true,
     },
     attempts: {
       type: Number,
@@ -33,6 +32,10 @@ const emailVerificationSchema = new Schema(
     usedAt: {
       type: Date,
       default: null,
+    },
+    deliveryFailed: {
+      type: Boolean,
+      default: false,
     },
   },
   { timestamps: true },

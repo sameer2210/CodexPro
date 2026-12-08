@@ -102,7 +102,7 @@ export const register = async (req, res) => {
       emailDelivered,
       message: emailDelivered
         ? "User registered successfully. Verification OTP sent to your email."
-        : "User registered successfully. Email verification is required (SMTP not configured in this environment).",
+        : "User registered successfully. Email verification is required (Email delivery is not configured in this environment).",
       user: {
         _id: newUser._id,
         firstName: newUser.firstName,
@@ -112,6 +112,12 @@ export const register = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this email already exists.",
+      });
+    }
     res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
@@ -130,10 +136,28 @@ export const login = async (req, res) => {
     }
 
     if (!user.password) {
+      const providers = Array.isArray(user.authProviders)
+        ? user.authProviders
+        : [];
+      const hasOtpProvider =
+        providers.includes("email_otp") ||
+        providers.includes("mobile_otp") ||
+        Boolean(user.isPasswordless);
+      const hasGoogle = Boolean(user.googleId) || providers.includes("google");
+
+      let message =
+        "This account uses passwordless sign-in. Please sign in with Email OTP or Google.";
+      if (hasGoogle && !hasOtpProvider) {
+        message =
+          "This account uses Google Sign-In. Please continue with Google.";
+      } else if (hasOtpProvider && !hasGoogle) {
+        message =
+          "This account uses passwordless OTP sign-in. Please sign in with Email OTP or Mobile OTP.";
+      }
+
       return res.status(403).json({
         success: false,
-        message:
-          "This account uses Google Sign-In. Please continue with Google.",
+        message,
       });
     }
 
@@ -466,6 +490,13 @@ export const googleLogin = async (req, res) => {
       });
     }
 
+    if (payload?.aud && payload.aud !== clientId) {
+      return res.status(401).json({
+        success: false,
+        message: "Google token audience mismatch",
+      });
+    }
+
     const sub = payload?.sub;
     const email = payload?.email ? String(payload.email).toLowerCase() : null;
     const emailVerified = payload?.email_verified === true;
@@ -575,6 +606,12 @@ export const googleLogin = async (req, res) => {
       message: "Logged in with Google successfully",
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this Google identity or email already exists.",
+      });
+    }
     console.error("Google login error:", error.message);
     const message =
       error.message?.includes("Wrong recipient") ||

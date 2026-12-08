@@ -5,6 +5,7 @@ import validator from "validator";
 import redisWrapper from "../config/redis.js";
 import EmailVerification from "../modules/identity/models/emailVerification.model.js";
 import OtpVerification from "../modules/identity/models/otpVerification.model.js";
+import OtpRateLimit from "../modules/identity/models/otpRateLimit.model.js";
 import User from "../models/user.js";
 import config from "../config/config.js";
 import { sendVerificationEmail } from "../services/email.service.js";
@@ -29,6 +30,128 @@ const OTP_RATE_LIMIT = {
   windowMs: 10 * 60 * 1000,
   max: 5,
 };
+const OTP_INFLIGHT_RESERVATION_MS = 20 * 1000;
+
+async function reserveOtpSlot({ channel, purpose, identifier }) {
+  const key = `${channel}:${purpose}:${identifier}`;
+  const now = new Date();
+  const windowCutoff = new Date(now.getTime() - OTP_RATE_LIMIT.windowMs);
+  const inFlightUntil = new Date(now.getTime() + OTP_INFLIGHT_RESERVATION_MS);
+  const expiresAt = new Date(now.getTime() + OTP_RATE_LIMIT.windowMs + 60 * 60 * 1000);
+
+  try {
+    await OtpRateLimit.updateOne(
+      { key },
+      {
+        $setOnInsert: {
+          key,
+          windowStart: now,
+          attemptCount: 0,
+          cooldownUntil: null,
+          inFlightUntil: null,
+          expiresAt,
+        },
+      },
+      { upsert: true },
+    );
+  } catch (err) {
+    // Concurrent initial upsert for the same key can raise E11000; doc now exists.
+    if (err?.code !== 11000) {
+      throw err;
+    }
+  }
+
+  // Case A: Expired rate-limit window -> atomically reset window & reserve attempt 1
+  const resetReserved = await OtpRateLimit.findOneAndUpdate(
+    {
+      key,
+      windowStart: { $lte: windowCutoff },
+      $or: [{ inFlightUntil: null }, { inFlightUntil: { $lte: now } }],
+    },
+    {
+      $set: {
+        windowStart: now,
+        attemptCount: 1,
+        cooldownUntil: null,
+        inFlightUntil,
+        expiresAt,
+      },
+    },
+    { new: true },
+  );
+
+  if (resetReserved) {
+    return { allowed: true, key };
+  }
+
+  // Case B: Active window -> atomically reserve next attempt if under cap, cooldown elapsed, and not in-flight
+  const reserved = await OtpRateLimit.findOneAndUpdate(
+    {
+      key,
+      windowStart: { $gt: windowCutoff },
+      attemptCount: { $lt: OTP_RATE_LIMIT.max },
+      $and: [
+        { $or: [{ cooldownUntil: null }, { cooldownUntil: { $lte: now } }] },
+        { $or: [{ inFlightUntil: null }, { inFlightUntil: { $lte: now } }] },
+      ],
+    },
+    {
+      $inc: { attemptCount: 1 },
+      $set: { inFlightUntil, expiresAt },
+    },
+    { new: true },
+  );
+
+  if (reserved) {
+    return { allowed: true, key };
+  }
+
+  const current = await OtpRateLimit.findOne({ key }).lean();
+  if (current && current.windowStart > windowCutoff && current.attemptCount >= OTP_RATE_LIMIT.max) {
+    return {
+      allowed: false,
+      status: 429,
+      message: "Too many OTP requests. Please try again later.",
+    };
+  }
+  if (current?.cooldownUntil && current.cooldownUntil > now) {
+    const waitSeconds = Math.max(
+      1,
+      Math.ceil((current.cooldownUntil.getTime() - now.getTime()) / 1000),
+    );
+    return {
+      allowed: false,
+      status: 429,
+      retryAfterSeconds: waitSeconds,
+      message: `Please wait ${waitSeconds}s before requesting a new OTP.`,
+    };
+  }
+  const waitSeconds = current?.inFlightUntil
+    ? Math.max(1, Math.ceil((current.inFlightUntil.getTime() - now.getTime()) / 1000))
+    : 5;
+  return {
+    allowed: false,
+    status: 429,
+    retryAfterSeconds: waitSeconds,
+    message: `An OTP request is already in progress. Please wait ${waitSeconds}s before retrying.`,
+  };
+}
+
+async function finalizeOtpSlot({ key, delivered }) {
+  if (!key) return;
+  const now = new Date();
+  await OtpRateLimit.updateOne(
+    { key },
+    {
+      $set: {
+        cooldownUntil: delivered
+          ? new Date(now.getTime() + OTP_RESEND_COOLDOWN_MS)
+          : null,
+        inFlightUntil: null,
+      },
+    },
+  );
+}
 
 export async function sendOTPEmail(email, otp, purpose = "verification") {
   return sendVerificationEmail({
@@ -51,6 +174,16 @@ export function hashVerificationOTP(email, otp) {
     .digest("hex");
 }
 
+function timingSafeHexEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== b.length || a.length % 2 !== 0) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
+  } catch {
+    return false;
+  }
+}
+
 export async function issueEmailVerificationOTP(email, userId = null) {
   const normalizedEmail = String(email).trim().toLowerCase();
   const otp = generateOTP();
@@ -63,16 +196,23 @@ export async function issueEmailVerificationOTP(email, userId = null) {
     { $set: { usedAt: new Date() } },
   );
 
-  await EmailVerification.create({
+  const created = await EmailVerification.create({
     email: normalizedEmail,
     userId,
     otpHash,
     expiresAt,
     attempts: 0,
     usedAt: null,
+    deliveryFailed: false,
   });
 
   const delivery = await sendOTPEmail(normalizedEmail, otp);
+  if (!delivery.delivered) {
+    await EmailVerification.updateOne(
+      { _id: created._id, usedAt: null },
+      { $set: { usedAt: new Date(), deliveryFailed: true } },
+    );
+  }
   return {
     delivered: delivery.delivered,
     reason: delivery.reason || null,
@@ -98,19 +238,6 @@ export const requestEmailVerificationOTP = async (req, res) => {
         .json({ success: false, message: "Invalid email format" });
     }
 
-    const windowStart = new Date(Date.now() - OTP_RATE_LIMIT.windowMs);
-    const recentCount = await EmailVerification.countDocuments({
-      email: normalizedEmail,
-      createdAt: { $gte: windowStart },
-    });
-
-    if (recentCount >= OTP_RATE_LIMIT.max) {
-      return res.status(429).json({
-        success: false,
-        message: "Too many OTP requests. Please try again later.",
-      });
-    }
-
     const user = await User.findOne({ emailId: normalizedEmail });
     if (!user) {
       return res.status(404).json({
@@ -125,10 +252,32 @@ export const requestEmailVerificationOTP = async (req, res) => {
       });
     }
 
-    const { delivered, reason } = await issueEmailVerificationOTP(
-      normalizedEmail,
-      user._id,
-    );
+    const slot = await reserveOtpSlot({
+      channel: "email",
+      purpose: "verify",
+      identifier: normalizedEmail,
+    });
+    if (!slot.allowed) {
+      return res.status(slot.status).json({
+        success: false,
+        retryAfterSeconds: slot.retryAfterSeconds,
+        message: slot.message,
+      });
+    }
+
+    let deliveryResult = { delivered: false, reason: "EMAIL_DELIVERY_FAILED" };
+    try {
+      deliveryResult = await issueEmailVerificationOTP(
+        normalizedEmail,
+        user._id,
+      );
+    } finally {
+      await finalizeOtpSlot({
+        key: slot.key,
+        delivered: Boolean(deliveryResult?.delivered),
+      });
+    }
+    const { delivered, reason } = deliveryResult;
 
     if (!delivered) {
       return res.status(503).json({
@@ -205,11 +354,33 @@ export const verifyEmailOTP = async (req, res) => {
     }
 
     const providedHash = hashVerificationOTP(normalizedEmail, normalizedOtp);
-    if (providedHash !== record.otpHash) {
-      record.attempts += 1;
-      await record.save();
+    if (!timingSafeHexEqual(providedHash, record.otpHash)) {
+      const updated = await EmailVerification.findOneAndUpdate(
+        {
+          _id: record._id,
+          usedAt: null,
+          expiresAt: { $gt: new Date() },
+          attempts: { $lt: MAX_OTP_ATTEMPTS },
+        },
+        { $inc: { attempts: 1 } },
+        { new: true },
+      );
 
-      if (record.attempts >= MAX_OTP_ATTEMPTS) {
+      if (!updated) {
+        return res.status(record.attempts >= MAX_OTP_ATTEMPTS ? 429 : 400).json({
+          success: false,
+          message:
+            record.attempts >= MAX_OTP_ATTEMPTS
+              ? "Maximum verification attempts exceeded. Please request a new OTP."
+              : "OTP expired or not found",
+        });
+      }
+
+      if (updated.attempts >= MAX_OTP_ATTEMPTS) {
+        await EmailVerification.updateOne(
+          { _id: record._id, usedAt: null },
+          { $set: { usedAt: new Date() } },
+        );
         return res.status(429).json({
           success: false,
           message:
@@ -219,7 +390,7 @@ export const verifyEmailOTP = async (req, res) => {
 
       return res.status(400).json({
         success: false,
-        message: `Invalid OTP (${MAX_OTP_ATTEMPTS - record.attempts} attempts remaining)`,
+        message: `Invalid OTP (${MAX_OTP_ATTEMPTS - updated.attempts} attempts remaining)`,
       });
     }
 
@@ -233,7 +404,12 @@ export const verifyEmailOTP = async (req, res) => {
     }
 
     const consumed = await EmailVerification.findOneAndUpdate(
-      { _id: record._id, usedAt: null },
+      {
+        _id: record._id,
+        usedAt: null,
+        expiresAt: { $gt: new Date() },
+        attempts: { $lt: MAX_OTP_ATTEMPTS },
+      },
       { $set: { usedAt: new Date() } },
       { new: true },
     );
@@ -529,6 +705,7 @@ async function checkOtpCooldownAndRateLimit(channel, identifier, purpose) {
     identifier,
     purpose,
     createdAt: { $gte: windowStart },
+    deliveryFailed: { $ne: true },
   });
   if (recentCount >= OTP_RATE_LIMIT.max) {
     return {
@@ -543,6 +720,7 @@ async function checkOtpCooldownAndRateLimit(channel, identifier, purpose) {
     identifier,
     purpose,
     usedAt: null,
+    deliveryFailed: { $ne: true },
   }).sort({ createdAt: -1 });
 
   if (latest && Date.now() - latest.createdAt.getTime() < OTP_RESEND_COOLDOWN_MS) {
@@ -570,7 +748,7 @@ async function issueChannelOTP({ channel, identifier, purpose, userId = null }) 
     { $set: { usedAt: new Date() } },
   );
 
-  await OtpVerification.create({
+  const created = await OtpVerification.create({
     channel,
     identifier,
     purpose,
@@ -579,9 +757,29 @@ async function issueChannelOTP({ channel, identifier, purpose, userId = null }) 
     expiresAt,
     attempts: 0,
     usedAt: null,
+    deliveryFailed: false,
   });
 
-  return { otp, expiresAt };
+  return { otp, expiresAt, recordId: created._id };
+}
+
+async function markChannelOtpDeliveryFailed(recordId) {
+  if (!recordId) return;
+  await OtpVerification.updateOne(
+    { _id: recordId, usedAt: null },
+    { $set: { usedAt: new Date(), deliveryFailed: true } },
+  );
+}
+
+function isDuplicateKeyForField(err, field) {
+  if (!err || err.code !== 11000) return false;
+  if (err.keyPattern && Object.prototype.hasOwnProperty.call(err.keyPattern, field)) {
+    return true;
+  }
+  if (err.keyValue && Object.prototype.hasOwnProperty.call(err.keyValue, field)) {
+    return true;
+  }
+  return false;
 }
 
 async function verifyAndConsumeChannelOTP({ channel, identifier, purpose, otp }) {
@@ -610,11 +808,34 @@ async function verifyAndConsumeChannelOTP({ channel, identifier, purpose, otp })
   }
 
   const providedHash = hashChannelOTP(channel, purpose, identifier, normalizedOtp);
-  if (providedHash !== record.otpHash) {
-    record.attempts += 1;
-    await record.save();
+  if (!timingSafeHexEqual(providedHash, record.otpHash)) {
+    const updated = await OtpVerification.findOneAndUpdate(
+      {
+        _id: record._id,
+        usedAt: null,
+        expiresAt: { $gt: new Date() },
+        attempts: { $lt: MAX_OTP_ATTEMPTS },
+      },
+      { $inc: { attempts: 1 } },
+      { new: true },
+    );
 
-    if (record.attempts >= MAX_OTP_ATTEMPTS) {
+    if (!updated) {
+      return {
+        ok: false,
+        status: record.attempts >= MAX_OTP_ATTEMPTS ? 429 : 400,
+        message:
+          record.attempts >= MAX_OTP_ATTEMPTS
+            ? "Maximum verification attempts exceeded. Please request a new OTP."
+            : "OTP expired or not found",
+      };
+    }
+
+    if (updated.attempts >= MAX_OTP_ATTEMPTS) {
+      await OtpVerification.updateOne(
+        { _id: record._id, usedAt: null },
+        { $set: { usedAt: new Date() } },
+      );
       return {
         ok: false,
         status: 429,
@@ -625,12 +846,17 @@ async function verifyAndConsumeChannelOTP({ channel, identifier, purpose, otp })
     return {
       ok: false,
       status: 400,
-      message: `Invalid OTP (${MAX_OTP_ATTEMPTS - record.attempts} attempts remaining)`,
+      message: `Invalid OTP (${MAX_OTP_ATTEMPTS - updated.attempts} attempts remaining)`,
     };
   }
 
   const consumed = await OtpVerification.findOneAndUpdate(
-    { _id: record._id, usedAt: null },
+    {
+      _id: record._id,
+      usedAt: null,
+      expiresAt: { $gt: new Date() },
+      attempts: { $lt: MAX_OTP_ATTEMPTS },
+    },
     { $set: { usedAt: new Date() } },
     { new: true },
   );
@@ -639,6 +865,50 @@ async function verifyAndConsumeChannelOTP({ channel, identifier, purpose, otp })
   }
 
   return { ok: true, record: consumed };
+}
+
+async function executeChannelOtpRequest({
+  channel,
+  identifier,
+  purpose,
+  userId = null,
+  sendFn,
+}) {
+  const slot = await reserveOtpSlot({ channel, purpose, identifier });
+  if (!slot.allowed) {
+    return {
+      allowed: false,
+      status: slot.status,
+      retryAfterSeconds: slot.retryAfterSeconds,
+      message: slot.message,
+    };
+  }
+
+  let delivery = { delivered: false, reason: "DELIVERY_FAILED" };
+  let recordId = null;
+  try {
+    const issued = await issueChannelOTP({
+      channel,
+      identifier,
+      purpose,
+      userId,
+    });
+    recordId = issued.recordId;
+    delivery = await sendFn(issued.otp);
+    if (!delivery?.delivered) {
+      await markChannelOtpDeliveryFailed(recordId);
+    }
+  } catch (err) {
+    await markChannelOtpDeliveryFailed(recordId);
+    throw err;
+  } finally {
+    await finalizeOtpSlot({
+      key: slot.key,
+      delivered: Boolean(delivery?.delivered),
+    });
+  }
+
+  return { allowed: true, delivery };
 }
 
 export const requestEmailLoginOTP = async (req, res) => {
@@ -652,34 +922,30 @@ export const requestEmailLoginOTP = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid email format" });
     }
 
-    const rateCheck = await checkOtpCooldownAndRateLimit(
-      "email",
-      normalizedEmail,
-      "login",
-    );
-    if (!rateCheck.allowed) {
-      return res.status(rateCheck.status).json({
-        success: false,
-        retryAfterSeconds: rateCheck.retryAfterSeconds,
-        message: rateCheck.message,
-      });
-    }
-
     const existingUser = await User.findOne({ emailId: normalizedEmail }).select("_id");
-    const { otp } = await issueChannelOTP({
+    const outcome = await executeChannelOtpRequest({
       channel: "email",
       identifier: normalizedEmail,
       purpose: "login",
       userId: existingUser?._id || null,
+      sendFn: (otp) =>
+        sendVerificationEmail({
+          to: normalizedEmail,
+          otp,
+          purpose: "login",
+          expiryMinutes: OTP_EXPIRY_MINUTES,
+        }),
     });
 
-    const delivery = await sendVerificationEmail({
-      to: normalizedEmail,
-      otp,
-      purpose: "login",
-      expiryMinutes: OTP_EXPIRY_MINUTES,
-    });
+    if (!outcome.allowed) {
+      return res.status(outcome.status).json({
+        success: false,
+        retryAfterSeconds: outcome.retryAfterSeconds,
+        message: outcome.message,
+      });
+    }
 
+    const { delivery } = outcome;
     if (!delivery.delivered) {
       return res.status(503).json({
         success: false,
@@ -745,7 +1011,15 @@ export const verifyEmailLoginOTP = async (req, res) => {
         });
       } catch (err) {
         if (err.code === 11000) {
-          user = await User.findOne({ emailId: normalizedEmail });
+          if (isDuplicateKeyForField(err, "emailId")) {
+            user = await User.findOne({ emailId: normalizedEmail });
+          }
+          if (!user) {
+            return res.status(409).json({
+              success: false,
+              message: "An account with this identity already exists.",
+            });
+          }
         } else {
           throw err;
         }
@@ -789,33 +1063,29 @@ export const requestMobileOTP = async (req, res) => {
       });
     }
 
-    const rateCheck = await checkOtpCooldownAndRateLimit(
-      "mobile",
-      normalizedPhone,
-      "login",
-    );
-    if (!rateCheck.allowed) {
-      return res.status(rateCheck.status).json({
-        success: false,
-        retryAfterSeconds: rateCheck.retryAfterSeconds,
-        message: rateCheck.message,
-      });
-    }
-
     const existingUser = await User.findOne({ phoneNumber: normalizedPhone }).select("_id");
-    const { otp } = await issueChannelOTP({
+    const outcome = await executeChannelOtpRequest({
       channel: "mobile",
       identifier: normalizedPhone,
       purpose: "login",
       userId: existingUser?._id || null,
+      sendFn: (otp) =>
+        sendMobileOTP({
+          phoneNumber: normalizedPhone,
+          otp,
+          expiryMinutes: OTP_EXPIRY_MINUTES,
+        }),
     });
 
-    const delivery = await sendMobileOTP({
-      phoneNumber: normalizedPhone,
-      otp,
-      expiryMinutes: OTP_EXPIRY_MINUTES,
-    });
+    if (!outcome.allowed) {
+      return res.status(outcome.status).json({
+        success: false,
+        retryAfterSeconds: outcome.retryAfterSeconds,
+        message: outcome.message,
+      });
+    }
 
+    const { delivery } = outcome;
     if (!delivery.delivered) {
       return res.status(503).json({
         success: false,
@@ -878,7 +1148,15 @@ export const verifyMobileOTP = async (req, res) => {
         });
       } catch (err) {
         if (err.code === 11000) {
-          user = await User.findOne({ phoneNumber: normalizedPhone });
+          if (isDuplicateKeyForField(err, "phoneNumber")) {
+            user = await User.findOne({ phoneNumber: normalizedPhone });
+          }
+          if (!user) {
+            return res.status(409).json({
+              success: false,
+              message: "An account with this identity already exists.",
+            });
+          }
         } else {
           throw err;
         }
@@ -931,32 +1209,28 @@ export const requestLinkMobileOTP = async (req, res) => {
       });
     }
 
-    const rateCheck = await checkOtpCooldownAndRateLimit(
-      "mobile",
-      normalizedPhone,
-      "link",
-    );
-    if (!rateCheck.allowed) {
-      return res.status(rateCheck.status).json({
-        success: false,
-        retryAfterSeconds: rateCheck.retryAfterSeconds,
-        message: rateCheck.message,
-      });
-    }
-
-    const { otp } = await issueChannelOTP({
+    const outcome = await executeChannelOtpRequest({
       channel: "mobile",
       identifier: normalizedPhone,
       purpose: "link",
       userId: currentUser._id,
+      sendFn: (otp) =>
+        sendMobileOTP({
+          phoneNumber: normalizedPhone,
+          otp,
+          expiryMinutes: OTP_EXPIRY_MINUTES,
+        }),
     });
 
-    const delivery = await sendMobileOTP({
-      phoneNumber: normalizedPhone,
-      otp,
-      expiryMinutes: OTP_EXPIRY_MINUTES,
-    });
+    if (!outcome.allowed) {
+      return res.status(outcome.status).json({
+        success: false,
+        retryAfterSeconds: outcome.retryAfterSeconds,
+        message: outcome.message,
+      });
+    }
 
+    const { delivery } = outcome;
     if (!delivery.delivered) {
       return res.status(503).json({
         success: false,
@@ -1067,33 +1341,29 @@ export const requestLinkEmailOTP = async (req, res) => {
       });
     }
 
-    const rateCheck = await checkOtpCooldownAndRateLimit(
-      "email",
-      normalizedEmail,
-      "link",
-    );
-    if (!rateCheck.allowed) {
-      return res.status(rateCheck.status).json({
-        success: false,
-        retryAfterSeconds: rateCheck.retryAfterSeconds,
-        message: rateCheck.message,
-      });
-    }
-
-    const { otp } = await issueChannelOTP({
+    const outcome = await executeChannelOtpRequest({
       channel: "email",
       identifier: normalizedEmail,
       purpose: "link",
       userId: currentUser._id,
+      sendFn: (otp) =>
+        sendVerificationEmail({
+          to: normalizedEmail,
+          otp,
+          purpose: "verification",
+          expiryMinutes: OTP_EXPIRY_MINUTES,
+        }),
     });
 
-    const delivery = await sendVerificationEmail({
-      to: normalizedEmail,
-      otp,
-      purpose: "verification",
-      expiryMinutes: OTP_EXPIRY_MINUTES,
-    });
+    if (!outcome.allowed) {
+      return res.status(outcome.status).json({
+        success: false,
+        retryAfterSeconds: outcome.retryAfterSeconds,
+        message: outcome.message,
+      });
+    }
 
+    const { delivery } = outcome;
     if (!delivery.delivered) {
       return res.status(503).json({
         success: false,

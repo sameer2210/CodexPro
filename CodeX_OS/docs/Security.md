@@ -23,6 +23,27 @@
 - Define retention/deletion policies for code, chat, submissions, AI requests, and accounts.
 - Do not record calls by default; recording requires explicit product, consent, and legal review.
 
+## Authentication, OTP & Webhook Security (Verified in Code & Tests)
+
+### OTP Lifecycle & Rate Limiting (`userVerification.js`, `OtpRateLimit`, `OtpVerification`, `EmailVerification`)
+- **Generation & Storage:** 6-digit OTPs generated with `crypto.randomInt(100000, 1000000)` and stored only as SHA-256 hashes; verified with `crypto.timingSafeEqual` (`timingSafeHexEqual`). Plaintext OTPs are never logged or persisted.
+- **Atomic Attempt & Consumption Control:** Wrong-OTP attempts increment atomically via `findOneAndUpdate(..., { $inc: { attempts: 1 } })` with `attempts: { $lt: MAX_OTP_ATTEMPTS }`, `expiresAt: { $gt: now }`, and `usedAt: null` enforced in the database query condition (`MAX_OTP_ATTEMPTS = 5`). Successful verification consumes the OTP atomically (`usedAt: now`).
+- **Independent Cooldown & Abuse Cap (`OtpRateLimit`):**
+  - `reserveOtpSlot` atomically reserves a slot using a bounded 20-second `inFlightUntil` lease and enforces a 5-requests-per-10-minutes per-`(channel, purpose, identifier)` cap across all instances.
+  - **Failed deliveries (`503`)** mark the OTP record `{ usedAt: now, deliveryFailed: true }`, **release** the 60-second `cooldownUntil` for retry, and **retain** the `attemptCount` increment so failed deliveries cannot be used to bypass the 5-per-10-minute abuse limit.
+  - Route-level `rateLimiter` middleware provides secondary IP-based throttling (50 req / 15 min in non-test environments).
+
+### SMS Webhook SSRF Controls (`Backend/src/services/sms.service.js`)
+- Enforces HTTPS in production (`NODE_ENV === "production"`), rejects embedded URL credentials, and restricts ports.
+- Blocks all non-public IPv4 CIDRs (`0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10`, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.0.0.0/24`, `192.0.2.0/24`, `192.168.0.0/16`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`, `224.0.0.0/4`, `240.0.0.0/4`) and IPv6 (`::`, `::1`, `fc00::/7`, `fe80::/10`, `ff00::/8`, `64:ff9b::/96`, `::ffff:0:0/96` IPv4-mapped).
+- Resolves DNS (`dns.lookup(..., { all: true })`, 3s timeout), rejects if any resolved address is non-public, and connects via `http/https.request` with a **pinned `lookup` callback** preserving TLS `servername` (preventing DNS rebinding).
+- Blocks `3xx` redirects (`SMS_REDIRECT_BLOCKED`), caps response bodies at 64 KB (`SMS_RESPONSE_TOO_LARGE`), enforces request timeout (`15s` default), and requires explicit JSON delivery confirmation.
+
+### Identity & Session Isolation
+- Google Sign-In verifies ID tokens server-side (`OAuth2Client.verifyIdToken`) and never merges unverified email accounts (`409`).
+- Recognized `E11000` duplicate-key collisions return `409 Conflict` without leaking MongoDB internals.
+- `academy_token` and `codex_token` remain strictly isolated across storage, interceptors, route guards, and logout (`RevokedToken` + Redis fallback).
+
 ## Code sandbox
 A separate execution boundary is mandatory. Use a vetted provider or hardened isolation design. Require CPU, memory, wall-clock, process, filesystem, output, and network restrictions; ephemeral filesystems; cleanup; no host secrets/Docker socket/privileged mode; isolation between jobs; queue limits/cancellation; monitoring and abuse controls. Security-test before public launch.
 

@@ -1,15 +1,15 @@
 # CodeX Project Memory
 
-**Status:** Handoff after auth repair + Google Sign-In (2026-11-20).
+**Status:** Handoff after auth hardening & security remediation (2026-12-09).
 
-## Auth map (do not unify)
+## Auth map (do not unify token domains)
 
-| Domain | Pages | State | Token | API |
-|--------|-------|-------|-------|-----|
-| Team | `/login`, `/register` | Redux authSlice | `codex_token` | `/api/auth` |
-| Academy | `/academy/login`, `/academy/register` | AuthContext | `academy_token` | `/api/user` |
+| Domain | UI Entry | State | Token | API |
+|--------|----------|-------|-------|-----|
+| Team | `/login`, `/register` (`Team Workspace` tab) | Redux `authSlice` | `codex_token` | `/api/auth` |
+| Academy / Individual | `/login`, `/register` (`Individual Account` tab; `/academy/*` redirects) | `AuthContext` | `academy_token` | `/api/user` |
 
-Google Sign-In: Academy only. GIS → `POST /user/googleLogin` with `{ credential }` ID token.
+Google Sign-In: Individual via `POST /api/user/googleLogin`; Team Workspace via `POST /api/auth/google`. Email OTP uses Resend (`email.service.js`); Mobile OTP uses `sms.service.js` (`webhook` SSRF-hardened, unconfigured until `SMS_WEBHOOK_URL` is set).
 
 ## Root cause fixed
 
