@@ -3,6 +3,10 @@ import { ChevronRight, CornerDownRight, Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../api/config";
+import {
+  getValidAcademyToken,
+  getValidTeamToken,
+} from "../../api/authTokens";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
 import { HUDLabel, LEDIndicator } from "../../components/background/HUD";
 import { useAuth } from "../../context/AuthContext";
@@ -87,8 +91,8 @@ const Login = () => {
   }, [resendCooldown]);
 
   useEffect(() => {
-    const hasTeamToken = !!localStorage.getItem("codex_token");
-    const hasAcademyToken = !!localStorage.getItem("academy_token");
+    const hasTeamToken = !!getValidTeamToken();
+    const hasAcademyToken = !!getValidAcademyToken();
     if (location.pathname === "/login") {
       if (isAuthenticated || hasTeamToken || hasAcademyToken) {
         navigate("/dashboard", { replace: true });
@@ -409,6 +413,7 @@ const Login = () => {
           <AnimatePresence>
             {error && (
               <motion.div
+                key="login-error"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
                 exit={{ opacity: 0, height: 0 }}
@@ -419,6 +424,7 @@ const Login = () => {
             )}
             {infoMessage && (
               <motion.div
+                key="login-info"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
                 exit={{ opacity: 0, height: 0 }}

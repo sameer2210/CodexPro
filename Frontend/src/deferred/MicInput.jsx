@@ -1,7 +1,7 @@
 // Ai/MicInput.jsx
 import React from "react";
-import { startSpeechRecognition } from "../../utils/Ai/speechToText";
-import axiosClient from "../../utils/axiosClient";
+import { startSpeechRecognition } from "./speechToText";
+import axiosClient from "../utils/axiosClient";
 
 const MicInput = ({ sessionId, onAIResponse, onUserInput }) => {
   const handleMicClick = () => {

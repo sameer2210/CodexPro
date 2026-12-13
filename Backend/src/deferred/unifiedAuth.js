@@ -1,8 +1,8 @@
 import jwt from "jsonwebtoken";
-import config from "../../config/config.js";
-import User from "../../modules/identity/models/user.model.js";
-import sessionStore from "../utils/sessionStore.js";
-import { AuthenticationError, AuthorizationError } from "../errors/AppError.js";
+import config from "../config/config.js";
+import User from "../modules/identity/models/user.model.js";
+import sessionStore from "../common/utils/sessionStore.js";
+import { AuthenticationError, AuthorizationError } from "../common/errors/AppError.js";
 
 export const unifiedAuth = async (req, res, next) => {
   try {

@@ -70,7 +70,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-20
 - **Context:** Academy login previously wrote into `codex_token`, colliding with Team sessions; 401 cleared all storage.
-- **Decision:** Team uses `codex_token`; Academy uses `academy_token` / `academy_user`. Axios picks token by API path prefix. 401 clears only the failing domain.
+- **Decision:** Team uses `codex_token`; Academy uses `academy_token` / `academy_user`. Axios picks token by API path prefix. 401 clears only the failing domain. `Routes.jsx` validates JWT structure/expiry (`isTokenValid`) before redirecting, and `Sidebar.jsx` resolves the active auth context (`resolveActiveAuthContext` via route ownership + `codex_active_auth_context`) so logout clears only the active session.
 - **Evidence:** `Frontend/src/api/authTokens.js`, `api/config.jsx`.
 
 ## Decisions still open

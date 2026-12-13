@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf";
 import workerSrc from "pdfjs-dist/legacy/build/pdf.worker?url";
-import axiosClient from "../../utils/axiosClient";
+import axiosClient from "../utils/axiosClient";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 

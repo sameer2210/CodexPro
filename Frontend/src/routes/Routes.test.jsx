@@ -130,16 +130,58 @@ describe("Dashboard Routing & Architecture Separation", () => {
     }
   });
 
-  it("redirects authenticated users on /, /login, /register, or unknown routes to /dashboard", async () => {
-    localStorage.setItem("academy_token", "ind-jwt-token");
+  it("redirects authenticated users on /, /login, /register, /academy/login, /academy/register, or unknown routes to /dashboard", async () => {
+    for (const setup of [
+      () => localStorage.setItem("academy_token", "ind-jwt-token"),
+      () => {
+        localStorage.setItem("codex_token", "team-jwt-token");
+        mockAuthState = { isAuthenticated: true };
+      },
+      () => {
+        localStorage.setItem("academy_token", "ind-jwt-token");
+        localStorage.setItem("codex_token", "team-jwt-token");
+        mockAuthState = { isAuthenticated: true };
+      },
+    ]) {
+      localStorage.clear();
+      mockAuthState = { isAuthenticated: false };
+      setup();
 
-    for (const path of ["/", "/login", "/register", "/some-unknown-route"]) {
-      window.history.pushState({}, "", path);
-      const { unmount } = render(<AppRoutesComponent />);
-      expect(await screen.findByTestId("main-dashboard")).toBeInTheDocument();
-      expect(screen.queryByTestId("landing-page")).not.toBeInTheDocument();
-      unmount();
+      for (const path of [
+        "/",
+        "/login",
+        "/register",
+        "/academy/login",
+        "/academy/register",
+        "/some-unknown-route",
+      ]) {
+        window.history.pushState({}, "", path);
+        const { unmount } = render(<AppRoutesComponent />);
+        expect(await screen.findByTestId("main-dashboard")).toBeInTheDocument();
+        expect(screen.queryByTestId("landing-page")).not.toBeInTheDocument();
+        unmount();
+      }
     }
+  });
+
+  it("treats expired or malformed JWT tokens as unauthenticated on public and private routes", async () => {
+    const expiredPayload = btoa(
+      JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 3600 }),
+    );
+    const expiredJwt = `header.${expiredPayload}.sig`;
+
+    localStorage.setItem("academy_token", expiredJwt);
+    window.history.pushState({}, "", "/login");
+    const loginRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("login-page")).toBeInTheDocument();
+    loginRender.unmount();
+
+    localStorage.clear();
+    localStorage.setItem("codex_token", "bad.jwt.token");
+    mockAuthState = { isAuthenticated: true };
+    window.history.pushState({}, "", "/dashboard");
+    render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("login-page")).toBeInTheDocument();
   });
 
   it("renders public Landing page at / when unauthenticated", async () => {

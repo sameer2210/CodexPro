@@ -1,6 +1,6 @@
 // Ai/AudioPlayer.jsx
 import React, { useEffect } from "react";
-import { speakText } from "../../utils/Ai/speakText";
+import { speakText } from "../utils/Ai/speakText";
 
 const AudioPlayer = ({ text }) => {
   useEffect(() => {

@@ -2,6 +2,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { REHYDRATE } from "redux-persist";
 import api, { clearTeamSession } from "../../api/config";
+import { setActiveAuthContext } from "../../api/authTokens";
 
 // Async thunks
 export const loginUser = createAsyncThunk(
@@ -16,6 +17,7 @@ export const loginUser = createAsyncThunk(
       localStorage.setItem("codex_token", response.data.token);
       localStorage.setItem("codex_team", response.data.user.teamName);
       localStorage.setItem("codex_username", response.data.user.username);
+      setActiveAuthContext("team");
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || "Login failed");

@@ -82,3 +82,20 @@ Identity, Learning, Problems, Submissions/judge, Progress, Competition, Collabor
 ## 5. Safe execution boundary (Proposed / security)
 
 Do not execute hostile user code in the Express process. Prefer isolated judge workers/providers.
+
+## 6. Verified Module Ownership, Conventions & Future Feature Rules
+
+### Backend (`Backend/src/`)
+- **Active canonical layers:** `app.js` (Express mounts), `config/` (env/Redis/Socket/Razorpay), `db/db.js`, `routes/` (HTTP route definitions only, no business logic), `controllers/` (HTTP request/response & validation), `services/` (business logic, external providers: Resend `email.service.js`, SSRF-hardened `sms.service.js`, `auth.service.js`, `project.service.js`, `ai.service.js`), `middlewares/` (`authMiddleware.js`, `userMiddleware.js`, `adminMiddleware.js`), `models/` (`13` active flat Mongoose models) + `5` active `modules/` models (`emailVerification`, `otpRateLimit`, `otpVerification`, `revokedToken`, `teamInvitation`), `common/` (`errorHandler.js`, `sessionStore.js`, `AppError.js`), `scripts/` (manual dry-run-first migrations), `tests/` + `src/__tests__/googleLogin*.test.js` (`9` active Jest suites via `jest.config.cjs`; obsolete `src/__tests__/auth.integration.test.js` excluded).
+- **Deferred / unwired:** `Backend/src/deferred/` (`4` isolated files: `unifiedAuth.js`, `discussionSocketController.js`, `participation.js`, `geminiManager.js`) and `10` future/unwired domain models in `modules/**` (`academy/models/subject.model.js`, `identity/models/{passwordResetToken,user,userSession}.model.js`, `projects/models/{project,projectActivity,projectFile,projectMember}.model.js`, `teams/models/{team,teamMembership}.model.js`) — preserved without wiring; mixed flat + `modules/` boundary remains until a future migration ADR. Obsolete duplicates (`routes/user.js`, `middlewares/rateLimiter.js`, `database/connection.js`) were removed.
+- **ESM convention:** Always include explicit `.js` extensions on relative imports.
+
+### Frontend (`Frontend/src/`)
+- **Page & layout ownership:** `views/` (`Landing.jsx`, `MainDashboard.jsx`, `Homepage.jsx`, `Auth/*`, `Study/StudyDashboard.jsx`, `Arena/{ArenaDashboard,ContestPage}.jsx`, `Admin/AdminPage.jsx`), `components/layout/` (`Layout.jsx`, `Navigation.jsx`, `Navbar.jsx`, `Sidebar.jsx`), `routes/Routes.jsx` (validates JWT structure/expiry via `isTokenValid` before auth redirects; `Sidebar.jsx` isolates logout to the active auth context via `resolveActiveAuthContext`).
+- **Feature & shared ownership:** `components/{academy,admin,Ai,auth,common,connections,contest,dashboards,discuss,page,project,ui,user,visualizers}/` and `Frontend/src/deferred/` (`11` isolated unmounted UI/helper drafts). Always reuse `components/ui/*` primitives and `api/config.jsx` (`axiosClient.js` re-export) + `api/authTokens.js`.
+- **Naming & verified source counts:** PascalCase for React components (`MainDashboard.jsx`, `StudyDashboard.jsx`, `ArenaDashboard.jsx`), camelCase for utilities/hooks/slices, no TypeScript `any`, and `0` circular dependencies / `0` broken imports verified across `96` `.js` files under `Backend/src/` (includes `src/deferred/` and `src/__tests__/`; excludes `server.js`, `scripts/`, `tests/`, config) and `144` `.js`/`.jsx` source files under `Frontend/src/` (includes `src/deferred/` and `12` Vitest files; excludes `e2e/`, CSS, config).
+
+### Adding Future Features
+1. Place new Backend endpoints in `routes/` → `controllers/` → `services/` → `models/`, enforcing either `verifyToken` (Team) or `userMiddleware` (Individual) explicitly.
+2. Place new Frontend pages under `views/<Domain>/` and lazy-load them in `routes/Routes.jsx`; reuse `components/ui/*` and `api/config.jsx`.
+3. Add Jest (`Backend/tests/`) and Vitest (`Frontend/src/**/*.test.*`) tests and update `CodeX_OS` docs before completion.

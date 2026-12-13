@@ -18,10 +18,11 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { motion } from "framer-motion";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { resolveActiveAuthContext } from "../../api/authTokens";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
-import { useAppDispatch } from "../../store/hooks";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { logout } from "../../store/slices/authSlice";
 
 const Sidebar = ({
@@ -33,8 +34,11 @@ const Sidebar = ({
   onClose,
 }) => {
   const dispatch = useAppDispatch();
+  const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
+  const location = useLocation();
   const navigate = useNavigate();
-  const { logout: logoutAcademy } = useAuth();
+  const { logout: logoutAcademy, isAuthenticated: academyAuthenticated } =
+    useAuth();
   const { isDarkMode } = useTheme();
   const expandedWidth = 256;
   const collapsedWidth = 80;
@@ -45,10 +49,13 @@ const Sidebar = ({
       : expandedWidth;
 
   const handleLogout = async (redirectTo = "/") => {
-    if (localStorage.getItem("codex_token")) {
+    const activeContext = resolveActiveAuthContext(location.pathname, {
+      teamAuthenticated: reduxIsAuth,
+      academyAuthenticated,
+    });
+    if (activeContext === "team") {
       dispatch(logout());
-    }
-    if (localStorage.getItem("academy_token")) {
+    } else if (activeContext === "academy") {
       await logoutAcademy();
     }
     navigate(redirectTo, { replace: true });

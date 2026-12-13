@@ -8,6 +8,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import Layout from "../components/layout/Layout";
+import { getValidAcademyToken, getValidTeamToken } from "../api/authTokens";
 import { useAppSelector } from "../store/hooks";
 
 // Lazy load components for performance
@@ -99,13 +100,18 @@ const LoadingFallback = () => (
   </div>
 );
 
-// Team / IDE protected routes — team JWT or Redux team session
+const hasActiveAuthSession = (reduxIsAuth) => {
+  const rawTeamToken = localStorage.getItem("codex_token");
+  const validTeamToken = getValidTeamToken();
+  const validAcademyToken = getValidAcademyToken();
+  const validReduxAuth = reduxIsAuth && (!rawTeamToken || !!validTeamToken);
+  return validReduxAuth || !!validTeamToken || !!validAcademyToken;
+};
+
+// Team / IDE protected routes — team JWT or Academy JWT (domain APIs remain isolated)
 const PrivateRoute = () => {
   const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
-  const teamToken = localStorage.getItem("codex_token");
-  const academyToken = localStorage.getItem("academy_token");
-  // Allow either identity into shared private app shell; domain APIs stay isolated
-  const isAuthenticated = reduxIsAuth || !!teamToken || !!academyToken;
+  const isAuthenticated = hasActiveAuthSession(reduxIsAuth);
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
@@ -115,8 +121,6 @@ const PrivateRoute = () => {
 // Public auth & landing pages — redirect authenticated users to /dashboard
 const PublicRoute = () => {
   const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
-  const teamToken = localStorage.getItem("codex_token");
-  const academyToken = localStorage.getItem("academy_token");
   const { pathname } = useLocation();
 
   const authOnlyPublicPaths = [
@@ -126,19 +130,15 @@ const PublicRoute = () => {
     "/academy/login",
     "/academy/register",
   ];
-  if (authOnlyPublicPaths.includes(pathname)) {
-    if (reduxIsAuth || teamToken || academyToken) {
-      return <Navigate to="/dashboard" replace />;
-    }
+  if (authOnlyPublicPaths.includes(pathname) && hasActiveAuthSession(reduxIsAuth)) {
+    return <Navigate to="/dashboard" replace />;
   }
   return <Outlet />;
 };
 
 const UnknownRouteFallback = () => {
   const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
-  const teamToken = localStorage.getItem("codex_token");
-  const academyToken = localStorage.getItem("academy_token");
-  const isAuthenticated = reduxIsAuth || !!teamToken || !!academyToken;
+  const isAuthenticated = hasActiveAuthSession(reduxIsAuth);
   return <Navigate to={isAuthenticated ? "/dashboard" : "/"} replace />;
 };
 

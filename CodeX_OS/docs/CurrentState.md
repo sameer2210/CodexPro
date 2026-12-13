@@ -16,13 +16,13 @@ Directory names show intended organization, not that every feature works. Prefer
 | Study dashboard | `views/Study/StudyDashboard.jsx` (`components/dashboards/DashboardPage.jsx`) → `/study`, `/stats` | **Implemented** |
 | Arena dashboard | `views/Arena/ArenaDashboard.jsx` (`views/Arena/ContestPage.jsx`) → `/arena`, `/contests` | **Implemented** |
 | Premium checkout UI | `components/common/Premium.jsx` → `/premium` | **Implemented** (route only; no payment logic change) |
-| PremiumDashboard | `components/dashboards/PremiumDashboard.jsx` | **Deferred** (expects auth.profile fields absent from authSlice) |
+| PremiumDashboard | `Frontend/src/deferred/PremiumDashboard.jsx` | **Deferred** (expects auth.profile fields absent from authSlice) |
 | Doubt AI | `components/Ai/DoubtAi.jsx` → ProblemSolve + `/doubt-ai` | **Implemented** |
 | AI Assistant | `components/Ai/AiAssistant.jsx` on Homepage | **Implemented** (POST `/ai/assistant` + shared token) |
 | Context | `context/` (Auth, Contest, Theme) — lowercase | Verified; casing imports fixed |
 | API client | `api/config.jsx` canonical; `utils/axiosClient.js` re-export; `apiFetch` for SSE | **Implemented** |
 | UI primitives | `components/ui/*` | Reuse; do not add a second library |
-| Orphans | SubmitCard stub, PlaylistCreate, Heatmap.jsx, AnimatedBackground, RecentSubmissions, StatsPieChart, Ai Mic/Resume helpers (partially reused) | **Deferred** |
+| Orphans / Deferred | Moved 11 unmounted drafts (`AnimatedBackground`, `AudioPlayer`, `MicInput`, `PaymentHistory`, `PlaylistCreate`, `PremiumDashboard`, `RecentSubmissions`, `ResumeUpload`, `speechToText`, `StatsPieChart`, `SubmitCard`) to `Frontend/src/deferred/`; deleted duplicates (`Heatmap.jsx`, `Loader.jsx`, `ProfileCard.jsx`) | **Deferred** |
 
 ### Frontend scripts (Verified)
 
@@ -42,7 +42,7 @@ Directory names show intended organization, not that every feature works. Prefer
 | AI interview | `/api/ai` → `aiInterview.js` (session/continue/feedback/resume) | Verified; duplicates removed |
 | Contests | `contestRoute.js`; `/user/history` before `/:id` | **Implemented** |
 | Error handler | `common/middleware/errorHandler.js` mounted | **Implemented** |
-| `src/modules/**`, `unifiedAuth`, Redis `rateLimiter.js`, `routes/user.js`, `database/connection.js` | Unwired | **Deferred** |
+| `src/modules/**` (future models) & `src/deferred/*` (`unifiedAuth`, `discussionSocketController`, `participation`, `geminiManager`) | Unwired | **Deferred** (obsolete `routes/user.js`, `rateLimiter.js`, `database/connection.js` removed) |
 
 ## Dual identity (Verified — do not unify tokens)
 
@@ -55,7 +55,7 @@ Directory names show intended organization, not that every feature works. Prefer
 
 | Path | Component |
 |------|-----------|
-| `/stats` | `DashboardPage` |
+| `/stats` | `StudyDashboard` (`DashboardPage`) |
 | `/premium` | `Premium` |
 | `/doubt-ai` | `DoubtAi` |
 

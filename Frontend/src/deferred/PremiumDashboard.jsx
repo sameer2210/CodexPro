@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
 import { Crown, Key, Zap, Shield, ArrowLeft } from "lucide-react";
-import PaymentHistory from "../common/PaymentHistory";
+import PaymentHistory from "./PaymentHistory";
 
 const PremiumDashboard = () => {
   const dispatch = useDispatch();

@@ -7,7 +7,11 @@ import React, {
   useState,
 } from "react";
 import axiosClient from "../api/config";
-import { clearAcademySession, getAcademyToken } from "../api/authTokens";
+import {
+  clearAcademySession,
+  getAcademyToken,
+  setActiveAuthContext,
+} from "../api/authTokens";
 
 const AuthContext = createContext();
 
@@ -22,6 +26,7 @@ const readAcademyUser = () => {
 const persistAcademySession = (user, token) => {
   localStorage.setItem("academy_token", token);
   localStorage.setItem("academy_user", JSON.stringify(user));
+  setActiveAuthContext("academy");
 };
 
 /**

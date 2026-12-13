@@ -65,6 +65,6 @@
 | `/auth`, `/projects`, `/messages`, `/webrtc` | `codex_token` |
 | `/user`, `/problem`, `/submission`, `/contest`, `/playlists`, `/discussions`, `/ai`, `/payments`, `/dsa`, `/video` | `academy_token` |
 
-## Unmounted (Deferred)
+## Removed Legacy Surface
 
-- `routes/user.js` (legacy Google surface)
+- `routes/user.js` (unmounted legacy Google surface) was removed; `routes/userAuth.js` (`/api/user/googleLogin`) is canonical.

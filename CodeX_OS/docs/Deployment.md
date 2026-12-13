@@ -12,7 +12,7 @@ Maintain separate development, staging, and production configuration and credent
 - **OTP Policy:** `OTP_EXPIRY_MINUTES` (default 10), `OTP_MAX_ATTEMPTS` (default 5), `OTP_RESEND_COOLDOWN_SECONDS` (default 60).
 
 ## Pre-Deployment Verification Boundaries (Current Status)
-- **Automated Tests (Verified with Mocks):** Backend Jest (7 suites, 64 tests), Frontend Vitest (10 files, 33 tests), ESLint, and Vite production build pass using `MongoMemoryServer` and mocked Resend/SMS/Google transports.
+- **Automated Tests (Verified with Mocks):** Backend Jest (9 suites, 75 tests), Frontend Vitest (12 files, 48 tests), ESLint, and Vite production build pass using `MongoMemoryServer` and mocked Resend/SMS/Google transports.
 - **Pending Live Infrastructure Verification (Not Yet Production-Verified):**
   1. **Live MongoDB Migration:** `Backend/scripts/migrate-email-partial-index.js` has not been executed against live `codex.users`; run `mongodump` backup, dry-run, and `--execute --operator <id> --reason <text>` before allowing multiple mobile-only users.
   2. **Live Resend Email Delivery:** Not yet verified end-to-end in a networked environment against a verified sender domain.

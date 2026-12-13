@@ -37,9 +37,116 @@ export const isAcademyApiPath = (url = "") => {
   );
 };
 
+export const ACTIVE_AUTH_CONTEXT_KEY = "codex_active_auth_context";
+
+const TEAM_OWNED_ROUTES = [
+  "/projects",
+  "/create-project",
+  "/project/",
+  "/team",
+  "/activity",
+  "/meeting",
+  "/active-members",
+];
+
+const ACADEMY_OWNED_ROUTES = [
+  "/study",
+  "/stats",
+  "/problems",
+  "/problem/",
+  "/playlists",
+  "/playlist/",
+  "/visualizer",
+  "/explore",
+  "/interview",
+  "/doubt-ai",
+  "/arena",
+  "/contests",
+  "/contest/",
+  "/discuss",
+  "/discussion/",
+  "/homepage",
+  "/profile",
+  "/premium",
+  "/admin",
+];
+
+export const isTokenValid = (token) => {
+  if (!token || typeof token !== "string") return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    // Non-JWT opaque/test tokens are treated as present unless empty
+    return token.trim().length > 0;
+  }
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded));
+    if (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const getTeamToken = () => localStorage.getItem("codex_token");
 
 export const getAcademyToken = () => localStorage.getItem("academy_token");
+
+export const getValidTeamToken = () => {
+  const token = getTeamToken();
+  return isTokenValid(token) ? token : null;
+};
+
+export const getValidAcademyToken = () => {
+  const token = getAcademyToken();
+  return isTokenValid(token) ? token : null;
+};
+
+export const setActiveAuthContext = (context) => {
+  if (context === "team" || context === "academy") {
+    localStorage.setItem(ACTIVE_AUTH_CONTEXT_KEY, context);
+  }
+};
+
+export const getActiveAuthContext = () => {
+  const ctx = localStorage.getItem(ACTIVE_AUTH_CONTEXT_KEY);
+  return ctx === "team" || ctx === "academy" ? ctx : null;
+};
+
+export const clearActiveAuthContext = (context) => {
+  if (!context || getActiveAuthContext() === context) {
+    localStorage.removeItem(ACTIVE_AUTH_CONTEXT_KEY);
+  }
+};
+
+export const resolveActiveAuthContext = (
+  pathname = "",
+  { teamAuthenticated = false, academyAuthenticated = false } = {},
+) => {
+  const hasTeam = !!getValidTeamToken() || !!teamAuthenticated;
+  const hasAcademy = !!getValidAcademyToken() || !!academyAuthenticated;
+
+  if (hasTeam && !hasAcademy) return "team";
+  if (hasAcademy && !hasTeam) return "academy";
+  if (!hasTeam && !hasAcademy) return null;
+
+  const isTeamRoute = TEAM_OWNED_ROUTES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix),
+  );
+  if (isTeamRoute) return "team";
+
+  const isAcademyRoute = ACADEMY_OWNED_ROUTES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix),
+  );
+  if (isAcademyRoute) return "academy";
+
+  const stored = getActiveAuthContext();
+  if (stored) return stored;
+  return teamAuthenticated ? "team" : "academy";
+};
 
 export const getAuthTokenForUrl = (url = "") => {
   if (isTeamApiPath(url)) return getTeamToken();
@@ -53,6 +160,7 @@ export const clearTeamSession = () => {
   localStorage.removeItem("codex_token");
   localStorage.removeItem("codex_team");
   localStorage.removeItem("codex_username");
+  clearActiveAuthContext("team");
 };
 
 export const clearAcademySession = () => {
@@ -60,4 +168,5 @@ export const clearAcademySession = () => {
   localStorage.removeItem("academy_user");
   localStorage.removeItem("token");
   localStorage.removeItem("user");
+  clearActiveAuthContext("academy");
 };

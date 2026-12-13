@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import axiosClient from "../../utils/axiosClient";
+import axiosClient from "../utils/axiosClient";
 import { toast } from "sonner";
 
 const PlaylistCreate = ({ onCreate }) => {

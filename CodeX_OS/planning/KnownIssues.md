@@ -25,11 +25,10 @@ Reproduce before treating as active defects. Items marked **Addressed** were fix
 ## Deferred
 
 - Explicit authenticated identity linking APIs implemented (`/api/user/link/mobile/*`, `/api/user/link/email/*`); Google OAuth links verified-email accounts and rejects unverified collisions with `409`.
-- Automated Jest (7 suites, 64 tests) and Vitest (10 files, 33 tests) suites implemented with mocked external providers.
+- Automated Jest (9 suites, 75 tests; obsolete `Backend/src/__tests__/auth.integration.test.js` excluded) and Vitest (12 files, 48 tests) suites implemented with mocked external providers.
 - **Pending Live Infrastructure:** Live MongoDB `emailId_1` partial unique index migration (`Backend/scripts/migrate-email-partial-index.js` — not yet executed against live `codex.users`), live Resend email delivery verification, and live SMS provider configuration (`SMS_WEBHOOK_URL` unset).
-- `PremiumDashboard` — needs profile/entitlement fields not on authSlice.
-- `src/modules/**`, `unifiedAuth`, Redis `rateLimiter.js`, `routes/user.js`, `database/connection.js`.
-- SubmitCard stub, PlaylistCreate, Heatmap.jsx duplicate, AnimatedBackground, unused zustand.
+- `PremiumDashboard` (`Frontend/src/deferred/PremiumDashboard.jsx`) — needs profile/entitlement fields not on authSlice.
+- `Backend/src/modules/**` (future models) & `Backend/src/deferred/*`; `Frontend/src/deferred/*` (11 unmounted UI drafts). Obsolete duplicates removed.
 - `/og-image.png` missing from public.
 - Interview still uses inline SpeechRecognition (shared STT util optional).
 - Dual identity: academy JWT still cannot drive team Socket.IO rooms.
