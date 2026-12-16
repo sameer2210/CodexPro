@@ -5,7 +5,6 @@ import User from '../../src/models/user.js';
 import OtpRateLimit from '../../src/modules/identity/models/otpRateLimit.model.js';
 import OtpVerification from '../../src/modules/identity/models/otpVerification.model.js';
 import { setEmailTransportForTests } from '../../src/services/email.service.js';
-import { setSmsTransportForTests } from '../../src/services/sms.service.js';
 import { connectTestDB, clearTestDB, closeTestDB } from '../setup/testDatabase.js';
 
 const PROVIDER_ENV_KEYS = [
@@ -16,9 +15,6 @@ const PROVIDER_ENV_KEYS = [
   'SMTP_USER',
   'SMTP_PASS',
   'SMTP_HOST',
-  'SMS_PROVIDER',
-  'SMS_WEBHOOK_URL',
-  'SMS_WEBHOOK_TOKEN',
 ];
 
 describe('OTP Rate-Limit, Concurrency & Atomic Attempt Hardening', () => {
@@ -36,7 +32,6 @@ describe('OTP Rate-Limit, Concurrency & Atomic Attempt Hardening', () => {
 
   afterEach(async () => {
     setEmailTransportForTests(null);
-    setSmsTransportForTests(null);
     jest.restoreAllMocks();
     await clearTestDB();
   });

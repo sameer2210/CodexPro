@@ -6,7 +6,7 @@ export class TokenService {
   constructor() {
     this.secret =
       config.JWT_SECRET || "CodeX_Default_Development_Secret_Key_2026";
-    this.accessExpiresIn = "24h";
+    this.accessExpiresIn = process.env.ACCESS_TOKEN_EXPIRES_IN || "15m";
     this.refreshExpiresInDays = 30;
   }
 
@@ -24,6 +24,7 @@ export class TokenService {
           : undefined,
       emailId: payload.emailId || payload.email,
       email: payload.email || payload.emailId,
+      phoneNumber: payload.phoneNumber || undefined,
       username:
         payload.username ||
         (payload.emailId ? payload.emailId.split("@")[0] : "user"),

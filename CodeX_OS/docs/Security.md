@@ -39,10 +39,16 @@
 - Resolves DNS (`dns.lookup(..., { all: true })`, 3s timeout), rejects if any resolved address is non-public, and connects via `http/https.request` with a **pinned `lookup` callback** preserving TLS `servername` (preventing DNS rebinding).
 - Blocks `3xx` redirects (`SMS_REDIRECT_BLOCKED`), caps response bodies at 64 KB (`SMS_RESPONSE_TOO_LARGE`), enforces request timeout (`15s` default), and requires explicit JSON delivery confirmation.
 
+### Standalone APITxT SMS OTP (`/api/otp`)
+- Cryptographic `crypto.randomInt` OTP generation, HMAC-SHA256 hashing over `otp:nationalPhone` with `OTP_HASH_PEPPER`, and `crypto.timingSafeEqual` verification.
+- Production fail-closed guard (`assertSmsOtpProductionConfig` in `Backend/server.js`) refuses startup if `OTP_HASH_PEPPER` or `APITXT_AUTH_KEY` is missing or if `ENABLE_TEST_OTP=true`.
+- Separate `SmsOtp` & `SmsOtpSendQuota` collections with atomic `$inc` attempts and single-use `pending -> verified` transition; pino `LOG_REDACT_PATHS` redacts `otp`, `authkey`, `otpHash`, `hashPepper`, and `apitxtAuthKey`, and logs mask phone numbers to the last 4 digits.
+
 ### Identity & Session Isolation
 - Google Sign-In verifies ID tokens server-side (`OAuth2Client.verifyIdToken`) and never merges unverified email accounts (`409`).
 - Recognized `E11000` duplicate-key collisions return `409 Conflict` without leaking MongoDB internals.
-- `academy_token` and `codex_token` remain strictly isolated across storage, interceptors, route guards, and logout (`RevokedToken` + Redis fallback).
+- `academy_token` and `codex_token` remain strictly isolated for Team collaboration routes (`academy_token` cannot access `/api/auth`, `/api/messages`, `/api/webrtc`), while `/api/projects/*` (`authenticateProjectAccess`) scopes Individual users by `ownerId` and Team users by `teamName`, and `userMiddleware` safely resolves an isolated Academy `User` (`verified email` or `<username>.<teamName>@team.codex.internal`, verified via `authService.validateTeamAccess`) when a primary `codex_token` Team session accesses Academy endpoints (`RevokedToken` + `UserSession` + Redis fallback).
+- Access JWTs (`15m`) + rotated 30-day HttpOnly `refreshToken` cookies (`UserSession` with SHA-256 `refreshTokenHash` & `previousTokenHashes` reuse detection + `Origin`/`Referer` CSRF check on `/api/user/refresh`). Logger `LOG_REDACT_PATHS` redacts `token`, `accessToken`, `refreshToken`, `req.cookies`, and `set-cookie`.
 
 ## Code sandbox
 A separate execution boundary is mandatory. Use a vetted provider or hardened isolation design. Require CPU, memory, wall-clock, process, filesystem, output, and network restrictions; ephemeral filesystems; cleanup; no host secrets/Docker socket/privileged mode; isolation between jobs; queue limits/cancellation; monitoring and abuse controls. Security-test before public launch.

@@ -1,4 +1,5 @@
-const TEAM_PREFIXES = ["/auth", "/projects", "/messages", "/webrtc"];
+const TEAM_ONLY_PREFIXES = ["/auth", "/projects", "/messages", "/webrtc"];
+const PROJECT_PREFIX = "/projects";
 const ACADEMY_PREFIXES = [
   "/user",
   "/problem",
@@ -23,9 +24,14 @@ export const normalizeApiPath = (url = "") => {
   return url.startsWith("/api") ? url.slice(4) : url;
 };
 
+export const isProjectApiPath = (url = "") => {
+  const path = normalizeApiPath(url);
+  return path === PROJECT_PREFIX || path.startsWith(`${PROJECT_PREFIX}/`);
+};
+
 export const isTeamApiPath = (url = "") => {
   const path = normalizeApiPath(url);
-  return TEAM_PREFIXES.some(
+  return TEAM_ONLY_PREFIXES.some(
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );
 };
@@ -149,8 +155,9 @@ export const resolveActiveAuthContext = (
 };
 
 export const getAuthTokenForUrl = (url = "") => {
+  if (isProjectApiPath(url)) return getTeamToken() || getAcademyToken();
   if (isTeamApiPath(url)) return getTeamToken();
-  if (isAcademyApiPath(url)) return getAcademyToken();
+  if (isAcademyApiPath(url)) return getAcademyToken() || getTeamToken();
   return getAcademyToken() || getTeamToken();
 };
 

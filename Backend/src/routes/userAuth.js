@@ -10,6 +10,7 @@ import {
   googleLogin,
   login,
   logout,
+  refreshSession,
   register,
   updateAllProfileImages,
   updateProfile,
@@ -24,7 +25,6 @@ import {
   requestEmailVerificationOTP,
   requestLinkEmailOTP,
   requestLinkMobileOTP,
-  requestMobileOTP,
   requestPasswordResetOTP,
   resetPassword,
   verifyEmailLoginOTP,
@@ -42,6 +42,7 @@ const authRouter = express.Router();
 authRouter.post("/register", rateLimiter, register);
 authRouter.post("/login", rateLimiter, login);
 authRouter.post("/logout", userMiddleware, logout);
+authRouter.post("/refresh", rateLimiter, refreshSession);
 authRouter.post("/admin/register", rateLimiter, adminMiddleware, adminRegister);
 authRouter.get("/getProfile", userMiddleware, getProfile);
 authRouter.put("/updateProfile", userMiddleware, updateProfile);
@@ -65,7 +66,6 @@ authRouter.post(
 authRouter.post("/verifyEmailOTP", rateLimiter, verifyEmailOTP);
 authRouter.post("/requestEmailLoginOTP", rateLimiter, requestEmailLoginOTP);
 authRouter.post("/verifyEmailLoginOTP", rateLimiter, verifyEmailLoginOTP);
-authRouter.post("/requestMobileOTP", rateLimiter, requestMobileOTP);
 authRouter.post("/verifyMobileOTP", rateLimiter, verifyMobileOTP);
 authRouter.post(
   "/link/mobile/request",

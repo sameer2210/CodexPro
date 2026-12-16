@@ -8,11 +8,29 @@ import OtpVerification from "../modules/identity/models/otpVerification.model.js
 import OtpRateLimit from "../modules/identity/models/otpRateLimit.model.js";
 import User from "../models/user.js";
 import config from "../config/config.js";
+import sessionStore from "../common/utils/sessionStore.js";
 import { sendVerificationEmail } from "../services/email.service.js";
-import {
-  normalizeE164Phone,
-  sendMobileOTP,
-} from "../services/sms.service.js";
+import { normalizeIndianPhone } from "../services/otp/apitxtOtp.service.js";
+import { sendSmsOtp, verifySmsOtp } from "../services/otp/smsOtp.service.js";
+
+const formatMobileFromInput = (phoneNumber, countryCode = "+91") => {
+  const raw = String(phoneNumber || "").trim();
+  if (!raw) return null;
+  const cc = String(countryCode || "").trim();
+  const candidates = raw.startsWith("+") || !cc ? [raw] : [raw, `${cc}${raw}`];
+  for (const candidate of candidates) {
+    try {
+      const nationalPhone = normalizeIndianPhone(candidate);
+      return {
+        nationalPhone,
+        e164Phone: `+91${nationalPhone}`,
+      };
+    } catch {
+      // try next candidate
+    }
+  }
+  return null;
+};
 
 const OTP_EXPIRY_MINUTES = Math.max(
   1,
@@ -1037,8 +1055,8 @@ export const verifyEmailLoginOTP = async (req, res) => {
       if (dirty) await user.save();
     }
 
-    const { token, user: serializedUser } = buildAuthPayload(user);
-    setAuthCookie(res, token);
+    const { token, user: serializedUser } =
+      await sessionStore.issueUserAuthSession(res, req, user);
 
     return res.status(200).json({
       success: true,
@@ -1052,95 +1070,35 @@ export const verifyEmailLoginOTP = async (req, res) => {
   }
 };
 
-export const requestMobileOTP = async (req, res) => {
-  try {
-    const { phoneNumber, countryCode } = req.body || {};
-    const normalizedPhone = normalizeE164Phone(phoneNumber, countryCode);
-    if (!normalizedPhone) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid mobile number in international format (e.g., +919876543210)",
-      });
-    }
-
-    const existingUser = await User.findOne({ phoneNumber: normalizedPhone }).select("_id");
-    const outcome = await executeChannelOtpRequest({
-      channel: "mobile",
-      identifier: normalizedPhone,
-      purpose: "login",
-      userId: existingUser?._id || null,
-      sendFn: (otp) =>
-        sendMobileOTP({
-          phoneNumber: normalizedPhone,
-          otp,
-          expiryMinutes: OTP_EXPIRY_MINUTES,
-        }),
-    });
-
-    if (!outcome.allowed) {
-      return res.status(outcome.status).json({
-        success: false,
-        retryAfterSeconds: outcome.retryAfterSeconds,
-        message: outcome.message,
-      });
-    }
-
-    const { delivery } = outcome;
-    if (!delivery.delivered) {
-      return res.status(503).json({
-        success: false,
-        smsDelivered: false,
-        code: delivery.reason || "SMS_DELIVERY_FAILED",
-        message:
-          delivery.reason === "SMS_PROVIDER_NOT_CONFIGURED"
-            ? "SMS delivery provider is not configured on the server."
-            : "Failed to deliver SMS verification code. Please try again later.",
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      smsDelivered: true,
-      phoneNumber: normalizedPhone,
-      cooldownSeconds: Math.round(OTP_RESEND_COOLDOWN_MS / 1000),
-      message: "Verification code sent to your mobile number.",
-    });
-  } catch (error) {
-    console.error("Error in requestMobileOTP:", error.message);
-    return res.status(500).json({ success: false, message: "Failed to send SMS OTP" });
-  }
-};
-
 export const verifyMobileOTP = async (req, res) => {
   try {
     const { phoneNumber, countryCode, otp, firstName } = req.body || {};
-    const normalizedPhone = normalizeE164Phone(phoneNumber, countryCode);
-    if (!normalizedPhone || !otp) {
+    const parsedPhone = formatMobileFromInput(phoneNumber, countryCode);
+    if (!parsedPhone || !otp) {
       return res.status(400).json({
         success: false,
-        message: "Valid mobile number and 6-digit OTP are required",
+        message: "Valid 10-digit Indian mobile number and OTP are required",
       });
     }
 
-    const verification = await verifyAndConsumeChannelOTP({
-      channel: "mobile",
-      identifier: normalizedPhone,
-      purpose: "login",
-      otp,
-    });
-    if (!verification.ok) {
-      return res.status(verification.status).json({
+    const { nationalPhone, e164Phone } = parsedPhone;
+
+    try {
+      await verifySmsOtp(nationalPhone, otp);
+    } catch (err) {
+      return res.status(err?.statusCode || 400).json({
         success: false,
-        message: verification.message,
+        message: err?.message || "Invalid or expired OTP",
+        ...(err?.code ? { code: err.code } : {}),
       });
     }
 
-    let user = await User.findOne({ phoneNumber: normalizedPhone });
+    let user = await User.findOne({ phoneNumber: e164Phone });
     if (!user) {
       try {
         user = await User.create({
           firstName: sanitizeFirstName(firstName),
-          phoneNumber: normalizedPhone,
+          phoneNumber: e164Phone,
           phoneVerified: true,
           isPasswordless: true,
           role: "user",
@@ -1149,7 +1107,7 @@ export const verifyMobileOTP = async (req, res) => {
       } catch (err) {
         if (err.code === 11000) {
           if (isDuplicateKeyForField(err, "phoneNumber")) {
-            user = await User.findOne({ phoneNumber: normalizedPhone });
+            user = await User.findOne({ phoneNumber: e164Phone });
           }
           if (!user) {
             return res.status(409).json({
@@ -1174,8 +1132,15 @@ export const verifyMobileOTP = async (req, res) => {
       if (dirty) await user.save();
     }
 
-    const { token, user: serializedUser } = buildAuthPayload(user);
-    setAuthCookie(res, token);
+    if (user.status && user.status !== "active") {
+      return res.status(403).json({
+        success: false,
+        message: `Account is ${user.status}. Please contact support.`,
+      });
+    }
+
+    const { token, user: serializedUser } =
+      await sessionStore.issueUserAuthSession(res, req, user);
 
     return res.status(200).json({
       success: true,
@@ -1193,15 +1158,17 @@ export const requestLinkMobileOTP = async (req, res) => {
   try {
     const currentUser = req.result;
     const { phoneNumber, countryCode } = req.body || {};
-    const normalizedPhone = normalizeE164Phone(phoneNumber, countryCode);
-    if (!normalizedPhone) {
+    const parsedPhone = formatMobileFromInput(phoneNumber, countryCode);
+    if (!parsedPhone) {
       return res.status(400).json({
         success: false,
-        message: "Please enter a valid mobile number in international format (e.g., +919876543210)",
+        message: "Please enter a valid 10-digit Indian mobile number",
       });
     }
 
-    const existingOwner = await User.findOne({ phoneNumber: normalizedPhone }).select("_id");
+    const { nationalPhone, e164Phone } = parsedPhone;
+
+    const existingOwner = await User.findOne({ phoneNumber: e164Phone }).select("_id");
     if (existingOwner && String(existingOwner._id) !== String(currentUser._id)) {
       return res.status(409).json({
         success: false,
@@ -1209,41 +1176,22 @@ export const requestLinkMobileOTP = async (req, res) => {
       });
     }
 
-    const outcome = await executeChannelOtpRequest({
-      channel: "mobile",
-      identifier: normalizedPhone,
-      purpose: "link",
-      userId: currentUser._id,
-      sendFn: (otp) =>
-        sendMobileOTP({
-          phoneNumber: normalizedPhone,
-          otp,
-          expiryMinutes: OTP_EXPIRY_MINUTES,
-        }),
-    });
-
-    if (!outcome.allowed) {
-      return res.status(outcome.status).json({
-        success: false,
-        retryAfterSeconds: outcome.retryAfterSeconds,
-        message: outcome.message,
-      });
-    }
-
-    const { delivery } = outcome;
-    if (!delivery.delivered) {
-      return res.status(503).json({
+    try {
+      await sendSmsOtp(nationalPhone);
+    } catch (err) {
+      return res.status(err?.statusCode || 502).json({
         success: false,
         smsDelivered: false,
-        code: delivery.reason || "SMS_DELIVERY_FAILED",
-        message: "SMS delivery provider is not configured or failed.",
+        ...(err?.retryAfterSeconds ? { retryAfterSeconds: err.retryAfterSeconds } : {}),
+        ...(err?.code ? { code: err.code } : {}),
+        message: err?.message || "Failed to send SMS OTP",
       });
     }
 
     return res.status(200).json({
       success: true,
       smsDelivered: true,
-      phoneNumber: normalizedPhone,
+      phoneNumber: e164Phone,
       message: "Verification code sent to link your mobile number.",
     });
   } catch (error) {
@@ -1256,15 +1204,17 @@ export const verifyLinkMobileOTP = async (req, res) => {
   try {
     const currentUser = req.result;
     const { phoneNumber, countryCode, otp } = req.body || {};
-    const normalizedPhone = normalizeE164Phone(phoneNumber, countryCode);
-    if (!normalizedPhone || !otp) {
+    const parsedPhone = formatMobileFromInput(phoneNumber, countryCode);
+    if (!parsedPhone || !otp) {
       return res.status(400).json({
         success: false,
-        message: "Valid mobile number and 6-digit OTP are required",
+        message: "Valid 10-digit Indian mobile number and OTP are required",
       });
     }
 
-    const existingOwner = await User.findOne({ phoneNumber: normalizedPhone }).select("_id");
+    const { nationalPhone, e164Phone } = parsedPhone;
+
+    const existingOwner = await User.findOne({ phoneNumber: e164Phone }).select("_id");
     if (existingOwner && String(existingOwner._id) !== String(currentUser._id)) {
       return res.status(409).json({
         success: false,
@@ -1272,21 +1222,18 @@ export const verifyLinkMobileOTP = async (req, res) => {
       });
     }
 
-    const verification = await verifyAndConsumeChannelOTP({
-      channel: "mobile",
-      identifier: normalizedPhone,
-      purpose: "link",
-      otp,
-    });
-    if (!verification.ok) {
-      return res.status(verification.status).json({
+    try {
+      await verifySmsOtp(nationalPhone, otp);
+    } catch (err) {
+      return res.status(err?.statusCode || 400).json({
         success: false,
-        message: verification.message,
+        message: err?.message || "Invalid or expired OTP",
+        ...(err?.code ? { code: err.code } : {}),
       });
     }
 
     try {
-      currentUser.phoneNumber = normalizedPhone;
+      currentUser.phoneNumber = e164Phone;
       currentUser.phoneVerified = true;
       if (!currentUser.authProviders?.includes("mobile_otp")) {
         currentUser.authProviders = [...(currentUser.authProviders || []), "mobile_otp"];
@@ -1462,7 +1409,6 @@ export default {
   verifyEmailOTP,
   requestEmailLoginOTP,
   verifyEmailLoginOTP,
-  requestMobileOTP,
   verifyMobileOTP,
   requestLinkMobileOTP,
   verifyLinkMobileOTP,

@@ -22,6 +22,7 @@ import contestRouter from "./routes/contestRoute.js";
 import playlistRouter from "./routes/playlistRoute.js";
 import discussionRouter from "./routes/discussionRoute.js";
 import dsaRouter from "./routes/dsa.js";
+import smsOtpRoutes from "./routes/smsOtp.routes.js";
 import errorHandler from "./common/middleware/errorHandler.js";
 
 const app = express();
@@ -48,7 +49,10 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    return callback(new Error("CORS not allowed"));
+    const corsErr = new Error("CORS not allowed");
+    corsErr.statusCode = 403;
+    corsErr.code = "CSRF_ORIGIN_DENIED";
+    return callback(corsErr);
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
@@ -99,6 +103,7 @@ app.use("/api/contest", contestRouter);
 app.use("/api/playlists", playlistRouter);
 app.use("/api/discussions", discussionRouter);
 app.use("/api/dsa", dsaRouter);
+app.use("/api/otp", smsOtpRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });

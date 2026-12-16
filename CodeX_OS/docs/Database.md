@@ -32,6 +32,10 @@ Verify constraints, indexes, uniqueness/collation, ownership checks, data retent
 - **Reason:** Live `codex.users` previously had a legacy non-partial `emailId_1` index (`unique: true`, `sparse: false`), which causes `E11000` on `{ emailId: null }` when creating more than one mobile-only user.
 - **Safety:** Script defaults to dry-run, requires `--execute --operator <id> --reason <text>`, checks duplicate/null/whitespace emails before execution, never calls `syncIndexes()` or drops unrelated indexes, and includes `checkRollbackCompatibility()` (recreating the legacy non-partial index will fail if >1 mobile-only user exists).
 
+### Standalone APITxT SMS OTP Models (`Backend/src/models/`)
+- `smsOtp.model.js` (`SmsOtp`): Stores `phone`, `otpHash` (HMAC-SHA256), `status` (`pending|verified|expired|invalidated`), `resendCount`, `verifyAttempts`, `expiresAt` (TTL `expireAfterSeconds: 0`), `lastSentAt`, `verifiedAt`, `providerRequestId`, plus indexes on `{ phone: 1, status: 1 }` and `{ phone: 1, createdAt: -1 }`.
+- `smsOtpSendQuota.model.js` (`SmsOtpSendQuota`): One document per `phone` (`unique: true`) tracking `minuteWindowStart`, `minuteCount`, `hourWindowStart`, `hourCount`, `cooldownUntil`, `inFlightUntil`, and TTL `expiresAt`. Separate from Academy `OtpVerification` / `OtpRateLimit`.
+
 ## Proposed future entities/concepts
 Problem, Topic, Submission, ExecutionJob, LearningProgress, StudyRoom, RoomMembership, Contest, ContestEntry, ScoreEvent/LeaderboardSnapshot, AIUsage, SystemDesignExercise, and Evaluation.
 

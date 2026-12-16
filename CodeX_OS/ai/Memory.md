@@ -9,7 +9,7 @@
 | Team | `/login`, `/register` (`Team Workspace` tab) | Redux `authSlice` | `codex_token` | `/api/auth` |
 | Academy / Individual | `/login`, `/register` (`Individual Account` tab; `/academy/*` redirects) | `AuthContext` | `academy_token` | `/api/user` |
 
-Google Sign-In: Individual via `POST /api/user/googleLogin`; Team Workspace via `POST /api/auth/google`. Email OTP uses Resend (`email.service.js`); Mobile OTP uses `sms.service.js` (`webhook` SSRF-hardened, unconfigured until `SMS_WEBHOOK_URL` is set).
+Google Sign-In: Individual via `POST /api/user/googleLogin`; Team Workspace via `POST /api/auth/google`. Email OTP uses Resend (`email.service.js`). APITxT is the single SMS OTP provider (`/api/otp/{send,verify,resend}` + `/api/user/verifyMobileOTP` + `/api/user/link/mobile/{request,verify}` via `smsOtp.service.js` + `apitxtOtp.service.js` + `SmsOtp`/`SmsOtpSendQuota`); legacy `sms.service.js` and `/api/user/requestMobileOTP` were removed.
 
 ## Root cause fixed
 

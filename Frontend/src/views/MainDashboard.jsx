@@ -27,7 +27,7 @@ import {
 import Sidebar from "../components/layout/Sidebar";
 import TeamInvitationsModal from "../components/project/TeamInvitationsModal";
 import ActiveMember from "../components/user/ActiveMember";
-import { getTeamToken } from "../api/config";
+import { getAcademyToken, getTeamToken } from "../api/config";
 import { useTheme } from "../context/ThemeContext";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchDashboardData } from "../store/slices/projectSlice";
@@ -42,6 +42,7 @@ const MainDashboard = () => {
   );
   const { user, isAuthenticated } = useAppSelector((state) => state.auth);
   const hasTeamSession = isAuthenticated && !!getTeamToken();
+  const hasAnyAuthSession = hasTeamSession || !!getAcademyToken();
   const socketConnected = useAppSelector((state) => state.socket.connected);
 
   const [timerActive, setTimerActive] = useState(false);
@@ -74,9 +75,9 @@ const MainDashboard = () => {
   }, [isLargeScreen, isMobileSidebarOpen]);
 
   useEffect(() => {
-    if (!hasTeamSession) return;
+    if (!hasAnyAuthSession) return;
     dispatch(fetchDashboardData());
-  }, [dispatch, hasTeamSession]);
+  }, [dispatch, hasAnyAuthSession]);
 
   useEffect(() => {
     if (!hasTeamSession || !socketConnected) return;

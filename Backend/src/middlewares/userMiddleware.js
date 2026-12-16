@@ -3,6 +3,63 @@ import redisWrapper from "../config/redis.js";
 import User from "../models/user.js";
 import config from "../config/config.js";
 import sessionStore from "../common/utils/sessionStore.js";
+import authService from "../services/auth.service.js";
+
+const resolveOrProvisionTeamAcademyUser = async (payload) => {
+  const hasAccess = await authService.validateTeamAccess(
+    payload.teamName,
+    payload.username,
+  );
+  if (!hasAccess) {
+    return { errorStatus: 401, errorMessage: "Access denied - invalid team membership" };
+  }
+
+  if (payload.email) {
+    const normalizedEmail = String(payload.email).trim().toLowerCase();
+    const verifiedUser = await User.findOne({
+      emailId: normalizedEmail,
+      emailVerified: true,
+    });
+    if (verifiedUser) {
+      return { user: verifiedUser };
+    }
+  }
+
+  const safeTeam = String(payload.teamName)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, "_");
+  const safeUser = String(payload.username)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, "_");
+  const internalEmail = `${safeUser}.${safeTeam}@team.codex.internal`;
+
+  let user = await User.findOne({ emailId: internalEmail });
+  if (!user) {
+    try {
+      user = await User.create({
+        firstName: String(payload.username).trim().slice(0, 20) || "Member",
+        emailId: internalEmail,
+        emailVerified: true,
+        isPasswordless: true,
+        role: payload.isAdmin ? "admin" : "user",
+        status: "active",
+      });
+    } catch (err) {
+      if (err?.code === 11000) {
+        user = await User.findOne({ emailId: internalEmail });
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  if (!user) {
+    return { errorStatus: 404, errorMessage: "User not found" };
+  }
+  return { user };
+};
 
 export const userMiddleware = async (req, res, next) => {
   try {
@@ -23,36 +80,13 @@ export const userMiddleware = async (req, res, next) => {
     }
 
     const payload = jwt.verify(token, config.JWT_SECRET);
-    const { _id } = payload;
-
-    if (!_id) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid token payload",
-      });
-    }
-
-    const result = await User.findById(_id);
-    if (!result) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    if (result.status && result.status !== "active") {
-      return res.status(403).json({
-        success: false,
-        message: `Account is ${result.status}. Please contact support.`,
-      });
-    }
 
     // Check token revocation via Redis (when connected) or MongoDB RevokedToken fallback.
     // Fail closed (503) if the revocation store itself is unavailable.
     let isBlocked;
     try {
       isBlocked = await sessionStore.isTokenRevoked(token);
-    } catch (revocationError) {
+    } catch {
       return res.status(503).json({
         success: false,
         message: "Authentication service temporarily unavailable",
@@ -62,6 +96,38 @@ export const userMiddleware = async (req, res, next) => {
       return res.status(401).json({
         success: false,
         message: "Session expired",
+      });
+    }
+
+    let result = null;
+    if (payload._id) {
+      result = await User.findById(payload._id);
+      if (!result) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+      }
+    } else if (payload.teamName && payload.username) {
+      const resolved = await resolveOrProvisionTeamAcademyUser(payload);
+      if (resolved.errorStatus) {
+        return res.status(resolved.errorStatus).json({
+          success: false,
+          message: resolved.errorMessage,
+        });
+      }
+      result = resolved.user;
+    } else {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid token payload",
+      });
+    }
+
+    if (result.status && result.status !== "active") {
+      return res.status(403).json({
+        success: false,
+        message: `Account is ${result.status}. Please contact support.`,
       });
     }
 

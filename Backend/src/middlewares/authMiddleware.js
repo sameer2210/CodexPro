@@ -1,6 +1,10 @@
+import jwt from "jsonwebtoken";
+import config from "../config/config.js";
+import sessionStore from "../common/utils/sessionStore.js";
+import User from "../models/user.js";
 import authService from "../services/auth.service.js";
 
-// Middleware to verify JWT token
+// Middleware to verify JWT token (Team Workspace)
 export const verifyToken = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -21,10 +25,8 @@ export const verifyToken = async (req, res, next) => {
       });
     }
 
-    // Verify token
     const decoded = authService.verifyToken(token);
 
-    // Validate team access (optional additional security)
     const hasAccess = await authService.validateTeamAccess(
       decoded.teamName,
       decoded.username,
@@ -37,7 +39,6 @@ export const verifyToken = async (req, res, next) => {
       });
     }
 
-    // Add user info to request
     req.user = {
       teamName: decoded.teamName,
       username: decoded.username,
@@ -79,12 +80,114 @@ export const checkTeamAccess = (req, res, next) => {
   next();
 };
 
+// Authenticate both Team Workspace JWTs and Individual User JWTs (Bearer or HttpOnly cookie)
+export const authenticateProjectAccess = async (req, res, next) => {
+  try {
+    let token = req.cookies?.token || null;
+    if (
+      !token &&
+      req.headers.authorization &&
+      req.headers.authorization.startsWith("Bearer ")
+    ) {
+      token = req.headers.authorization.slice(7).trim();
+    }
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "No token provided or invalid format",
+      });
+    }
+
+    let isBlocked;
+    try {
+      isBlocked = await sessionStore.isTokenRevoked(token);
+    } catch {
+      return res.status(503).json({
+        success: false,
+        message: "Authentication service temporarily unavailable",
+      });
+    }
+    if (isBlocked) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired",
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, config.JWT_SECRET);
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired token",
+      });
+    }
+
+    if (decoded._id) {
+      const user = await User.findById(decoded._id);
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+      }
+      if (user.status && user.status !== "active") {
+        return res.status(403).json({
+          success: false,
+          message: `Account is ${user.status}. Please contact support.`,
+        });
+      }
+      req.user = {
+        _id: user._id,
+        emailId: user.emailId || null,
+        role: user.role || "user",
+        authType: "individual",
+      };
+      return next();
+    }
+
+    if (decoded.teamName && decoded.username) {
+      const hasAccess = await authService.validateTeamAccess(
+        decoded.teamName,
+        decoded.username,
+      );
+      if (!hasAccess) {
+        return res.status(401).json({
+          success: false,
+          message: "Access denied - invalid team membership",
+        });
+      }
+      req.user = {
+        teamName: String(decoded.teamName).trim().toLowerCase(),
+        username: decoded.username,
+        isAdmin: Boolean(decoded.isAdmin),
+        memberId: decoded.memberId,
+        authType: "team",
+      };
+      return next();
+    }
+
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token",
+    });
+  } catch (error) {
+    console.error("Project auth error:", error.message);
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token",
+    });
+  }
+};
+
 // Rate limiting middleware (basic implementation)
 const requestCounts = new Map();
 const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
 const MAX_REQUESTS = 50; // Max requests per window
 export const rateLimiter = (req, res, next) => {
-  if (process.env.NODE_ENV === 'test') {
+  if (process.env.NODE_ENV === "test") {
     return next();
   }
   const clientIP =
@@ -99,10 +202,7 @@ export const rateLimiter = (req, res, next) => {
   }
   const requests = requestCounts.get(clientIP);
 
-  // Remove old requests
-  const recentRequests = requests.filter(
-    (timestamp) => timestamp > windowStart,
-  );
+  const recentRequests = requests.filter((timestamp) => timestamp > windowStart);
   requestCounts.set(clientIP, recentRequests);
 
   if (recentRequests.length >= MAX_REQUESTS) {
@@ -113,12 +213,10 @@ export const rateLimiter = (req, res, next) => {
     });
   }
 
-  // Add current request
   recentRequests.push(now);
   next();
 };
 
-// Clean up old rate limit data periodically
 const cleanupInterval = setInterval(
   () => {
     const now = Date.now();
@@ -136,8 +234,8 @@ const cleanupInterval = setInterval(
     }
   },
   5 * 60 * 1000,
-); // Clean up every 5 minutes
+);
 
-if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
+if (cleanupInterval && typeof cleanupInterval.unref === "function") {
   cleanupInterval.unref();
 }

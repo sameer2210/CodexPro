@@ -262,4 +262,85 @@ describe('Projects API Integration Tests (/api/projects)', () => {
       expect(res.body.message).toContain('AI Service rate limit exceeded');
     });
   });
+
+  describe('Individual / OTP-Authenticated Project Creation & Ownership Isolation', () => {
+    let originalFetch;
+
+    beforeEach(() => {
+      originalFetch = global.fetch;
+      process.env.APITXT_AUTH_KEY = 'test-apitxt-key';
+      process.env.OTP_HASH_PEPPER = 'test-otp-hash-pepper-secret';
+      process.env.ENABLE_TEST_OTP = 'false';
+    });
+
+    afterEach(() => {
+      global.fetch = originalFetch;
+    });
+
+    it('allows OTP-authenticated individual user (cookie or Bearer) to create projects and isolates ownership', async () => {
+      let otp1 = null;
+      let otp2 = null;
+      global.fetch = jest.fn().mockImplementation(async (_url, init) => {
+        const params = new URLSearchParams(init.body);
+        if (params.get('mobile') === '9876541111') otp1 = params.get('otp');
+        else otp2 = params.get('otp');
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'success', data: { request_id: 'req_proj' } }),
+        };
+      });
+
+      // User 1 logs in via APITxT Mobile OTP
+      await request(app).post('/api/otp/send').send({ phone: '9876541111' });
+      const login1 = await request(app)
+        .post('/api/user/verifyMobileOTP')
+        .send({ phoneNumber: '+919876541111', otp: otp1 });
+      expect(login1.status).toBe(200);
+      const token1 = login1.body.token;
+      const userId1 = login1.body.user._id;
+      const tokenCookie1 = (login1.headers['set-cookie'] || [])
+        .find((c) => c.startsWith('token='))
+        .split(';')[0];
+
+      // Create project using Bearer token (even if client tries to spoof ownerId/teamName)
+      const createRes1 = await request(app)
+        .post('/api/projects/create')
+        .set('Authorization', `Bearer ${token1}`)
+        .send({
+          projectName: 'IndividualCookieProject',
+          ownerId: '507f1f77bcf86cd799439011',
+          teamName: 'teama',
+        });
+      expect(createRes1.status).toBe(201);
+      expect(createRes1.body.data.ownerType).toBe('individual');
+      expect(createRes1.body.data.ownerId).toBe(userId1);
+      expect(createRes1.body.data.teamName).toBeNull();
+
+      // Create project using HttpOnly token cookie only
+      const createCookieRes = await request(app)
+        .post('/api/projects/create')
+        .set('Cookie', tokenCookie1)
+        .send({ projectName: 'CookieOnlyProject' });
+      expect(createCookieRes.status).toBe(201);
+
+      // User 2 logs in via APITxT Mobile OTP and cannot read User 1's individual project
+      await request(app).post('/api/otp/send').send({ phone: '9876542222' });
+      const login2 = await request(app)
+        .post('/api/user/verifyMobileOTP')
+        .send({ phoneNumber: '+919876542222', otp: otp2 });
+      const token2 = login2.body.token;
+
+      const list2 = await request(app)
+        .get('/api/projects/get-all')
+        .set('Authorization', `Bearer ${token2}`);
+      expect(list2.status).toBe(200);
+      expect(list2.body.data).toHaveLength(0);
+
+      const getOther = await request(app)
+        .get(`/api/projects/${createRes1.body.data._id}`)
+        .set('Authorization', `Bearer ${token2}`);
+      expect(getOther.status).toBe(404);
+    });
+  });
 });

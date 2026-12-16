@@ -252,29 +252,66 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  const formatPhoneForApitxt = (phoneNumber, countryCode = "+91") => {
+    const raw = String(phoneNumber || "").trim();
+    if (!raw) return "";
+    if (raw.startsWith("+")) return raw;
+    const cc = String(countryCode || "+91").trim();
+    return cc ? `${cc}${raw}` : raw;
+  };
+
   const requestMobileOtp = useCallback(async (phoneNumber, countryCode = "+91") => {
     setIsLoading(true);
     try {
-      const response = await axiosClient.post("/user/requestMobileOTP", {
-        phoneNumber: String(phoneNumber || "").trim(),
-        countryCode: String(countryCode || "").trim(),
-      });
+      const phone = formatPhoneForApitxt(phoneNumber, countryCode);
+      const response = await axiosClient.post("/otp/send", { phone });
       const data = response?.data;
       return {
         success: !!data?.success,
-        smsDelivered: !!data?.smsDelivered,
-        phoneNumber: data?.phoneNumber,
-        cooldownSeconds: data?.cooldownSeconds || 60,
-        message: data?.message || "Verification code sent to mobile number",
+        smsDelivered: !!data?.success,
+        phoneNumber: phone,
+        cooldownSeconds: data?.cooldownSeconds || 30,
+        message: data?.message || "OTP sent successfully",
       };
     } catch (error) {
       return {
         success: false,
-        retryAfterSeconds: error.response?.data?.retryAfterSeconds,
+        retryAfterSeconds:
+          error.response?.data?.details?.retryAfterSeconds ||
+          error.response?.data?.retryAfterSeconds,
         message:
           error.response?.data?.message ||
           error.message ||
           "Failed to send SMS OTP",
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const resendMobileOtp = useCallback(async (phoneNumber, countryCode = "+91") => {
+    setIsLoading(true);
+    try {
+      const phone = formatPhoneForApitxt(phoneNumber, countryCode);
+      const response = await axiosClient.post("/otp/resend", { phone });
+      const data = response?.data;
+      return {
+        success: !!data?.success,
+        smsDelivered: !!data?.success,
+        phoneNumber: phone,
+        cooldownSeconds: data?.cooldownSeconds || 30,
+        message: data?.message || "OTP resent successfully",
+      };
+    } catch (error) {
+      return {
+        success: false,
+        retryAfterSeconds:
+          error.response?.data?.details?.retryAfterSeconds ||
+          error.response?.data?.retryAfterSeconds,
+        message:
+          error.response?.data?.message ||
+          error.message ||
+          "Failed to resend SMS OTP",
       };
     } finally {
       setIsLoading(false);
@@ -371,6 +408,7 @@ export const AuthProvider = ({ children }) => {
       requestEmailLoginOtp,
       verifyEmailLoginOtp,
       requestMobileOtp,
+      resendMobileOtp,
       verifyMobileOtp,
       loginWithGoogle,
       logout,
@@ -388,6 +426,7 @@ export const AuthProvider = ({ children }) => {
       requestEmailLoginOtp,
       verifyEmailLoginOtp,
       requestMobileOtp,
+      resendMobileOtp,
       verifyMobileOtp,
       loginWithGoogle,
       logout,
@@ -412,6 +451,7 @@ export const useAuth = () => {
       requestEmailLoginOtp: async () => ({ success: false }),
       verifyEmailLoginOtp: async () => ({ success: false }),
       requestMobileOtp: async () => ({ success: false }),
+      resendMobileOtp: async () => ({ success: false }),
       verifyMobileOtp: async () => ({ success: false }),
       loginWithGoogle: async () => ({ success: false }),
       logout: async () => {},

@@ -7,6 +7,13 @@ import {
   updateProject,
 } from "../services/project.service.js";
 
+const buildProjectScope = (user) => {
+  if (user?.authType === "individual" && user?._id) {
+    return { ownerId: user._id, ownerType: "individual" };
+  }
+  return { teamName: String(user?.teamName || "").toLowerCase() };
+};
+
 export async function createProjectController(req, res) {
   try {
     const { projectName } = req.body;
@@ -16,9 +23,10 @@ export async function createProjectController(req, res) {
         message: "Project name is required",
       });
     }
+    const scope = buildProjectScope(req.user);
     const newProject = await createProject({
-      name: projectName,
-      teamName: req.user.teamName,
+      name: projectName.trim(),
+      ...scope,
     });
     return res.status(201).json({
       success: true,
@@ -35,7 +43,7 @@ export async function createProjectController(req, res) {
 
 export async function getAllProjectsController(req, res) {
   try {
-    const projects = await getAllProjects(req.user.teamName);
+    const projects = await getAllProjects(buildProjectScope(req.user));
     return res.status(200).json({
       success: true,
       message: "Projects fetched successfully",
@@ -53,7 +61,7 @@ export async function getAllProjectsController(req, res) {
 export async function getProjectController(req, res) {
   try {
     const { id } = req.params;
-    const project = await getProjectById(id, req.user.teamName);
+    const project = await getProjectById(id, buildProjectScope(req.user));
     if (!project) {
       return res.status(404).json({
         success: false,
@@ -77,7 +85,7 @@ export async function updateProjectController(req, res) {
   try {
     const { id } = req.params;
     const { code } = req.body; // Assume updating code
-    const project = await updateProject(id, { code }, req.user.teamName);
+    const project = await updateProject(id, { code }, buildProjectScope(req.user));
     if (!project) {
       return res.status(404).json({
         success: false,
@@ -101,7 +109,7 @@ export async function updateProjectController(req, res) {
 export async function reviewProjectController(req, res) {
   try {
     const { id } = req.params;
-    const { review } = await reviewProject(id, req.user.teamName);
+    const { review } = await reviewProject(id, buildProjectScope(req.user));
     return res.status(200).json({
       success: true,
       message: "Review completed",

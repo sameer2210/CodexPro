@@ -48,8 +48,20 @@
 - `POST /api/user/login`: Expects `{ emailId, password }`. Rejects unverified email (`403`, `needsVerification: true`) and differentiates Google-only vs passwordless OTP accounts (`403`).
 - `POST /api/user/requestEmailVerificationOTP` & `POST /api/user/verifyEmailOTP`: Resends/verifies registration OTP (`200` issues JWT on verify; `400`/`429`/`503` on invalid, rate-limited, or undelivered).
 - `POST /api/user/requestEmailLoginOTP` & `POST /api/user/verifyEmailLoginOTP`: Passwordless Email + OTP login (Resend primary, SMTP fallback). Generic `200` on send; `429` with `retryAfterSeconds` on cooldown/abuse cap; `503` on delivery failure.
-- `POST /api/user/requestMobileOTP` & `POST /api/user/verifyMobileOTP`: E.164 normalized Mobile + OTP login/registration via `sms.service.js` (`503` when no SMS provider is configured).
-- `POST /api/user/link/mobile/request`, `/link/mobile/verify`, `/link/email/request`, `/link/email/verify`: `userMiddleware`-protected identity linking; rejects identity collisions with `409`.
+- `POST /api/user/verifyMobileOTP`: Verifies APITxT SMS OTP (`SmsOtp` via `smsOtp.service.js`), issues short-lived (`15m`) access JWT + rotated 30-day HttpOnly `refreshToken` cookie (`UserSession`), and creates/updates `phoneVerified` user (`E11000` returns `409`). Legacy `/api/user/requestMobileOTP` was removed.
+- `POST /api/user/refresh`: Validates `Origin`/`Referer` against `FRONTEND_URLS`, atomically rotates the HttpOnly `refreshToken` cookie (`UserSession`), detects refresh-token reuse (`401 REFRESH_TOKEN_REUSE_DETECTED`, revoking all user sessions), and returns a fresh access JWT.
+- `POST /api/projects/{create,get-all,:id,:id/review}`: Uses `authenticateProjectAccess` (accepts Bearer or HttpOnly `token` cookie for both Individual `User` JWTs scoped by `ownerId` and Team JWTs scoped by `teamName`).
+- `POST /api/user/link/mobile/request`, `/link/mobile/verify`, `/link/email/request`, `/link/email/verify`: `userMiddleware`-protected identity linking (mobile linking uses APITxT `smsOtp.service.js`); rejects identity collisions with `409`.
+
+## Canonical APITxT SMS OTP (`/api/otp`) (Implemented)
+
+APITxT is the single SMS OTP provider for both standalone `/api/otp/*` and Academy mobile login/linking:
+- `POST /api/otp/send` body `{ phone }`: Normalizes Indian mobile (10 digits starting `6-9`), enforces `SmsOtpSendQuota` (30s cooldown, 3/min, 3/hour), sends via APITxT `POST https://apitxt.com/api/sendOTP` (10s timeout), returns `200` `{ success: true, message: "OTP sent successfully" }`.
+- `POST /api/otp/verify` body `{ phone, otp }`: Atomically verifies/consumes pending `SmsOtp` (`5` min expiry, `5` max attempts); returns `200` or generic `400` (`Invalid or expired OTP`).
+- `POST /api/otp/resend` body `{ phone }`: Re-issues OTP for active unexpired pending record (up to `OTP_MAX_RESENDS=3`); `429` with `details.retryAfterSeconds` & `Retry-After` on cooldown/quota limits; `502` generic error on provider failure.
+
+## Removed Legacy Surface
+- `POST /api/user/requestMobileOTP` and `Backend/src/services/sms.service.js` (webhook SMS provider) were removed in favor of APITxT (`/api/otp/send` + `/api/otp/resend`).
 
 ## Google Sign-In (Implemented)
 
@@ -63,7 +75,7 @@
 | Paths | Token |
 |-------|-------|
 | `/auth`, `/projects`, `/messages`, `/webrtc` | `codex_token` |
-| `/user`, `/problem`, `/submission`, `/contest`, `/playlists`, `/discussions`, `/ai`, `/payments`, `/dsa`, `/video` | `academy_token` |
+| `/user`, `/problem`, `/submission`, `/contest`, `/playlists`, `/discussions`, `/ai`, `/payments`, `/dsa`, `/video` | `academy_token \|\| codex_token` (single-login compatibility: `userMiddleware` derives/validates an isolated Academy `User` from a verified `codex_token` Team JWT when no `academy_token` is present) |
 
 ## Removed Legacy Surface
 

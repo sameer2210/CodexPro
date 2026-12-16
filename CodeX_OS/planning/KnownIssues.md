@@ -25,8 +25,8 @@ Reproduce before treating as active defects. Items marked **Addressed** were fix
 ## Deferred
 
 - Explicit authenticated identity linking APIs implemented (`/api/user/link/mobile/*`, `/api/user/link/email/*`); Google OAuth links verified-email accounts and rejects unverified collisions with `409`.
-- Automated Jest (9 suites, 75 tests; obsolete `Backend/src/__tests__/auth.integration.test.js` excluded) and Vitest (12 files, 48 tests) suites implemented with mocked external providers.
-- **Pending Live Infrastructure:** Live MongoDB `emailId_1` partial unique index migration (`Backend/scripts/migrate-email-partial-index.js` — not yet executed against live `codex.users`), live Resend email delivery verification, and live SMS provider configuration (`SMS_WEBHOOK_URL` unset).
+- Automated Jest (9 suites, 94 tests; obsolete `Backend/src/__tests__/auth.integration.test.js` excluded) and Vitest (12 files, 50 tests) suites implemented with mocked external providers.
+- **Pending Live Infrastructure:** Live MongoDB `emailId_1` partial unique index migration (`Backend/scripts/migrate-email-partial-index.js` — not yet executed against live `codex.users`), live Resend email delivery verification, and live APITxT SMS smoke test (`APITXT_TEMPLATE_ID` currently unset/optional; `OTP_HASH_PEPPER` generated and `ENABLE_TEST_OTP=false` in `Backend/.env`).
 - `PremiumDashboard` (`Frontend/src/deferred/PremiumDashboard.jsx`) — needs profile/entitlement fields not on authSlice.
 - `Backend/src/modules/**` (future models) & `Backend/src/deferred/*`; `Frontend/src/deferred/*` (11 unmounted UI drafts). Obsolete duplicates removed.
 - `/og-image.png` missing from public.

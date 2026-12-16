@@ -11,7 +11,10 @@ import messageService from "./src/services/message.service.js";
 import { getProjectById } from "./src/services/project.service.js";
 import { setIO } from "./src/config/socket.js";
 import redisWrapper from "./src/config/redis.js";
+import { assertSmsOtpProductionConfig } from "./src/config/smsOtpConfig.js";
 import { autoFinalizeContestRankings } from "./src/controllers/leaderboardController.js";
+
+assertSmsOtpProductionConfig();
 
 connectToDb();
 

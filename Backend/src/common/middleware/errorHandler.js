@@ -4,6 +4,14 @@ import logger from "../../utils/logger.js";
 export function errorHandler(err, req, res, next) {
   let error = err;
 
+  // Malformed JSON request body from express.json()
+  if (
+    err.type === "entity.parse.failed" ||
+    (err instanceof SyntaxError && err.status === 400)
+  ) {
+    error = new AppError("Invalid JSON request body", 400, "VALIDATION_ERROR");
+  }
+
   // Mongoose bad ObjectId
   if (err.name === "CastError") {
     error = new AppError(

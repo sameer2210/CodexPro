@@ -3,7 +3,8 @@ import bcrypt from "bcryptjs";
 import { v2 as cloudinary } from "cloudinary";
 import jwt from "jsonwebtoken";
 import multer from "multer";
-import sessionStore from "../common/utils/sessionStore.js";
+import sessionStore, { serializeAuthUser } from "../common/utils/sessionStore.js";
+import tokenService from "../common/utils/tokenService.js";
 import Contest from "../models/contest.js";
 import Problem from "../models/problem.js";
 import Submission from "../models/submission.js";
@@ -178,24 +179,18 @@ export const login = async (req, res) => {
         .json({ success: false, message: "Error Invalid Credentials" });
     }
 
-    const token = jwt.sign(
-      { _id: user._id, emailId: user.emailId, role: user.role },
-      config.JWT_SECRET,
-      { expiresIn: 604800 },
-    );
-    res.cookie("token", token, {
-      httpOnly: true,
-      secure: true,
-      sameSite: "none",
-      path: "/",
-    });
+    if (user.status && user.status !== "active") {
+      return res.status(403).json({
+        success: false,
+        message: `Account is ${user.status}. Please contact support.`,
+      });
+    }
 
-    const reply = {
-      firstName: user.firstName,
-      emailId: user.emailId,
-      _id: user._id,
-      role: user.role,
-    };
+    const { token, user: reply } = await sessionStore.issueUserAuthSession(
+      res,
+      req,
+      user,
+    );
 
     res
       .status(200)
@@ -221,17 +216,116 @@ export const logout = async (req, res) => {
       await sessionStore.blockToken(token, ttlSeconds, req.result?._id || null);
     }
 
-    res.cookie("token", null, {
-      expires: new Date(Date.now()),
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    });
+    if (req.cookies?.refreshToken) {
+      await sessionStore.revokeByRefreshToken(req.cookies.refreshToken);
+    }
+
+    sessionStore.clearAuthCookies(res);
     res
       .status(200)
       .json({ success: true, message: "User Logged Out Successfully" });
   } catch (err) {
     res.status(401).json({ success: false, message: "Error: " + err.message });
+  }
+};
+
+export const refreshSession = async (req, res) => {
+  try {
+    const originHeader = req.headers.origin;
+    const refererHeader = req.headers.referer;
+    const allowedOrigins = Array.isArray(config.FRONTEND_URLS)
+      ? config.FRONTEND_URLS
+      : [];
+
+    if (originHeader && allowedOrigins.length > 0) {
+      const normalizedOrigin = originHeader.replace(/\/+$/, "");
+      if (!allowedOrigins.includes(normalizedOrigin)) {
+        return res.status(403).json({
+          success: false,
+          code: "CSRF_ORIGIN_DENIED",
+          message: "Untrusted request origin",
+        });
+      }
+    } else if (!originHeader && refererHeader && allowedOrigins.length > 0) {
+      try {
+        const refOrigin = new URL(refererHeader).origin.replace(/\/+$/, "");
+        if (!allowedOrigins.includes(refOrigin)) {
+          return res.status(403).json({
+            success: false,
+            code: "CSRF_ORIGIN_DENIED",
+            message: "Untrusted request origin",
+          });
+        }
+      } catch {
+        return res.status(403).json({
+          success: false,
+          code: "CSRF_ORIGIN_DENIED",
+          message: "Untrusted request origin",
+        });
+      }
+    }
+
+    const rawRefreshToken = req.cookies?.refreshToken;
+    if (!rawRefreshToken) {
+      sessionStore.clearAuthCookies(res);
+      return res.status(401).json({
+        success: false,
+        code: "REFRESH_TOKEN_MISSING",
+        message: "Refresh token missing",
+      });
+    }
+
+    const { rawToken: newRefreshToken, expiresAt } =
+      tokenService.generateRefreshToken();
+    const rotation = await sessionStore.validateAndRotateSession(
+      rawRefreshToken,
+      newRefreshToken,
+      expiresAt,
+      req,
+    );
+
+    if (rotation.reused) {
+      sessionStore.clearAuthCookies(res);
+      return res.status(401).json({
+        success: false,
+        code: "REFRESH_TOKEN_REUSE_DETECTED",
+        message: "Refresh token reuse detected. Please log in again.",
+      });
+    }
+
+    if (!rotation.valid || !rotation.session) {
+      sessionStore.clearAuthCookies(res);
+      return res.status(401).json({
+        success: false,
+        code: "INVALID_REFRESH_TOKEN",
+        message: "Invalid or expired refresh token",
+      });
+    }
+
+    const user = await User.findById(rotation.session.userId);
+    if (!user || (user.status && user.status !== "active")) {
+      await sessionStore.revokeSession(rotation.session._id);
+      sessionStore.clearAuthCookies(res);
+      return res.status(403).json({
+        success: false,
+        message: "Account is inactive or unavailable",
+      });
+    }
+
+    const accessToken = tokenService.generateAccessToken(user);
+    sessionStore.setAuthCookies(res, accessToken, newRefreshToken);
+
+    return res.status(200).json({
+      success: true,
+      token: accessToken,
+      user: serializeAuthUser(user),
+    });
+  } catch (err) {
+    console.error("Error in refreshSession:", err.message);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to refresh session",
+    });
   }
 };
 
@@ -578,30 +672,18 @@ export const googleLogin = async (req, res) => {
       await user.save();
     }
 
-    const jwtToken = jwt.sign(
-      { _id: user._id, emailId: user.emailId, role: user.role },
-      config.JWT_SECRET,
-      { expiresIn: 604800 },
-    );
+    if (user.status && user.status !== "active") {
+      return res.status(403).json({
+        success: false,
+        message: `Account is ${user.status}. Please contact support.`,
+      });
+    }
 
-    res.cookie("token", jwtToken, {
-      maxAge: 604800000,
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-    });
+    const { token: jwtToken, user: serializedUser } =
+      await sessionStore.issueUserAuthSession(res, req, user);
 
     res.status(200).json({
-      user: {
-        firstName: user.firstName,
-        emailId: user.emailId,
-        phoneNumber: user.phoneNumber || null,
-        _id: user._id,
-        role: user.role,
-        profileImage: user.profileImage,
-        emailVerified: user.emailVerified,
-        phoneVerified: Boolean(user.phoneVerified),
-      },
+      user: serializedUser,
       token: jwtToken,
       message: "Logged in with Google successfully",
     });
@@ -628,6 +710,7 @@ export default {
   register,
   login,
   logout,
+  refreshSession,
   getProfile,
   updateProfile,
   deleteProfile,

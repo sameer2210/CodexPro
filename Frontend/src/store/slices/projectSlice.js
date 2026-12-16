@@ -52,7 +52,9 @@ export const fetchDashboardData = createAsyncThunk(
           .get("/projects/get-all")
           .then((res) => res.data.data || [])
           .catch(() => []),
-        dashboardService.getTeamMembers(teamName),
+        teamName
+          ? dashboardService.getTeamMembers(teamName)
+          : Promise.resolve([]),
       ]);
 
       const stats = buildDashboardStats(projects);

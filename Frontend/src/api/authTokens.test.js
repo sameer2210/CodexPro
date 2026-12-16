@@ -41,6 +41,19 @@ describe("authTokens isolation", () => {
     expect(getAuthTokenForUrl("/ai/chat")).toBe("academy-jwt");
   });
 
+  it("falls back to team token on academy paths when only primary team session exists (single login)", () => {
+    store.codex_token = "team-jwt";
+    expect(getAuthTokenForUrl("/user/getProfile")).toBe("team-jwt");
+    expect(getAuthTokenForUrl("/problem/getAllProblems")).toBe("team-jwt");
+    expect(getAuthTokenForUrl("/ai/chat")).toBe("team-jwt");
+  });
+
+  it("allows individual academy_token to authenticate /projects/* when no team token exists", () => {
+    store.academy_token = "academy-jwt";
+    expect(getAuthTokenForUrl("/projects/create")).toBe("academy-jwt");
+    expect(getAuthTokenForUrl("/projects/get-all")).toBe("academy-jwt");
+  });
+
   it("clearAcademySession does not remove team keys", () => {
     store.codex_token = "team-jwt";
     store.codex_team = "Demo";

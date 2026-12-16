@@ -58,6 +58,7 @@ const Login = () => {
     requestEmailLoginOtp,
     verifyEmailLoginOtp,
     requestMobileOtp,
+    resendMobileOtp,
     verifyMobileOtp,
     loginWithGoogle,
     isLoading: authLoading,
@@ -776,7 +777,7 @@ const Login = () => {
                         if (res.success) {
                           setNormalizedMobileTarget(res.phoneNumber || mobileNumber.trim());
                           setMobileOtpSent(true);
-                          setResendCooldown(res.cooldownSeconds || 60);
+                          setResendCooldown(res.cooldownSeconds || 30);
                           setInfoMessage(res.message);
                         } else {
                           if (res.retryAfterSeconds) {
@@ -894,12 +895,16 @@ const Login = () => {
                           onClick={async () => {
                             setIndividualSubmitting(true);
                             setLocalError(null);
-                            const res = await requestMobileOtp(mobileNumber.trim(), countryCode);
+                            const sendOrResend = resendMobileOtp || requestMobileOtp;
+                            const res = await sendOrResend(mobileNumber.trim(), countryCode);
                             setIndividualSubmitting(false);
                             if (res.success) {
-                              setResendCooldown(res.cooldownSeconds || 60);
+                              setResendCooldown(res.cooldownSeconds || 30);
                               setInfoMessage(res.message);
                             } else {
+                              if (res.retryAfterSeconds) {
+                                setResendCooldown(res.retryAfterSeconds);
+                              }
                               setLocalError(res.message);
                             }
                           }}

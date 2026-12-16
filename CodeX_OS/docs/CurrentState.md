@@ -47,7 +47,7 @@ Directory names show intended organization, not that every feature works. Prefer
 ## Dual identity (Verified — do not unify tokens)
 
 1. **Team/collab:** `/login`, `/register` (`Team Workspace` tab) → Redux `authSlice` → `codex_token` → `/api/auth` (including `/auth/google` and team invitations), projects, messages, webrtc, Socket.IO.
-2. **User/academy:** `/login`, `/register` (`Individual Account` tab; `/academy/login` & `/academy/register` redirect here) → `AuthContext` → `academy_token` → `/api/user` (Password, Email OTP via Resend, Mobile OTP interface, Google GIS, identity linking) and academy APIs.
+2. **User/academy:** `/login`, `/register` (`Individual Account` tab; `/academy/login` & `/academy/register` redirect here) → `AuthContext` → `academy_token` → `/api/user` (Password, Email OTP via Resend, Mobile OTP via APITxT `/api/otp/{send,resend}` + `/api/user/verifyMobileOTP`, Google GIS, identity linking) and academy APIs.
 
 **Implemented (2026-12-09 auth hardening pass):** Unified entry tabs with strict token isolation; `/dashboard` `DashboardRoute` isolation; `OtpRateLimit` atomic reservation & independent cooldown/abuse counters; atomic OTP `$inc` attempts; Resend email service & SSRF-hardened SMS webhook interface; `E11000` -> `409` handling; partial unique `emailId`/`phoneNumber` schema & migration script (`migrate-email-partial-index.js`, pending live execution).
 

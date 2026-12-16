@@ -8,10 +8,10 @@ import {
   updateProjectController,
   executeProjectCodeController,
 } from "../controllers/project.controllers.js";
-import { verifyToken } from "../middlewares/authMiddleware.js";
+import { authenticateProjectAccess } from "../middlewares/authMiddleware.js";
 
 const router = Router();
-router.use(verifyToken);
+router.use(authenticateProjectAccess);
 
 router.post("/create", createProjectController);
 router.get("/get-all", getAllProjectsController);

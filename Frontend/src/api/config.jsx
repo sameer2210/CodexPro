@@ -8,6 +8,7 @@ import {
   getAcademyToken,
   getTeamToken,
   isAcademyApiPath,
+  isProjectApiPath,
   isTeamApiPath,
 } from "./authTokens";
 
@@ -19,6 +20,7 @@ export {
   getAcademyToken,
   getTeamToken,
   isAcademyApiPath,
+  isProjectApiPath,
   isTeamApiPath,
 };
 
@@ -56,8 +58,11 @@ const AUTH_FORM_PATHS = [
   "/user/requestEmailVerificationOTP",
   "/user/requestEmailLoginOTP",
   "/user/verifyEmailLoginOTP",
-  "/user/requestMobileOTP",
+  "/otp/send",
+  "/otp/resend",
+  "/otp/verify",
   "/user/verifyMobileOTP",
+  "/user/refresh",
   "/user/link/mobile/request",
   "/user/link/mobile/verify",
   "/user/link/email/request",
@@ -66,12 +71,36 @@ const AUTH_FORM_PATHS = [
 
 let teamRedirectInProgress = false;
 let academyRedirectInProgress = false;
+let academyRefreshPromise = null;
+
+const refreshAcademyAccessToken = async () => {
+  if (!academyRefreshPromise) {
+    academyRefreshPromise = api
+      .post("/user/refresh")
+      .then((res) => {
+        const newToken = res?.data?.token;
+        if (newToken) {
+          localStorage.setItem("academy_token", newToken);
+          if (res.data.user) {
+            localStorage.setItem("academy_user", JSON.stringify(res.data.user));
+          }
+          return newToken;
+        }
+        return null;
+      })
+      .finally(() => {
+        academyRefreshPromise = null;
+      });
+  }
+  return academyRefreshPromise;
+};
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const status = error.response?.status;
-    const requestUrl = error.config?.url || "";
+    const originalRequest = error.config || {};
+    const requestUrl = originalRequest.url || "";
     const isAuthFormRequest = AUTH_FORM_PATHS.some((p) =>
       requestUrl.includes(p),
     );
@@ -83,6 +112,27 @@ api.interceptors.response.use(
       pathname.startsWith("/academy/");
 
     if (status === 401 && !isAuthFormRequest && !isAuthPage) {
+      const canRefreshAcademy =
+        (isAcademyApiPath(requestUrl) || isProjectApiPath(requestUrl)) &&
+        !!getAcademyToken() &&
+        !originalRequest._retry;
+
+      if (canRefreshAcademy) {
+        originalRequest._retry = true;
+        try {
+          const newToken = await refreshAcademyAccessToken();
+          if (newToken) {
+            originalRequest.headers = {
+              ...(originalRequest.headers || {}),
+              Authorization: `Bearer ${newToken}`,
+            };
+            return api(originalRequest);
+          }
+        } catch {
+          // fall through to clearAcademySession below
+        }
+      }
+
       if (isTeamApiPath(requestUrl)) {
         const hadTeamToken = !!getTeamToken();
         clearTeamSession();
@@ -92,11 +142,18 @@ api.interceptors.response.use(
           teamRedirectInProgress = true;
           window.location.assign("/login");
         }
-      } else if (isAcademyApiPath(requestUrl)) {
+      } else if (isAcademyApiPath(requestUrl) || isProjectApiPath(requestUrl)) {
         const hadAcademyToken = !!getAcademyToken();
-        clearAcademySession();
-        if (hadAcademyToken && !getTeamToken() && !academyRedirectInProgress) {
-          academyRedirectInProgress = true;
+        if (hadAcademyToken) {
+          clearAcademySession();
+          if (!getTeamToken() && !academyRedirectInProgress) {
+            academyRedirectInProgress = true;
+            window.location.assign("/login");
+          }
+        } else if (getTeamToken() && !teamRedirectInProgress) {
+          // Single-login compatibility: Team token used for Academy/Project was rejected
+          clearTeamSession();
+          teamRedirectInProgress = true;
           window.location.assign("/login");
         }
       }

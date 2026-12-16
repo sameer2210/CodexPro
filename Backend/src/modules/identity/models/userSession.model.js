@@ -15,6 +15,11 @@ const userSessionSchema = new Schema(
       required: true,
       index: true,
     },
+    previousTokenHashes: {
+      type: [String],
+      default: [],
+      index: true,
+    },
     userAgent: {
       type: String,
       default: "",
@@ -31,7 +36,6 @@ const userSessionSchema = new Schema(
     expiresAt: {
       type: Date,
       required: true,
-      index: true,
     },
     lastUsedAt: {
       type: Date,

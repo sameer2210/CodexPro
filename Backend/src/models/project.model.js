@@ -8,8 +8,22 @@ const projectSchema = new mongoose.Schema(
     },
     teamName: {
       type: String,
-      required: true,
       lowercase: true,
+      default: null,
+      required: function () {
+        return this.ownerType !== "individual";
+      },
+    },
+    ownerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "user",
+      default: null,
+      index: true,
+    },
+    ownerType: {
+      type: String,
+      enum: ["team", "individual"],
+      default: "team",
     },
     code: {
       type: String,

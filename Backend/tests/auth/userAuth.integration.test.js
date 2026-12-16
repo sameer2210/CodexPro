@@ -10,10 +10,6 @@ import { hashVerificationOTP } from '../../src/controllers/userVerification.js';
 import {
   setEmailTransportForTests,
 } from '../../src/services/email.service.js';
-import {
-  setSmsTransportForTests,
-  validateSmsWebhookUrl,
-} from '../../src/services/sms.service.js';
 import { connectTestDB, clearTestDB, closeTestDB } from '../setup/testDatabase.js';
 
 const PROVIDER_ENV_KEYS = [
@@ -26,21 +22,23 @@ const PROVIDER_ENV_KEYS = [
   'SMTP_PASS',
   'SMTP_HOST',
   'SMTP_FROM',
-  'SMS_PROVIDER',
-  'SMS_WEBHOOK_URL',
-  'SMS_WEBHOOK_TOKEN',
 ];
 
 describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests', () => {
   const savedEnv = {};
+  let originalFetch;
 
   const clearProviderEnv = () => {
     for (const key of PROVIDER_ENV_KEYS) {
       delete process.env[key];
     }
+    process.env.APITXT_AUTH_KEY = 'test-apitxt-key';
+    process.env.OTP_HASH_PEPPER = 'test-otp-hash-pepper-secret';
+    process.env.ENABLE_TEST_OTP = 'false';
   };
 
   beforeAll(async () => {
+    originalFetch = global.fetch;
     for (const key of PROVIDER_ENV_KEYS) {
       savedEnv[key] = process.env[key];
     }
@@ -54,13 +52,14 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
 
   afterEach(async () => {
     setEmailTransportForTests(null);
-    setSmsTransportForTests(null);
+    global.fetch = originalFetch;
     clearProviderEnv();
     jest.restoreAllMocks();
     await clearTestDB();
   });
 
   afterAll(async () => {
+    global.fetch = originalFetch;
     for (const key of PROVIDER_ENV_KEYS) {
       if (savedEnv[key] === undefined) {
         delete process.env[key];
@@ -441,23 +440,26 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
 
     it('normalizes E.164 mobile numbers, authenticates via Mobile OTP, supports multiple mobile-only users, and links email safely', async () => {
       let capturedSmsOtp = null;
-      setSmsTransportForTests(async ({ otp }) => {
-        capturedSmsOtp = otp;
-        return { delivered: true, provider: 'webhook', messageId: 'sms_1' };
+      global.fetch = jest.fn().mockImplementation(async (_url, init) => {
+        capturedSmsOtp = new URLSearchParams(init.body).get('otp');
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'success', data: { request_id: 'req_int_1' } }),
+        };
       });
 
       // Invalid phone rejected
       const badPhoneRes = await request(app)
-        .post('/api/user/requestMobileOTP')
-        .send({ phoneNumber: '123', countryCode: '+91' });
+        .post('/api/otp/send')
+        .send({ phone: '123' });
       expect(badPhoneRes.status).toBe(400);
 
-      // Valid mobile OTP request
+      // Valid mobile OTP request via APITxT /api/otp/send
       const smsReq1 = await request(app)
-        .post('/api/user/requestMobileOTP')
-        .send({ phoneNumber: '9876543210', countryCode: '+91' });
+        .post('/api/otp/send')
+        .send({ phone: '+919876543210' });
       expect(smsReq1.status).toBe(200);
-      expect(smsReq1.body.phoneNumber).toBe('+919876543210');
       expect(capturedSmsOtp).toMatch(/^\d{6}$/);
 
       // Wrong OTP increments attempts
@@ -478,8 +480,8 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
 
       // Second mobile-only user without emailId must NOT collide on partial unique index
       const smsReq2 = await request(app)
-        .post('/api/user/requestMobileOTP')
-        .send({ phoneNumber: '9123456789', countryCode: '+91' });
+        .post('/api/otp/send')
+        .send({ phone: '9123456789' });
       expect(smsReq2.status).toBe(200);
       const verifyRes2 = await request(app)
         .post('/api/user/verifyMobileOTP')
@@ -542,25 +544,30 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
       expect(cooldownEmail.status).toBe(429);
       expect(cooldownEmail.body.retryAfterSeconds).toBeGreaterThan(0);
 
-      // Failed Mobile OTP (503) does not consume cooldown
+      // Failed Mobile OTP (502) does not consume cooldown
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        json: async () => ({ status: 'error' }),
+      });
       const failMobile = await request(app)
-        .post('/api/user/requestMobileOTP')
-        .send({ phoneNumber: '9876500001', countryCode: '+91' });
-      expect(failMobile.status).toBe(503);
+        .post('/api/otp/send')
+        .send({ phone: '9876500001' });
+      expect(failMobile.status).toBe(502);
 
-      setSmsTransportForTests(async () => ({
-        delivered: true,
-        provider: 'webhook',
-        messageId: 'sms_retry_1',
-      }));
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ status: 'success', data: { request_id: 'sms_retry_1' } }),
+      });
       const okMobile = await request(app)
-        .post('/api/user/requestMobileOTP')
-        .send({ phoneNumber: '9876500001', countryCode: '+91' });
+        .post('/api/otp/send')
+        .send({ phone: '9876500001' });
       expect(okMobile.status).toBe(200);
 
       const cooldownMobile = await request(app)
-        .post('/api/user/requestMobileOTP')
-        .send({ phoneNumber: '9876500001', countryCode: '+91' });
+        .post('/api/otp/send')
+        .send({ phone: '9876500001' });
       expect(cooldownMobile.status).toBe(429);
     });
 
@@ -622,13 +629,17 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
 
       // Unexpected E11000 during verifyMobileOTP (e.g. legacy emailId_1 null collision) returns 409, never 500
       let mobileOtp = null;
-      setSmsTransportForTests(async ({ otp }) => {
-        mobileOtp = otp;
-        return { delivered: true, provider: 'webhook' };
+      global.fetch = jest.fn().mockImplementationOnce(async (_url, init) => {
+        mobileOtp = new URLSearchParams(init.body).get('otp');
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'success', data: { request_id: 'req_race' } }),
+        };
       });
       await request(app)
-        .post('/api/user/requestMobileOTP')
-        .send({ phoneNumber: '9876511111', countryCode: '+91' });
+        .post('/api/otp/send')
+        .send({ phone: '9876511111' });
 
       const e11000 = new Error('E11000 duplicate key error index: emailId_1');
       e11000.code = 11000;
@@ -661,12 +672,104 @@ describe('User Auth, Email Verification, Stats & Google OAuth Integration Tests'
       expect(pwAttempt.status).toBe(403);
       expect(pwAttempt.body.message).toMatch(/passwordless otp/i);
       expect(pwAttempt.body.message).not.toMatch(/uses google sign-in\. please continue/i);
+    });
 
-      // SSRF validation on SMS webhook URLs
-      expect(validateSmsWebhookUrl('http://169.254.169.254/latest/meta-data').valid).toBe(false);
-      expect(validateSmsWebhookUrl('http://127.0.0.1:8080/sms').valid).toBe(false);
-      expect(validateSmsWebhookUrl('https://10.0.0.5/sms').valid).toBe(false);
-      expect(validateSmsWebhookUrl('https://sms-gateway.example.com/send').valid).toBe(true);
+    it('allows authenticated Team Workspace user to access Academy endpoints without a second login while preserving isolation', async () => {
+      await request(app)
+        .post('/api/auth/register')
+        .send({ teamName: 'AlphaTeam', username: 'alice', password: 'Password123!' });
+      const teamLogin1 = await request(app)
+        .post('/api/auth/login')
+        .send({ teamName: 'AlphaTeam', username: 'alice', password: 'Password123!' });
+      expect(teamLogin1.status).toBe(200);
+      const teamToken1 = teamLogin1.body.token;
+
+      await request(app)
+        .post('/api/auth/register')
+        .send({ teamName: 'BetaTeam', username: 'bob', password: 'Password123!' });
+      const teamLogin2 = await request(app)
+        .post('/api/auth/login')
+        .send({ teamName: 'BetaTeam', username: 'bob', password: 'Password123!' });
+      expect(teamLogin2.status).toBe(200);
+      const teamToken2 = teamLogin2.body.token;
+
+      // Unauthenticated still denied
+      const unauth = await request(app).get('/api/user/getProfile');
+      expect(unauth.status).toBe(401);
+
+      // Single login Team JWT accesses Academy profile without a second login
+      const profile1 = await request(app)
+        .get('/api/user/getProfile')
+        .set('Authorization', `Bearer ${teamToken1}`);
+      expect(profile1.status).toBe(200);
+      expect(profile1.body.user._id).toBeDefined();
+
+      const profile2 = await request(app)
+        .get('/api/user/getProfile')
+        .set('Authorization', `Bearer ${teamToken2}`);
+      expect(profile2.status).toBe(200);
+      expect(profile2.body.user._id).not.toBe(profile1.body.user._id);
+    });
+
+    it('rotates refresh tokens, detects reuse, rejects untrusted origin, and revokes on logout', async () => {
+      let smsOtp = null;
+      global.fetch = jest.fn().mockImplementation(async (_url, init) => {
+        smsOtp = new URLSearchParams(init.body).get('otp');
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ status: 'success', data: { request_id: 'req_ref_1' } }),
+        };
+      });
+
+      await request(app).post('/api/otp/send').send({ phone: '9876540001' });
+      const loginRes = await request(app)
+        .post('/api/user/verifyMobileOTP')
+        .send({ phoneNumber: '+919876540001', otp: smsOtp });
+      expect(loginRes.status).toBe(200);
+
+      const cookies = loginRes.headers['set-cookie'] || [];
+      const refreshCookie1 = cookies.find((c) => c.startsWith('refreshToken='));
+      expect(refreshCookie1).toBeDefined();
+      const refreshPair1 = refreshCookie1.split(';')[0];
+
+      // Untrusted origin rejected (CSRF)
+      const csrfFail = await request(app)
+        .post('/api/user/refresh')
+        .set('Origin', 'https://evil.example.com')
+        .set('Cookie', refreshPair1);
+      expect(csrfFail.status).toBe(403);
+      expect(csrfFail.body.code).toBe('CSRF_ORIGIN_DENIED');
+
+      // Valid refresh rotates token
+      const refreshOk = await request(app)
+        .post('/api/user/refresh')
+        .set('Origin', 'http://localhost:5173')
+        .set('Cookie', refreshPair1);
+      expect(refreshOk.status).toBe(200);
+      expect(refreshOk.body.token).toBeDefined();
+
+      const refreshCookie2 = (refreshOk.headers['set-cookie'] || []).find((c) =>
+        c.startsWith('refreshToken='),
+      );
+      expect(refreshCookie2).toBeDefined();
+      const refreshPair2 = refreshCookie2.split(';')[0];
+      expect(refreshPair2).not.toBe(refreshPair1);
+
+      // Replay of rotated token revokes the entire session family
+      const reuseRes = await request(app)
+        .post('/api/user/refresh')
+        .set('Origin', 'http://localhost:5173')
+        .set('Cookie', refreshPair1);
+      expect(reuseRes.status).toBe(401);
+      expect(reuseRes.body.code).toBe('REFRESH_TOKEN_REUSE_DETECTED');
+
+      // Subsequent use of refreshPair2 is also rejected because family was revoked
+      const afterReuse = await request(app)
+        .post('/api/user/refresh')
+        .set('Origin', 'http://localhost:5173')
+        .set('Cookie', refreshPair2);
+      expect(afterReuse.status).toBe(401);
     });
   });
 });
