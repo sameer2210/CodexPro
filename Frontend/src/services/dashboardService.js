@@ -8,8 +8,9 @@ export const dashboardService = {
   async getTeamMembers(teamName) {
     if (!teamName) return [];
     try {
-      const res = await api.get(`/auth/team/${teamName}/members`);
-      return res.data?.data || res.data || [];
+      const res = await api.get(`/auth/team/${encodeURIComponent(teamName)}/members`);
+      const members = res.data?.members ?? res.data?.data ?? res.data;
+      return Array.isArray(members) ? members : [];
     } catch {
       return [];
     }

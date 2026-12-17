@@ -4,9 +4,13 @@ import Submission from "../models/submission.js";
 import User from "../models/user.js";
 import {
   getLanguageById,
+  isJudge0Configured,
   SubmitBatch,
   submitToken,
 } from "../services/problemUtility.js";
+import { syncTeamArenaAssignmentProgressForUser } from "../services/arena.service.js";
+
+const MAX_SOURCE_CODE_BYTES = 64 * 1024; // 64 KB
 
 export const submitCode = async (req, res) => {
   try {
@@ -16,6 +20,13 @@ export const submitCode = async (req, res) => {
 
     if (!userId || !problemId || !code || !language) {
       return res.status(400).send("Fields Are Missing");
+    }
+
+    if (Buffer.byteLength(String(code), "utf8") > MAX_SOURCE_CODE_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message: "Source code exceeds 64 KB limit",
+      });
     }
 
     if (language === "cpp") language = "c++";
@@ -47,10 +58,24 @@ export const submitCode = async (req, res) => {
       totalTestCases: problem.hiddenTestCases.length,
     });
 
-    const referenceSolution = problem.referenceSolution.find(
+    if (!isJudge0Configured()) {
+      submittedResult.status = "Internal Execution Error";
+      submittedResult.errorMessage = "Code execution provider is not configured";
+      await submittedResult.save();
+      return res.status(503).json({
+        success: false,
+        status: "Internal Execution Error",
+        message: "Code execution service is currently unavailable",
+      });
+    }
+
+    submittedResult.status = "Running";
+    await submittedResult.save();
+
+    const referenceSolution = (problem.referenceSolution || []).find(
       (rs) => rs.language.toLowerCase() === language.toLowerCase(),
     );
-    const startCode = problem.startCode.find(
+    const startCode = (problem.startCode || []).find(
       (sc) => sc.language.toLowerCase() === language.toLowerCase(),
     );
 
@@ -68,15 +93,25 @@ export const submitCode = async (req, res) => {
       stdin: testcase.input,
     }));
 
-    const submitResult = await SubmitBatch(submission);
-    if (!submitResult || !Array.isArray(submitResult)) {
-      return res
-        .status(500)
-        .send("Judge0 submission failed or no result returned.");
-    }
+    let testResult;
+    try {
+      const submitResult = await SubmitBatch(submission);
+      if (!submitResult || !Array.isArray(submitResult)) {
+        throw new Error("Judge0 submission failed or no result returned.");
+      }
 
-    const resultToken = submitResult.map((value) => value.token);
-    const testResult = await submitToken(resultToken);
+      const resultToken = submitResult.map((value) => value.token);
+      testResult = await submitToken(resultToken);
+    } catch (execErr) {
+      submittedResult.status = "Internal Execution Error";
+      submittedResult.errorMessage = execErr?.message || "Execution failed";
+      await submittedResult.save();
+      return res.status(503).json({
+        success: false,
+        status: "Internal Execution Error",
+        message: "Code execution service is temporarily unavailable",
+      });
+    }
 
     let testCasesPassed = 0;
     let runtime = 0;
@@ -137,6 +172,15 @@ export const submitCode = async (req, res) => {
 
     await submittedResult.save();
 
+    if (req.teamContext?.teamId && req.teamContext?.memberId) {
+      await syncTeamArenaAssignmentProgressForUser({
+        teamId: req.teamContext.teamId,
+        memberId: req.teamContext.memberId,
+        problemId,
+        accepted: status === "Accepted",
+      }).catch(() => {});
+    }
+
     if (status === "Accepted") {
       try {
         const updatedUser = await User.findByIdAndUpdate(
@@ -164,11 +208,13 @@ export const submitCode = async (req, res) => {
     res.status(201).json({
       success: true,
       message: accepted ? "Submission accepted" : "Submission processed",
+      status,
       accepted,
       totalTestCases: submittedResult.totalTestCases,
       passedTestCases: testCasesPassed,
       runtime,
       memory,
+      errorMessage,
     });
   } catch (err) {
     console.error("Error in submitCode:", err);
@@ -188,16 +234,30 @@ export const runCode = async (req, res) => {
     if (!userId || !problemId || !code || !language)
       return res.status(400).send("Fields Are Missing");
 
+    if (Buffer.byteLength(String(code), "utf8") > MAX_SOURCE_CODE_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message: "Source code exceeds 64 KB limit",
+      });
+    }
+
+    if (!isJudge0Configured()) {
+      return res.status(503).json({
+        success: false,
+        message: "Code execution service is currently unavailable",
+      });
+    }
+
     const problem = await Problem.findById(problemId);
     if (!problem) return res.status(404).send("Problem not found");
 
     const languageId = await getLanguageById(language);
     if (!languageId) return res.status(404).send("Invalid Language Id");
 
-    const referenceSolution = problem.referenceSolution.find(
+    const referenceSolution = (problem.referenceSolution || []).find(
       (rs) => rs.language.toLowerCase() === language.toLowerCase(),
     );
-    const startCode = problem.startCode.find(
+    const startCode = (problem.startCode || []).find(
       (sc) => sc.language.toLowerCase() === language.toLowerCase(),
     );
 
@@ -209,21 +269,27 @@ export const runCode = async (req, res) => {
       );
     }
 
-    const submission = problem.visibleTestCases.map((testcase) => ({
+    const submission = (problem.visibleTestCases || []).map((testcase) => ({
       source_code: finalCode,
       language_id: languageId,
       stdin: testcase.input,
     }));
 
-    const submitResult = await SubmitBatch(submission);
-    if (!submitResult || !Array.isArray(submitResult)) {
-      return res
-        .status(500)
-        .send("Judge0 submission failed or no result returned.");
-    }
+    let testResult;
+    try {
+      const submitResult = await SubmitBatch(submission);
+      if (!submitResult || !Array.isArray(submitResult)) {
+        throw new Error("Judge0 submission failed or no result returned.");
+      }
 
-    const resultToken = submitResult.map((value) => value.token);
-    const testResult = await submitToken(resultToken);
+      const resultToken = submitResult.map((value) => value.token);
+      testResult = await submitToken(resultToken);
+    } catch {
+      return res.status(503).json({
+        success: false,
+        message: "Code execution service is temporarily unavailable",
+      });
+    }
 
     let testCasesPassed = 0;
     let runtime = 0;

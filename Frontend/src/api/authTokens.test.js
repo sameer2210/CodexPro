@@ -18,6 +18,10 @@ vi.stubGlobal("localStorage", {
   clear: () => {
     Object.keys(store).forEach((k) => delete store[k]);
   },
+  key: (i) => Object.keys(store)[i] ?? null,
+  get length() {
+    return Object.keys(store).length;
+  },
 });
 
 describe("authTokens isolation", () => {
@@ -71,5 +75,15 @@ describe("authTokens isolation", () => {
     clearTeamSession();
     expect(store.codex_token).toBeUndefined();
     expect(store.academy_token).toBe("academy-jwt");
+  });
+
+  it("clearAcademySession and clearTeamSession clean up contest draft keys", () => {
+    store["codex_contest_draft_u1_c1_p1_javascript"] = "draft code";
+    clearAcademySession();
+    expect(store["codex_contest_draft_u1_c1_p1_javascript"]).toBeUndefined();
+
+    store["codex_contest_draft_u2_c1_p1_python"] = "draft code 2";
+    clearTeamSession();
+    expect(store["codex_contest_draft_u2_c1_p1_python"]).toBeUndefined();
   });
 });

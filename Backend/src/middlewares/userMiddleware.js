@@ -3,6 +3,7 @@ import redisWrapper from "../config/redis.js";
 import User from "../models/user.js";
 import config from "../config/config.js";
 import sessionStore from "../common/utils/sessionStore.js";
+import Team from "../models/team.model.js";
 import authService from "../services/auth.service.js";
 
 const resolveOrProvisionTeamAcademyUser = async (payload) => {
@@ -117,6 +118,25 @@ export const userMiddleware = async (req, res, next) => {
         });
       }
       result = resolved.user;
+      const teamDoc = await Team.findOne({
+        teamName: String(payload.teamName).trim().toLowerCase(),
+      })
+        .select("_id members")
+        .lean();
+      if (teamDoc) {
+        const memberDoc = (teamDoc.members || []).find(
+          (m) =>
+            (payload.memberId && String(m._id) === String(payload.memberId)) ||
+            m.username === payload.username,
+        );
+        if (memberDoc) {
+          req.teamContext = {
+            teamId: teamDoc._id,
+            memberId: memberDoc._id,
+            isAdmin: Boolean(memberDoc.isAdmin || memberDoc.role === "admin"),
+          };
+        }
+      }
     } else {
       return res.status(401).json({
         success: false,

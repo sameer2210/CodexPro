@@ -13,6 +13,24 @@ const PUBLIC_PROBLEM_FIELDS = [
   "updatedAt",
 ];
 
+const PUBLIC_CONTEST_FIELDS = [
+  "_id",
+  "name",
+  "description",
+  "startTime",
+  "endTime",
+  "date",
+  "isPublic",
+  "status",
+  "registrationOpenAt",
+  "registrationCloseAt",
+  "pausedAt",
+  "pausedDurationMs",
+  "cancelledAt",
+  "createdAt",
+  "updatedAt",
+];
+
 export const publicProblemSelect = PUBLIC_PROBLEM_FIELDS.join(" ");
 
 export const toPublicProblem = (problem) => {
@@ -30,10 +48,13 @@ export const toPublicContest = (contest) => {
   if (!contest) return contest;
   const source =
     typeof contest.toObject === "function" ? contest.toObject() : contest;
-  return {
-    ...source,
-    problems: Array.isArray(source.problems)
-      ? source.problems.map(toPublicProblem)
-      : source.problems,
-  };
+  const sanitized = Object.fromEntries(
+    PUBLIC_CONTEST_FIELDS.filter((field) => source[field] !== undefined).map(
+      (field) => [field, source[field]],
+    ),
+  );
+  if (Array.isArray(source.problems)) {
+    sanitized.problems = source.problems.map(toPublicProblem);
+  }
+  return sanitized;
 };

@@ -1,18 +1,37 @@
 import axios from "axios";
 
+export const isJudge0Configured = () =>
+  Boolean(process.env.JUDGE_0_API_KEY && process.env.JUDGE_0_HOST_API);
+
 export const getLanguageById = (lang) => {
-  const normalizedLang = lang.toLowerCase();
+  const normalizedLang = String(lang || "").toLowerCase();
   const language = {
     "c++": 54,
     cpp: 54,
     java: 91,
     javascript: 93,
+    python: 71,
   };
 
   return language[normalizedLang];
 };
 
 export const SubmitBatch = async (submissions) => {
+  if (!isJudge0Configured()) {
+    const err = new Error("Code execution provider is not configured");
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const boundedSubmissions = (Array.isArray(submissions) ? submissions : []).map(
+    (s) => ({
+      cpu_time_limit: 5,
+      wall_time_limit: 10,
+      memory_limit: 256000,
+      ...s,
+    }),
+  );
+
   const options = {
     method: "POST",
     url: "https://judge0-ce.p.rapidapi.com/submissions/batch",
@@ -24,8 +43,9 @@ export const SubmitBatch = async (submissions) => {
       "x-rapidapi-host": process.env.JUDGE_0_HOST_API,
       "Content-Type": "application/json",
     },
+    timeout: 15000,
     data: {
-      submissions,
+      submissions: boundedSubmissions,
     },
   };
 
@@ -56,6 +76,7 @@ export const submitToken = async (resultToken) => {
       "x-rapidapi-key": process.env.JUDGE_0_API_KEY,
       "x-rapidapi-host": process.env.JUDGE_0_HOST_API,
     },
+    timeout: 15000,
   };
 
   async function fetchData() {
@@ -91,8 +112,11 @@ export const submitToken = async (resultToken) => {
       throw new Error("Judge0 polling timed out");
     }
     const result = await fetchData();
-    const isResultObtained = await result.submissions.every(
-      (r) => r.status.id > 2,
+    if (!Array.isArray(result?.submissions)) {
+      throw new Error("Malformed Judge0 response");
+    }
+    const isResultObtained = result.submissions.every(
+      (r) => (r.status?.id ?? r.status_id) > 2,
     );
 
     if (isResultObtained) {

@@ -28,7 +28,23 @@ import {
   updateProjectReview,
 } from "../../store/slices/projectSlice";
 
-const CodeEditor = ({ projectId }) => {
+const CodeEditor = ({
+  projectId,
+  contestMode = false,
+  value: controlledValue,
+  onChange: controlledOnChange,
+  language: controlledLanguage,
+  onLanguageChange,
+  onRun,
+  onSubmit,
+  runLoading = false,
+  submitLoading = false,
+  disabled = false,
+  title = "Editor",
+  hideActionButtons = false,
+  compactHeader = false,
+}) => {
+  const isContestMode = Boolean(contestMode);
   const dispatch = useAppDispatch();
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
@@ -36,11 +52,16 @@ const CodeEditor = ({ projectId }) => {
   const navigate = useNavigate();
 
   // Selectors
-  const code = useAppSelector(selectCurrentProjectCode);
-  const language = useAppSelector(selectCurrentProjectLanguage);
+  const projectCode = useAppSelector(selectCurrentProjectCode);
+  const projectLanguage = useAppSelector(selectCurrentProjectLanguage);
+  const code = isContestMode ? (controlledValue ?? "") : projectCode;
+  const language = isContestMode
+    ? controlledLanguage || "javascript"
+    : projectLanguage;
   const { isDarkMode } = useTheme();
   const socketConnected = useAppSelector((state) => state.socket.connected);
-  const isExecuting = useAppSelector(selectIsExecuting);
+  const projectIsExecuting = useAppSelector(selectIsExecuting);
+  const isExecuting = isContestMode ? Boolean(runLoading) : projectIsExecuting;
 
   // Local state
   const [isSaving, setIsSaving] = useState(false);
@@ -155,7 +176,7 @@ console.log("Even:", even);`,
 
   /* ========== INITIALIZE LANGUAGE + CODE (ONE TIME) ========== */
   useEffect(() => {
-    if (isInitialized) return;
+    if (isContestMode || isInitialized) return;
 
     const defaultLang =
       localStorage.getItem("selectedLanguage") || "javascript";
@@ -202,7 +223,9 @@ console.log("Even:", even);`,
 
     // Add keyboard shortcuts
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-      notify({ message: "Code saved!", type: "success" });
+      if (!isContestMode) {
+        notify({ message: "Code saved!", type: "success" });
+      }
     });
 
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
@@ -214,6 +237,11 @@ console.log("Even:", even);`,
   const handleEditorChange = useCallback(
     (value) => {
       const newCode = value || "";
+
+      if (isContestMode) {
+        controlledOnChange?.(newCode);
+        return;
+      }
 
       // 1. Instant UI update (Redux)
       dispatch(updateProjectCode({ projectId, code: newCode }));
@@ -243,13 +271,21 @@ console.log("Even:", even);`,
         }
       }, 1000);
     },
-    [dispatch, projectId, socketConnected],
+    [controlledOnChange, dispatch, isContestMode, projectId, socketConnected],
   );
 
   /* ========== CODE EXECUTION ========== */
 
   const executeCode = () => {
     const latestCode = editorRef.current?.getValue() ?? code;
+    if (isContestMode) {
+      if (!latestCode.trim()) {
+        notify({ message: "Please write some code first!", type: "warning" });
+        return;
+      }
+      onRun?.(latestCode);
+      return;
+    }
     const execLanguage = language || "javascript";
     if (!projectId) {
       notify({ message: "Project is not ready yet", type: "error" });
@@ -322,6 +358,10 @@ console.log("Even:", even);`,
   /* ========== LANGUAGE CHANGE ========== */
   const changeLanguage = useCallback(
     (newLanguage) => {
+      if (isContestMode) {
+        onLanguageChange?.(newLanguage);
+        return;
+      }
       const langConfig = languages.find((l) => l.value === newLanguage);
       dispatch(setLanguage({ projectId, language: newLanguage }));
 
@@ -337,7 +377,7 @@ console.log("Even:", even);`,
 
       localStorage.setItem("selectedLanguage", newLanguage);
     },
-    [dispatch, projectId, socketConnected],
+    [dispatch, isContestMode, onLanguageChange, projectId, socketConnected],
   );
 
   /* ========== UTILITY FUNCTIONS ========== */
@@ -427,25 +467,42 @@ console.log("Even:", even);`,
       <div
         className={`p-3 md:p-4 border-b ${isDarkMode ? "border-gray-700" : "border-gray-200"}`}
       >
-        <div className="flex items-center justify-between mb-2 md:mb-3 gap-2 flex-wrap">
+        <div
+          className={`flex items-center justify-between gap-2 flex-wrap ${
+            compactHeader ? "mb-1.5" : "mb-2 md:mb-3"
+          }`}
+        >
           <div className="flex items-center space-x-2">
-            <button
-              onClick={() => navigate("/dashboard")}
-              className="flex items-center cursor-pointer gap-2 rounded-lg px-2 py-1 hover:bg-white/5 transition-colors"
-              aria-label="Go to dashboard"
-            >
-              <span
-                className={`text-base md:text-lg font-semibold ${
-                  isDarkMode ? "text-white" : "text-gray-900"
-                }`}
+            {isContestMode ? (
+              <div className="flex items-center gap-2 px-2 py-1">
+                <Code2 className="w-4 h-4 text-emerald-400" />
+                <span
+                  className={`text-sm font-semibold ${
+                    isDarkMode ? "text-white" : "text-gray-900"
+                  }`}
+                >
+                  {title}
+                </span>
+              </div>
+            ) : (
+              <button
+                onClick={() => navigate("/dashboard")}
+                className="flex items-center cursor-pointer gap-2 rounded-lg px-2 py-1 hover:bg-white/5 transition-colors"
+                aria-label="Go to dashboard"
               >
-                Editor
-              </span>
-            </button>
-            {isSaving && (
+                <span
+                  className={`text-base md:text-lg font-semibold ${
+                    isDarkMode ? "text-white" : "text-gray-900"
+                  }`}
+                >
+                  {title}
+                </span>
+              </button>
+            )}
+            {!isContestMode && isSaving && (
               <span className="text-xs text-yellow-400 ml-2">Saving…</span>
             )}
-            {!socketConnected && (
+            {!isContestMode && !socketConnected && (
               <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-600">
                 Offline
               </span>
@@ -454,23 +511,40 @@ console.log("Even:", even);`,
 
           <div className="flex items-center space-x-1 md:space-x-3 px-3 ">
             {/* Mobile-optimized buttons */}
-            <button
-              onClick={executeCode}
-              disabled={isExecuting}
-              className={`p-2 rounded-lg transition-all cursor-pointer ${
-                isExecuting
-                  ? "bg-gray-400 cursor-not-allowed text-white"
-                  : "bg-gradient-to-r from-[#17E1FF] to-[#11B6FF] hover:from-[#34E7FF] hover:to-[#1EC5FF] text-[#0B0E11] shadow-[0_8px_24px_rgba(23,225,255,0.35)]"
-              }`}
-              title="Run Code (Ctrl+Enter)"
-            >
-              {isExecuting ? (
-                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <Zap className="w-4 h-4" />
-              )}
-            </button>
+            {!hideActionButtons && (
+              <>
+                <button
+                  onClick={executeCode}
+                  disabled={isExecuting || disabled}
+                  className={`p-2 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
+                    isExecuting || disabled
+                      ? "bg-gray-400 cursor-not-allowed text-white"
+                      : "bg-gradient-to-r from-[#17E1FF] to-[#11B6FF] hover:from-[#34E7FF] hover:to-[#1EC5FF] text-[#0B0E11] shadow-[0_8px_24px_rgba(23,225,255,0.35)]"
+                  }`}
+                  title="Run Code (Ctrl+Enter)"
+                >
+                  {isExecuting ? (
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <Zap className="w-4 h-4" />
+                  )}
+                  {isContestMode && <span>Run</span>}
+                </button>
 
+                {isContestMode && onSubmit && (
+                  <button
+                    type="button"
+                    onClick={() => onSubmit(editorRef.current?.getValue() ?? code)}
+                    disabled={submitLoading || disabled}
+                    className="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold disabled:opacity-50"
+                  >
+                    {submitLoading ? "Submitting..." : "Submit"}
+                  </button>
+                )}
+              </>
+            )}
+
+            {!isContestMode && (
             <button
               onClick={requestReview}
               disabled={!code.trim()}
@@ -485,6 +559,7 @@ console.log("Even:", even);`,
             >
               <Sparkles className="w-4 h-4" />
             </button>
+            )}
 
             {!isMobile && (
               <>
@@ -614,6 +689,7 @@ console.log("Even:", even);`,
           theme={isDarkMode ? "vs-dark" : "light"}
           options={{
             ...editorSettings,
+            readOnly: disabled,
             minimap: { enabled: editorSettings.minimap },
             lineNumbers: editorSettings.lineNumbers ? "on" : "off",
             wordWrap: editorSettings.wordWrap,

@@ -61,4 +61,4 @@ Directory names show intended organization, not that every feature works. Prefer
 
 ## Not production-ready solely because builds pass
 
-Socket auth is team-oriented; academy user JWT may not join project rooms. Payments require Razorpay env. AI needs backend Gemini keys. Judge isolation remains an open security decision.
+Socket auth is team-oriented; academy user JWT may not join project rooms. Payments require Razorpay env. AI needs backend Gemini keys. Judge0 execution requires `JUDGE_0_API_KEY` and `JUDGE_0_HOST_API` (returns `503` gracefully when unset). Arena Hub (`/arena`) and Split-Pane Contest Workspace (`/contest/:contestId`) enforce server-authoritative contest lifecycle (`draft`/`scheduled`/`registration_open`/`registration_closed`/`live`/`paused`/`completed`/`cancelled`), team-scoped participants/leaderboards, and sanitized `Submit` verdicts without hidden testcase leaks, with Backend Jest (`14` suites, `126` tests) and Frontend Vitest (`21` files, `81` tests) passing.

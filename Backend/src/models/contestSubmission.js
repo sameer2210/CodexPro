@@ -25,7 +25,7 @@ const ContestSubmissionSchema = new Schema(
     language: {
       type: String,
       required: true,
-      enum: ["cpp", "c++", "java", "javascript"],
+      enum: ["cpp", "c++", "java", "javascript", "python"],
     },
     status: {
       type: String,

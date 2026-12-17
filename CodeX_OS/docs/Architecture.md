@@ -103,3 +103,10 @@ Do not execute hostile user code in the Express process. Prefer isolated judge w
 ## Centralized Logging & Process Lifecycle
 - **Backend:** `Backend/src/utils/logger.js` exports `logger`, `securityLogger`, `fatalLogger`, `validateRequestId`, `buildSerializers`, and `flushLogs()`. `Backend/src/app.js` mounts independent `X-Request-Id` propagation before `pino-http` (`LOG_ENABLED && LOG_HTTP_ENABLED` gating, `res.locals.errorLogged` deduplication with `Backend/src/common/middleware/errorHandler.js`). `Backend/server.js` handles `unhandledRejection`, `uncaughtException`, `SIGINT`, and `SIGTERM` via idempotent `gracefulShutdown` (10s bounded timeout).
 - **Frontend:** `Frontend/src/utils/logger.js` provides `createBrowserLogger` / `sanitizeMeta`, used by `ErrorBoundary.jsx`, `api/config.jsx`, and `utils/socketMiddleware.js`.
+- **Arena & Contest UI:** `ArenaDashboard.jsx` renders `ArenaContestBannerStrip`, `ArenaTopicBar`, `ArenaProblemTable`, and `ArenaRightRail` using shared `useProblemsCatalog.js` / `problemFilters.js` (keeping `/problems` `Problem.jsx` playlists separate). `ContestWorkspace.jsx` renders `ContestTopBar`, `ContestProblemPane`, `ContestTestDrawer`, and reuses `CodeEditor.jsx` (`contestMode={true}` with isolated Redux/Socket/autosave side effects).
+
+## Three-Dashboard Architecture
+- **Hub (`/dashboard`):** `MainDashboard.jsx` presents three containers linking to `/study`, `/practice`, and `/arena`.
+- **Study (`/study`, `/api/study/*`):** `StudyDashboard.jsx` + `study.routes.js` / `study.controller.js` / `study.service.js` manage private `StudyFolder`/`StudyFile`/`StudyProgress` (`ownerId = req.result._id`), `StudyRecommendation`, and `TeamStudyAssignment` keyed by `(teamId, memberId)`.
+- **Practice (`/practice`, `/projects`):** `PracticeDashboard.jsx` reuses `projectSlice.js` and `/api/projects/*`.
+- **Arena (`/arena`, `/api/arena/*`):** `ArenaDashboard.jsx` + `arena.routes.js` / `arena.controller.js` / `arena.service.js` manage `ArenaDailyProblem` (`Asia/Kolkata`), `ArenaRecommendation`, `TeamArenaAssignment`, and hardened Judge0 `/api/submission/*` execution (`hiddenTestCases` stripped via `toPublicProblem`).

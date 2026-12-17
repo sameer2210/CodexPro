@@ -20,18 +20,20 @@ const submissionSchema = new Schema(
     language: {
       type: String,
       required: true,
-      enum: ["cpp", "c++", "java", "javascript"],
+      enum: ["cpp", "c++", "java", "javascript", "python"],
     },
     status: {
       type: String,
       enum: [
         "Pending",
+        "Running",
         "Accepted",
         "Wrong Answer",
         "Compiler Error",
         "Compilation Error",
         "Time Limit Exceeded",
         "Runtime Error",
+        "Internal Execution Error",
         "Error",
       ],
       default: "Pending",

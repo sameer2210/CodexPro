@@ -21,7 +21,13 @@ const ResetPassword = lazy(() => import("../components/auth/ResetPassword"));
 const Landing = lazy(() => import("../views/Landing"));
 const MainDashboard = lazy(() => import("../views/MainDashboard"));
 const StudyDashboard = lazy(() => import("../views/Study/StudyDashboard"));
+const PracticeDashboard = lazy(
+  () => import("../views/Practice/PracticeDashboard"),
+);
 const ArenaDashboard = lazy(() => import("../views/Arena/ArenaDashboard"));
+const DashboardPage = lazy(
+  () => import("../components/dashboards/DashboardPage"),
+);
 const Premium = lazy(() => import("../components/common/Premium"));
 const DoubtAi = lazy(() => import("../components/Ai/DoubtAi"));
 const CreateProject = lazy(() => import("../components/project/CreateProject"));
@@ -38,14 +44,11 @@ const Explore = lazy(() => import("../components/academy/Explore"));
 const Interview = lazy(() => import("../components/academy/Interview"));
 
 // Contest Arena
-const ContestDetails = lazy(
-  () => import("../components/contest/ContestDetails"),
+const ContestWorkspace = lazy(
+  () => import("../components/contest/ContestWorkspace"),
 );
 const ContestLeaderboard = lazy(
   () => import("../components/contest/ContestLeaderboard"),
-);
-const ContestProblemSolve = lazy(
-  () => import("../components/contest/ContestProblemSolve"),
 );
 
 // Community & Communications
@@ -169,16 +172,17 @@ const Routes = () => {
 
           {/* Protected Routes */}
           <Route element={<PrivateRoute />}>
-            {/* Main Workspace Dashboard & Projects */}
+            {/* Main Hub & Practice Workspace */}
             <Route path="/dashboard" element={<MainDashboard />} />
-            <Route path="/projects" element={<MainDashboard />} />
+            <Route path="/practice" element={<PracticeDashboard />} />
+            <Route path="/projects" element={<PracticeDashboard />} />
             <Route path="/create-project" element={<CreateProject />} />
             <Route path="/project/:id" element={<Project />} />
 
-            {/* Study Area (DSA & Learning Progress) */}
+            {/* Study Area (Learning Workspace + DSA) */}
             <Route path="/study" element={<StudyDashboard />} />
             <Route path="/study/dsa" element={<DSAVisualizer />} />
-            <Route path="/stats" element={<StudyDashboard />} />
+            <Route path="/stats" element={<DashboardPage />} />
             <Route path="/premium" element={<Premium />} />
 
             {/* Platform Academy & Problem Solving */}
@@ -192,17 +196,17 @@ const Routes = () => {
             <Route path="/interview" element={<Interview />} />
             <Route path="/doubt-ai" element={<DoubtAi />} />
 
-            {/* Contest Arena */}
+            {/* Arena & Contest Workspace */}
             <Route path="/arena" element={<ArenaDashboard />} />
             <Route path="/contests" element={<ArenaDashboard />} />
-            <Route path="/contest/:contestId" element={<ContestDetails />} />
+            <Route path="/contest/:contestId" element={<ContestWorkspace />} />
             <Route
               path="/contest/:contestId/leaderboard"
               element={<ContestLeaderboard />}
             />
             <Route
               path="/contest/:contestId/problem/:problemId"
-              element={<ContestProblemSolve />}
+              element={<ContestWorkspace />}
             />
 
             {/* Community & Communications */}

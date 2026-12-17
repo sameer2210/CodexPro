@@ -14,6 +14,9 @@ vi.mock("../views/MainDashboard", () => ({
 vi.mock("../views/Study/StudyDashboard", () => ({
   default: () => <div data-testid="study-dashboard">StudyDashboard</div>,
 }));
+vi.mock("../views/Practice/PracticeDashboard", () => ({
+  default: () => <div data-testid="practice-dashboard">PracticeDashboard</div>,
+}));
 vi.mock("../views/Arena/ArenaDashboard", () => ({
   default: () => <div data-testid="arena-dashboard">ArenaDashboard</div>,
 }));
@@ -57,8 +60,8 @@ describe("Dashboard Routing & Architecture Separation", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("blocks unauthenticated access to /dashboard, /study, and /arena by redirecting to /login", async () => {
-    for (const path of ["/dashboard", "/study", "/arena", "/projects"]) {
+  it("blocks unauthenticated access to /dashboard, /study, /practice, and /arena by redirecting to /login", async () => {
+    for (const path of ["/dashboard", "/study", "/practice", "/arena", "/projects"]) {
       window.history.pushState({}, "", path);
       const { unmount } = render(<AppRoutesComponent />);
       expect(await screen.findByTestId("login-page")).toBeInTheDocument();
@@ -113,7 +116,8 @@ describe("Dashboard Routing & Architecture Separation", () => {
     mockAuthState = { isAuthenticated: true };
 
     const checks = [
-      ["/projects", "main-dashboard"],
+      ["/practice", "practice-dashboard"],
+      ["/projects", "practice-dashboard"],
       ["/create-project", "create-project"],
       ["/project/proj-123", "project-view"],
       ["/settings", "settings-page"],

@@ -1,13 +1,18 @@
+import mongoose from "mongoose";
 import Contest from "../models/contest.js";
 import ContestSubmission from "../models/contestSubmission.js";
 import Problem from "../models/problem.js";
 import User from "../models/user.js";
 import {
   getLanguageById,
+  isJudge0Configured,
   SubmitBatch,
   submitToken,
 } from "../services/problemUtility.js";
+import { isUserRegistered, resolveContestStatus } from "./contestController.js";
 import { updateAndEmitLeaderboard } from "./leaderboardController.js";
+
+const MAX_CONTEST_CODE_BYTES = 64 * 1024;
 
 const calculateScore = (problem, testCasesPassed) => {
   if (!problem.hiddenTestCases || problem.hiddenTestCases.length === 0) {
@@ -37,10 +42,27 @@ export const submitContestCode = async (req, res) => {
     const { contestId, problemId } = req.params;
     const { code, language } = req.body;
 
+    if (
+      !mongoose.Types.ObjectId.isValid(contestId) ||
+      !mongoose.Types.ObjectId.isValid(problemId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid contest or problem ID",
+      });
+    }
+
     if (!code?.trim()) {
       return res.status(400).json({
         success: false,
         message: "Code is required",
+      });
+    }
+
+    if (Buffer.byteLength(String(code), "utf8") > MAX_CONTEST_CODE_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message: "Source code exceeds 64 KB limit",
       });
     }
 
@@ -64,8 +86,39 @@ export const submitContestCode = async (req, res) => {
       });
     }
 
+    const now = new Date();
+    const contestStatus = resolveContestStatus(contest, now);
+    if (contestStatus === "cancelled") {
+      return res.status(410).json({
+        success: false,
+        message: "Contest has been cancelled",
+      });
+    }
+    if (contestStatus === "completed") {
+      return res.status(403).json({
+        success: false,
+        message: "Contest has ended",
+      });
+    }
+    if (contestStatus !== "live") {
+      return res.status(403).json({
+        success: false,
+        message:
+          contestStatus === "paused"
+            ? "Contest is currently paused"
+            : "Contest has not started yet",
+      });
+    }
+
+    if (!isUserRegistered(contest, userId, req.teamContext)) {
+      return res.status(403).json({
+        success: false,
+        message: "You must register for this contest before submitting",
+      });
+    }
+
     const problem = await Problem.findById(problemId);
-    if (!problem || !contest.problems.includes(problemId)) {
+    if (!problem || !contest.problems.some((id) => String(id) === String(problemId))) {
       return res.status(404).json({
         success: false,
         message: "Problem not found in this contest",
@@ -80,8 +133,18 @@ export const submitContestCode = async (req, res) => {
       language: normalizedLanguage,
       status: "Processing",
       totalTestCases: problem.hiddenTestCases?.length || 0,
-      submissionTime: new Date(),
+      submissionTime: now,
     });
+
+    if (!isJudge0Configured()) {
+      submission.status = "Error";
+      submission.errorMessage = "Code execution provider is not configured";
+      await submission.save();
+      return res.status(503).json({
+        success: false,
+        message: "Code execution service is currently unavailable",
+      });
+    }
 
     const languageId = getLanguageById(normalizedLanguage);
     if (!languageId) {
@@ -100,13 +163,24 @@ export const submitContestCode = async (req, res) => {
       stdin: testcase.input,
     }));
 
-    const submitResult = await SubmitBatch(testCases);
-    if (!submitResult?.length) {
-      throw new Error("Failed to submit to judge");
-    }
+    let testResults;
+    try {
+      const submitResult = await SubmitBatch(testCases);
+      if (!submitResult?.length) {
+        throw new Error("Failed to submit to judge");
+      }
 
-    const resultTokens = submitResult.map((value) => value.token);
-    const testResults = await submitToken(resultTokens);
+      const resultTokens = submitResult.map((value) => value.token);
+      testResults = await submitToken(resultTokens);
+    } catch {
+      submission.status = "Error";
+      submission.errorMessage = "Code execution service failed or timed out";
+      await submission.save();
+      return res.status(503).json({
+        success: false,
+        message: "Code execution service failed or timed out",
+      });
+    }
 
     let testCasesPassed = 0;
     let runtime = 0;
@@ -130,14 +204,13 @@ export const submitContestCode = async (req, res) => {
           memory = Math.max(memory, parseInt(result.memory || 0));
         } else {
           status = "Wrong Answer";
-          errorMessage = `Expected: ${normalizedExpected.substring(0, 50)}, Got: ${normalizedActual.substring(0, 50)}`;
+          errorMessage = "Wrong Answer";
           break;
         }
       } else {
         if (statusId === 4) {
           status = "Wrong Answer";
-          errorMessage =
-            result.stderr || result.compile_output || "Wrong Answer";
+          errorMessage = "Wrong Answer";
         } else if (statusId === 6) {
           status = "Compilation Error";
           errorMessage =
@@ -147,14 +220,10 @@ export const submitContestCode = async (req, res) => {
           errorMessage = "Time Limit Exceeded";
         } else if ([7, 8, 9, 10, 11, 12].includes(statusId)) {
           status = "Runtime Error";
-          errorMessage = result.stderr || result.message || "Runtime Error";
+          errorMessage = "Runtime Error";
         } else {
           status = result.status?.description || "Error";
-          errorMessage =
-            result.stderr ||
-            result.compile_output ||
-            result.message ||
-            "Test case failed";
+          errorMessage = "Execution Error";
         }
         break;
       }
@@ -235,7 +304,17 @@ export const runContestCode = async (req, res) => {
     const { contestId, problemId } = req.params;
     const { code, language } = req.body;
 
-    if (!userId || !contestId || !problemId || !code || !language) {
+    if (
+      !mongoose.Types.ObjectId.isValid(contestId) ||
+      !mongoose.Types.ObjectId.isValid(problemId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid contest or problem ID",
+      });
+    }
+
+    if (!userId || !code || !language) {
       return res.status(400).json({
         success: false,
         message: "Missing required fields",
@@ -251,24 +330,51 @@ export const runContestCode = async (req, res) => {
     }
 
     const now = new Date();
-    const startTime = new Date(contest.startTime);
-    const endTime = new Date(contest.endTime);
-
-    if (now < startTime) {
-      return res.status(400).json({
+    const contestStatus = resolveContestStatus(contest, now);
+    if (contestStatus === "cancelled") {
+      return res.status(410).json({
         success: false,
-        message: "Contest has not started yet",
+        message: "Contest has been cancelled",
       });
     }
-
-    if (now > endTime) {
-      return res.status(400).json({
+    if (contestStatus === "completed") {
+      return res.status(403).json({
         success: false,
         message: "Contest has ended",
       });
     }
+    if (contestStatus !== "live") {
+      return res.status(403).json({
+        success: false,
+        message:
+          contestStatus === "paused"
+            ? "Contest is currently paused"
+            : "Contest has not started yet",
+      });
+    }
 
-    if (!contest.problems.includes(problemId)) {
+    if (!isUserRegistered(contest, userId, req.teamContext)) {
+      return res.status(403).json({
+        success: false,
+        message: "You must register for this contest before running code",
+      });
+    }
+
+    if (Buffer.byteLength(String(code), "utf8") > MAX_CONTEST_CODE_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message: "Source code exceeds 64 KB limit",
+      });
+    }
+
+    if (!isJudge0Configured()) {
+      return res.status(503).json({
+        success: false,
+        message: "Code execution service is currently unavailable",
+      });
+    }
+
+    if (!contest.problems.some((id) => String(id) === String(problemId))) {
       return res.status(400).json({
         success: false,
         message: "Problem is not part of this contest",
@@ -373,10 +479,27 @@ export const getUserContestSubmissions = async (req, res) => {
     const userId = req.result._id;
     const { contestId, problemId } = req.params;
 
-    if (!userId || !contestId || !problemId) {
+    if (
+      !mongoose.Types.ObjectId.isValid(contestId) ||
+      !mongoose.Types.ObjectId.isValid(problemId)
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Missing required fields",
+        message: "Invalid contest or problem ID",
+      });
+    }
+
+    const contest = await Contest.findById(contestId).select("problems").lean();
+    if (!contest) {
+      return res.status(404).json({
+        success: false,
+        message: "Contest not found",
+      });
+    }
+    if (!contest.problems.some((id) => String(id) === String(problemId))) {
+      return res.status(404).json({
+        success: false,
+        message: "Problem not found in this contest",
       });
     }
 
@@ -387,6 +510,7 @@ export const getUserContestSubmissions = async (req, res) => {
     }).sort({ createdAt: -1 });
 
     const formattedSubmissions = submissions.map((sub) => ({
+      _id: sub._id,
       id: sub._id,
       status: sub.status,
       language: sub.language,

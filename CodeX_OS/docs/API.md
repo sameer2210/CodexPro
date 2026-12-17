@@ -80,3 +80,6 @@ APITxT is the single SMS OTP provider for both standalone `/api/otp/*` and Acade
 ## Removed Legacy Surface
 
 - `routes/user.js` (unmounted legacy Google surface) was removed; `routes/userAuth.js` (`/api/user/googleLogin`) is canonical.
+- **Study (`/api/study/*`):** Personal `GET /categories`, `GET /tree`, `POST/PATCH/DELETE /folders`, `POST/GET/PATCH/DELETE /files`, `PUT /progress`, `GET/POST /recommendations(/refresh)` (`userMiddleware`); Team `GET/POST /team/assignments` and `PATCH /team/assignments/:id/status` (`verifyToken` + `requireAdmin` for creation).
+- **Arena (`/api/arena/*`):** `GET /daily` (`Asia/Kolkata`), `GET /problems`, `GET /submissions`, `GET /progress`, `GET/POST /recommendations(/refresh)` (`userMiddleware`); Team `GET/POST /team/assignments` (`verifyToken` + `requireAdmin` for creation).
+- **Contests (`/api/contest/*`):** `GET /overview` (allowlisted `toPublicContest`), `POST /:contestId/register` (atomic registration), `GET /:contestId/participants` (global or team-scoped), `GET /:contestId/problems` & `/:contestId/problem/:problemId` (registration-enforced), `POST /:contestId/problem/:problemId/run` (visible cases) & `submit` (sanitized aggregate verdict, zero hidden testcase output), `GET /:contestId/leaderboard` (no email PII), `GET /user/history`, and admin lifecycle `POST /:contestId/pause|resume|cancel`.

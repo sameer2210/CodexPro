@@ -55,6 +55,12 @@ const generateRankings = (submissions) => {
       score: totalScore,
       problemsSolved: problemsSolved,
       totalRuntime: totalRuntime,
+      lastSubmissionTime: Math.max(
+        0,
+        ...Object.values(userData.problems)
+          .filter((p) => p.status === "Accepted" && p.submissionTime)
+          .map((p) => new Date(p.submissionTime).getTime()),
+      ),
       submissions: Object.values(userData.problems).map((p) => ({
         problemId: p.problem._id,
         status: p.status,
@@ -70,6 +76,8 @@ const generateRankings = (submissions) => {
       if (b.score !== a.score) return b.score - a.score;
       if (b.problemsSolved !== a.problemsSolved)
         return b.problemsSolved - a.problemsSolved;
+      if (a.lastSubmissionTime !== b.lastSubmissionTime)
+        return a.lastSubmissionTime - b.lastSubmissionTime;
       return a.totalRuntime - b.totalRuntime;
     })
     .map((user, index) => ({
@@ -191,7 +199,7 @@ export const autoFinalizeContestRankings = async () => {
 
 const getRealtimeLeaderboard = async (contestId) => {
   const submissions = await ContestSubmission.find({ contestId })
-    .populate("userId", "name email profileImage")
+    .populate("userId", "firstName lastName avatar")
     .populate("problemId", "title difficulty");
 
   const rankings = generateRankings(submissions);
@@ -222,6 +230,11 @@ export const updateAndEmitLeaderboard = async (contestId) => {
 export const getContestLeaderboard = async (req, res) => {
   try {
     const { contestId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(contestId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid contest ID" });
+    }
 
     const contest = await Contest.findById(contestId);
     if (!contest) {
@@ -229,19 +242,40 @@ export const getContestLeaderboard = async (req, res) => {
         .status(404)
         .json({ success: false, message: "Contest not found" });
     }
+    if (!contest.isPublic && req.result?.role !== "admin") {
+      return res
+        .status(403)
+        .json({ success: false, message: "No access to this contest" });
+    }
 
     const existingLeaderboard = await Leaderboard.findOne({
       contestId,
       isFinalized: true,
     }).populate({
       path: "rankings.userId",
-      select: "name email profileImage",
+      select: "firstName lastName avatar",
     });
+
+    const teamCtx = req.teamContext;
+    const scopeLeaderboard = (lb) => {
+      if (!teamCtx?.teamId) return lb;
+      const teamUserIds = new Set(
+        (contest.teamRegistrations || [])
+          .filter((tr) => String(tr.teamId) === String(teamCtx.teamId))
+          .map((tr) => String(tr.userId)),
+      );
+      const filtered = (lb.rankings || [])
+        .filter((r) => teamUserIds.has(String(r.userId?._id || r.userId)))
+        .map((r, idx) => ({ ...(r.toObject ? r.toObject() : r), teamRank: idx + 1 }));
+      return { ...(lb.toObject ? lb.toObject() : lb), rankings: filtered };
+    };
 
     if (existingLeaderboard) {
       return res.status(200).json({
         success: true,
-        leaderboard: existingLeaderboard,
+        serverTime: new Date().toISOString(),
+        mode: teamCtx?.teamId ? "team" : "individual",
+        leaderboard: scopeLeaderboard(existingLeaderboard),
         contest: {
           name: contest.name,
           startTime: contest.startTime,
@@ -264,7 +298,9 @@ export const getContestLeaderboard = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      leaderboard,
+      serverTime: new Date().toISOString(),
+      mode: teamCtx?.teamId ? "team" : "individual",
+      leaderboard: scopeLeaderboard(leaderboard),
       contest: {
         name: contest.name,
         startTime: contest.startTime,

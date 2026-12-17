@@ -1,4 +1,11 @@
-const TEAM_ONLY_PREFIXES = ["/auth", "/projects", "/messages", "/webrtc"];
+const TEAM_ONLY_PREFIXES = [
+  "/auth",
+  "/projects",
+  "/messages",
+  "/webrtc",
+  "/study/team",
+  "/arena/team",
+];
 const PROJECT_PREFIX = "/projects";
 const ACADEMY_PREFIXES = [
   "/user",
@@ -11,6 +18,8 @@ const ACADEMY_PREFIXES = [
   "/payments",
   "/dsa",
   "/video",
+  "/study",
+  "/arena",
 ];
 
 export const normalizeApiPath = (url = "") => {
@@ -46,6 +55,7 @@ export const isAcademyApiPath = (url = "") => {
 export const ACTIVE_AUTH_CONTEXT_KEY = "codex_active_auth_context";
 
 const TEAM_OWNED_ROUTES = [
+  "/practice",
   "/projects",
   "/create-project",
   "/project/",
@@ -163,10 +173,26 @@ export const getAuthTokenForUrl = (url = "") => {
 
 export const getAuthToken = () => getAcademyToken() || getTeamToken();
 
+export const clearContestDrafts = () => {
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("codex_contest_draft_")) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* ignore storage errors */
+  }
+};
+
 export const clearTeamSession = () => {
   localStorage.removeItem("codex_token");
   localStorage.removeItem("codex_team");
   localStorage.removeItem("codex_username");
+  clearContestDrafts();
   clearActiveAuthContext("team");
 };
 
@@ -175,5 +201,6 @@ export const clearAcademySession = () => {
   localStorage.removeItem("academy_user");
   localStorage.removeItem("token");
   localStorage.removeItem("user");
+  clearContestDrafts();
   clearActiveAuthContext("academy");
 };

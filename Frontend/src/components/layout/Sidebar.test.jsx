@@ -56,7 +56,8 @@ describe("Sidebar Layout, Navigation & Actions", () => {
     expect(screen.getByText("Main Workspace")).toBeInTheDocument();
     expect(screen.getByText("Learning")).toBeInTheDocument();
     expect(screen.getByText("Competition")).toBeInTheDocument();
-    expect(screen.getByText("Study Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Study")).toBeInTheDocument();
+    expect(screen.getByText("Practice")).toBeInTheDocument();
     expect(screen.getByText("Arena")).toBeInTheDocument();
 
     // Scrollable middle nav

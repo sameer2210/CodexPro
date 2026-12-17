@@ -51,7 +51,7 @@ import {
 import { NavLink } from "react-router-dom";
 import axiosClient from "../../utils/axiosClient";
 
-const Problem = () => {
+const Problem = ({ embedded = false }) => {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
   const problemState = useSelector((state) => state.problem);
@@ -426,15 +426,16 @@ const Problem = () => {
 
   return (
     <>
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+      <div className={embedded ? "rounded-2xl overflow-hidden border border-slate-700/60 bg-slate-900/90" : "min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"}>
         {/* Header Section */}
         <div className="relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-orange-500/5 via-transparent to-purple-500/5"></div>
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,rgba(251,146,60,0.05),transparent_50%)]"></div>
 
-          <div className="relative bg-slate-800/50 backdrop-blur-xl border-b border-slate-700/50 sticky top-0 z-10">
+          <div className={`relative bg-slate-800/50 backdrop-blur-xl border-b border-slate-700/50 ${embedded ? "" : "sticky top-0 z-10"}`}>
             <div className="container mx-auto px-6 py-8">
               {/* Navigation Header */}
+              {!embedded && (
               <div className="flex items-center justify-between mb-8">
                 <div className="flex items-center gap-4">
                   <NavLink
@@ -508,6 +509,7 @@ const Problem = () => {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Stats Cards */}
               <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-8">

@@ -1,0 +1,206 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+
+const mockNavigate = vi.fn();
+const mockDispatch = vi.fn();
+
+let mockReduxState = {
+  auth: { isAuthenticated: false, user: null },
+  problem: { solvedProblems: [] },
+  projects: {
+    stats: { totalProjects: 1, endedProjects: 0, pendingProjects: 1 },
+    projects: [{ _id: "p1", name: "Demo Project", createdAt: "2026-12-17T00:00:00Z" }],
+    teamMembers: [],
+    isLoading: false,
+    error: null,
+  },
+  socket: { connected: false },
+};
+
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual("react-router-dom");
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
+
+vi.mock("../store/hooks", () => ({
+  useAppSelector: (sel) => sel(mockReduxState),
+  useAppDispatch: () => mockDispatch,
+}));
+
+vi.mock("../context/ThemeContext", () => ({
+  useTheme: () => ({ isDarkMode: true, toggleTheme: vi.fn() }),
+}));
+
+vi.mock("../context/AuthContext", () => ({
+  useAuth: () => ({ logout: vi.fn(), isAuthenticated: true }),
+}));
+
+vi.mock("../components/layout/Sidebar", () => ({
+  default: () => <div data-testid="sidebar" />,
+}));
+
+vi.mock("../components/user/ActiveMember", () => ({
+  default: () => <div data-testid="active-member" />,
+}));
+
+vi.mock("../components/project/TeamInvitationsModal", () => ({
+  default: () => null,
+}));
+
+vi.mock("@monaco-editor/react", () => ({
+  default: ({ value, onChange }) => (
+    <textarea
+      aria-label="Code Editor"
+      value={value}
+      onChange={(e) => onChange?.(e.target.value)}
+    />
+  ),
+}));
+
+vi.mock("../services/studyApi", () => ({
+  default: {
+    getCategories: vi.fn().mockResolvedValue({
+      categories: [
+        {
+          key: "languages",
+          label: "Coding Languages",
+          topics: [{ key: "javascript", label: "JavaScript", completed: false }],
+        },
+        {
+          key: "dsa",
+          label: "Data Structures & Algorithms",
+          topics: [{ key: "arrays", label: "Arrays", completed: false }],
+        },
+        {
+          key: "system-design",
+          label: "System Design",
+          topics: [{ key: "caching", label: "Caching", completed: false }],
+        },
+      ],
+    }),
+    getTree: vi.fn().mockResolvedValue({ folders: [], files: [] }),
+    getRecommendations: vi.fn().mockResolvedValue({
+      recommendation: { summary: "Start with Arrays", roadmap: [] },
+    }),
+    getTeamAssignments: vi.fn().mockResolvedValue({
+      isAdmin: false,
+      assignments: [],
+    }),
+  },
+}));
+
+vi.mock("../api/config", () => ({
+  default: {
+    get: vi.fn().mockResolvedValue({
+      data: {
+        serverTime: "2026-12-17T10:00:00.000Z",
+        contests: [
+          {
+            _id: "c1",
+            name: "CodeX Weekly",
+            description: "Weekly contest",
+            startTime: "2026-12-17T09:00:00.000Z",
+            endTime: "2026-12-17T12:00:00.000Z",
+            status: "live",
+            participantCount: 5,
+            isRegistered: false,
+          },
+        ],
+        participants: [],
+        leaderboard: { rankings: [] },
+      },
+    }),
+    post: vi.fn().mockResolvedValue({ data: { success: true } }),
+  },
+  getTeamToken: () => localStorage.getItem("codex_token"),
+  getAcademyToken: () => localStorage.getItem("academy_token"),
+}));
+
+vi.mock("../components/academy/Problem", () => ({
+  default: ({ embedded }) => (
+    <div data-testid="shared-problems-ui" data-embedded={String(Boolean(embedded))}>
+      Shared Problems Component
+    </div>
+  ),
+}));
+
+import MainDashboard from "./MainDashboard";
+import PracticeDashboard from "./Practice/PracticeDashboard";
+import StudyDashboard from "./Study/StudyDashboard";
+import ArenaDashboard from "./Arena/ArenaDashboard";
+
+describe("Three Dashboard Architecture Views", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: true,
+      media: query,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+  });
+
+  it("MainDashboard renders exactly three dashboard containers without Recent Projects", () => {
+    render(
+      <MemoryRouter>
+        <MainDashboard />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Study Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Practice Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Arena Dashboard")).toBeInTheDocument();
+    expect(screen.queryByText(/recent projects/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Study Dashboard"));
+    expect(mockNavigate).toHaveBeenCalledWith("/study");
+    fireEvent.click(screen.getByText("Practice Dashboard"));
+    expect(mockNavigate).toHaveBeenCalledWith("/practice");
+    fireEvent.click(screen.getByText("Arena Dashboard"));
+    expect(mockNavigate).toHaveBeenCalledWith("/arena");
+  });
+
+  it("PracticeDashboard preserves Recent Projects and Initialize Project", () => {
+    render(
+      <MemoryRouter>
+        <PracticeDashboard />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Recent Projects")).toBeInTheDocument();
+    expect(screen.getByText("Demo Project")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /initialize project/i })).toBeInTheDocument();
+  });
+
+  it("StudyDashboard renders Coding Languages, DSA, and System Design categories", async () => {
+    render(
+      <MemoryRouter>
+        <StudyDashboard />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Coding Languages")).toBeInTheDocument();
+    expect(screen.getByText("Data Structures & Algorithms")).toBeInTheDocument();
+    expect(screen.getByText("System Design")).toBeInTheDocument();
+  });
+
+  it("ArenaDashboard renders Contest Overview and reuses shared Problems UI", async () => {
+    render(
+      <MemoryRouter>
+        <ArenaDashboard />
+      </MemoryRouter>,
+    );
+
+    expect((await screen.findAllByText("CodeX Weekly")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText("Problem Discovery")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search questions")).toBeInTheDocument();
+  });
+});

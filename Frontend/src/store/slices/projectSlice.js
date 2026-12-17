@@ -3,7 +3,7 @@ import {
   createSelector,
   createSlice,
 } from "@reduxjs/toolkit";
-import api, { getTeamToken } from "../../api/config";
+import api, { getAcademyToken, getTeamToken } from "../../api/config";
 import { dashboardService } from "../../services/dashboardService";
 
 const buildDashboardStats = (projects) => {
@@ -46,29 +46,33 @@ export const fetchDashboardData = createAsyncThunk(
   async (_, { rejectWithValue, getState }) => {
     try {
       const teamName = getState().auth?.user?.teamName;
+      const hasTeam = Boolean(getTeamToken());
       // Parallel fetch for dashboard performance
-      const [projects, team] = await Promise.all([
-        api
-          .get("/projects/get-all")
-          .then((res) => res.data.data || [])
-          .catch(() => []),
-        teamName
+      const [projectsRes, team] = await Promise.all([
+        api.get("/projects/get-all"),
+        hasTeam && teamName
           ? dashboardService.getTeamMembers(teamName)
           : Promise.resolve([]),
       ]);
 
+      const projects = Array.isArray(projectsRes?.data?.data)
+        ? projectsRes.data.data
+        : [];
+      const safeTeam = Array.isArray(team) ? team : [];
       const stats = buildDashboardStats(projects);
 
-      return { stats, projects, team };
+      return { stats, projects, team: safeTeam };
     } catch (error) {
       return rejectWithValue(
-        error.response?.data?.message || "Failed to fetch dashboard data",
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to fetch dashboard data",
       );
     }
   },
   {
     condition: (_, { getState }) => {
-      if (!getTeamToken()) return false;
+      if (!getTeamToken() && !getAcademyToken()) return false;
       const { projects } = getState();
       if (projects.isLoading) return false;
       const now = Date.now();
@@ -397,8 +401,12 @@ const projectSlice = createSlice({
       .addCase(fetchDashboardData.fulfilled, (state, action) => {
         state.isLoading = false;
         state.stats = action.payload.stats;
-        state.projects = action.payload.projects;
-        state.teamMembers = action.payload.team;
+        state.projects = Array.isArray(action.payload.projects)
+          ? action.payload.projects
+          : [];
+        state.teamMembers = Array.isArray(action.payload.team)
+          ? action.payload.team
+          : [];
         state.lastDashboardFetchAt = Date.now();
         state.lastDashboardErrorAt = null;
 

@@ -87,7 +87,7 @@ const Sidebar = ({
       label: "Main Workspace",
       items: [
         { name: "Dashboard", path: "/dashboard", icon: Squares2X2Icon },
-        { name: "Projects", path: "/projects", icon: FolderIcon },
+        { name: "Practice", path: "/practice", icon: FolderIcon },
         { name: "Create Project", path: "/create-project", icon: PlusCircleIcon },
         { name: "Team", path: "/team", icon: UserGroupIcon },
         { name: "Activity", path: "/activity", icon: BoltIcon },
@@ -96,7 +96,7 @@ const Sidebar = ({
     {
       label: "Learning",
       items: [
-        { name: "Study Dashboard", path: "/study", icon: AcademicCapIcon },
+        { name: "Study", path: "/study", icon: AcademicCapIcon },
         { name: "DSA", path: "/study/dsa", icon: CpuChipIcon },
         { name: "Problems", path: "/problems", icon: CodeBracketIcon },
         { name: "AI Mock", path: "/interview", icon: SparklesIcon },

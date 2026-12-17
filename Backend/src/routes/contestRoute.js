@@ -3,12 +3,14 @@ import contestController from "../controllers/contestController.js";
 import contestSubmissionController from "../controllers/contestSubmissionController.js";
 import leaderboardController from "../controllers/leaderboardController.js";
 import adminMiddleware from "../middlewares/adminMiddleware.js";
+import { rateLimiter } from "../middlewares/authMiddleware.js";
 import { userMiddleware } from "../middlewares/userMiddleware.js";
 
 const contestRouter = express.Router();
 
 // Static paths must be registered before dynamic :id / :contestId segments
 contestRouter.get("/today", contestController.getTodayContest);
+contestRouter.get("/overview", userMiddleware, contestController.getArenaContestOverview);
 contestRouter.post("/create", adminMiddleware, contestController.createContest);
 contestRouter.get(
   "/problems",
@@ -34,10 +36,20 @@ contestRouter.delete(
   contestController.deleteContest,
 );
 
-contestRouter.get("/:contestId/problems", contestController.getContestProblems);
+contestRouter.get(
+  "/:contestId/problems",
+  userMiddleware,
+  contestController.getContestProblems,
+);
 contestRouter.get(
   "/:contestId/problem/:problemId",
+  userMiddleware,
   contestController.getContestProblem,
+);
+contestRouter.get(
+  "/:contestId/participants",
+  userMiddleware,
+  contestController.getContestParticipants,
 );
 contestRouter.post(
   "/:contestId/register",
@@ -52,6 +64,7 @@ contestRouter.get(
 
 contestRouter.get(
   "/:contestId/leaderboard",
+  userMiddleware,
   leaderboardController.getContestLeaderboard,
 );
 contestRouter.post(
@@ -59,14 +72,31 @@ contestRouter.post(
   adminMiddleware,
   leaderboardController.finalizeContestRankings,
 );
+contestRouter.post(
+  "/:contestId/pause",
+  adminMiddleware,
+  contestController.pauseContest,
+);
+contestRouter.post(
+  "/:contestId/resume",
+  adminMiddleware,
+  contestController.resumeContest,
+);
+contestRouter.post(
+  "/:contestId/cancel",
+  adminMiddleware,
+  contestController.cancelContest,
+);
 
 contestRouter.post(
   "/:contestId/problem/:problemId/submit",
+  rateLimiter,
   userMiddleware,
   contestSubmissionController.submitContestCode,
 );
 contestRouter.post(
   "/:contestId/problem/:problemId/run",
+  rateLimiter,
   userMiddleware,
   contestSubmissionController.runContestCode,
 );
