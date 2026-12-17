@@ -85,6 +85,18 @@ const ProblemSchema = new Schema(
       ],
       required: true,
     },
+    hints: {
+      type: [String],
+      default: [],
+    },
+    constraints: {
+      type: [String],
+      default: [],
+    },
+    companies: {
+      type: [String],
+      default: [],
+    },
     visibleTestCases: [
       {
         input: {

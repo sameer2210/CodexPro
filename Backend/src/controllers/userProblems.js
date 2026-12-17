@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Problem from "../models/problem.js";
 import SolutionVideo from "../models/solutionVideo.js";
 import Submission from "../models/submission.js";
@@ -359,6 +360,57 @@ export const getProfileAllProblems = async (req, res) => {
   } catch (err) {
     console.error("Error in getProfileAllProblems:", err);
     res.status(500).json({ error: err.message });
+  }
+};
+
+export const getUserBookmarks = async (req, res) => {
+  try {
+    const user = await User.findById(req.result._id)
+      .select("bookmarkedProblems")
+      .lean();
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+    return res.status(200).json({
+      success: true,
+      bookmarks: (user.bookmarkedProblems || []).map(String),
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+export const toggleProblemBookmark = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: "Invalid problem ID" });
+    }
+    const problemExists = await Problem.exists({ _id: id });
+    if (!problemExists) {
+      return res.status(404).json({ success: false, message: "Problem not found" });
+    }
+    const user = await User.findById(req.result._id).select("bookmarkedProblems");
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+    const list = (user.bookmarkedProblems || []).map(String);
+    const exists = list.includes(String(id));
+    const updated = await User.findByIdAndUpdate(
+      req.result._id,
+      exists
+        ? { $pull: { bookmarkedProblems: id } }
+        : { $addToSet: { bookmarkedProblems: id } },
+      { new: true },
+    ).select("bookmarkedProblems");
+
+    return res.status(200).json({
+      success: true,
+      bookmarked: !exists,
+      bookmarks: (updated?.bookmarkedProblems || []).map(String),
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
 

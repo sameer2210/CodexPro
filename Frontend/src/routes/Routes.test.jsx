@@ -14,6 +14,24 @@ vi.mock("../views/MainDashboard", () => ({
 vi.mock("../views/Study/StudyDashboard", () => ({
   default: () => <div data-testid="study-dashboard">StudyDashboard</div>,
 }));
+vi.mock("../views/Study/DSAPracticePage", () => ({
+  default: () => <div data-testid="dsa-practice-page">DSAPracticePage</div>,
+}));
+vi.mock("../views/Study/StudyCodingWorkspace", () => ({
+  default: () => <div data-testid="study-coding-workspace">StudyCodingWorkspace</div>,
+}));
+vi.mock("../views/Study/PrepHubPage", () => ({
+  default: () => <div data-testid="prep-hub-page">PrepHubPage</div>,
+}));
+vi.mock("../views/Study/StudyVisualizerPage", () => ({
+  default: () => <div data-testid="study-visualizer-page">StudyVisualizerPage</div>,
+}));
+vi.mock("../views/Study/SystemDesignHub", () => ({
+  default: () => <div data-testid="system-design-hub">SystemDesignHub</div>,
+}));
+vi.mock("../views/Study/PlanlyPage", () => ({
+  default: () => <div data-testid="planly-page">PlanlyPage</div>,
+}));
 vi.mock("../views/Practice/PracticeDashboard", () => ({
   default: () => <div data-testid="practice-dashboard">PracticeDashboard</div>,
 }));
@@ -93,7 +111,7 @@ describe("Dashboard Routing & Architecture Separation", () => {
     expect(localStorage.getItem("academy_token")).toBeNull();
   });
 
-  it("renders StudyDashboard at /study, DSAVisualizer at /study/dsa, and ArenaDashboard at /arena", async () => {
+  it("renders StudyDashboard at /study, DSAPracticePage at /study/dsa, StudyVisualizerPage at /study/visualizer, and ArenaDashboard at /arena", async () => {
     localStorage.setItem("academy_token", "ind-jwt-token");
 
     window.history.pushState({}, "", "/study");
@@ -103,8 +121,38 @@ describe("Dashboard Routing & Architecture Separation", () => {
 
     window.history.pushState({}, "", "/study/dsa");
     const dsaRender = render(<AppRoutesComponent />);
-    expect(await screen.findByTestId("dsa-visualizer")).toBeInTheDocument();
+    expect(await screen.findByTestId("dsa-practice-page")).toBeInTheDocument();
     dsaRender.unmount();
+
+    window.history.pushState({}, "", "/study/dsa/prob-1");
+    const workspaceRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("study-coding-workspace")).toBeInTheDocument();
+    workspaceRender.unmount();
+
+    window.history.pushState({}, "", "/study/prep-hub");
+    const prepRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("prep-hub-page")).toBeInTheDocument();
+    prepRender.unmount();
+
+    window.history.pushState({}, "", "/study/visualizer");
+    const visRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("study-visualizer-page")).toBeInTheDocument();
+    visRender.unmount();
+
+    window.history.pushState({}, "", "/study/system-design");
+    const sdRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("system-design-hub")).toBeInTheDocument();
+    sdRender.unmount();
+
+    window.history.pushState({}, "", "/study/planly");
+    const planlyRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("planly-page")).toBeInTheDocument();
+    planlyRender.unmount();
+
+    window.history.pushState({}, "", "/visualizer");
+    const legacyVisRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("dsa-visualizer")).toBeInTheDocument();
+    legacyVisRender.unmount();
 
     window.history.pushState({}, "", "/arena");
     render(<AppRoutesComponent />);

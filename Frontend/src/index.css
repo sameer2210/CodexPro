@@ -1,5 +1,22 @@
 @import "tailwindcss";
 
+:root {
+  --study-bg-base: #0a0a0b;
+  --study-bg-sidebar: #0e0e10;
+  --study-bg-card: #141416;
+  --study-bg-elevated: #1c1c1f;
+  --study-border-subtle: #232326;
+  --study-border-hover: #323236;
+  --study-text-primary: #f4f4f5;
+  --study-text-secondary: #a1a1aa;
+  --study-text-muted: #71717a;
+  --study-accent-blue: #2563eb;
+  --study-accent-gold: #eab308;
+  --study-status-basic: #22c55e;
+  --study-status-core: #f59e0b;
+  --study-status-pro: #ef4444;
+}
+
 @layer utilities {
   .custom-scrollbar {
     scrollbar-width: none; /* Firefox */

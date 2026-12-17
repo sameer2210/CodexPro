@@ -21,6 +21,12 @@ const ResetPassword = lazy(() => import("../components/auth/ResetPassword"));
 const Landing = lazy(() => import("../views/Landing"));
 const MainDashboard = lazy(() => import("../views/MainDashboard"));
 const StudyDashboard = lazy(() => import("../views/Study/StudyDashboard"));
+const DSAPracticePage = lazy(() => import("../views/Study/DSAPracticePage"));
+const StudyCodingWorkspace = lazy(() => import("../views/Study/StudyCodingWorkspace"));
+const PrepHubPage = lazy(() => import("../views/Study/PrepHubPage"));
+const StudyVisualizerPage = lazy(() => import("../views/Study/StudyVisualizerPage"));
+const SystemDesignHub = lazy(() => import("../views/Study/SystemDesignHub"));
+const PlanlyPage = lazy(() => import("../views/Study/PlanlyPage"));
 const PracticeDashboard = lazy(
   () => import("../views/Practice/PracticeDashboard"),
 );
@@ -181,7 +187,12 @@ const Routes = () => {
 
             {/* Study Area (Learning Workspace + DSA) */}
             <Route path="/study" element={<StudyDashboard />} />
-            <Route path="/study/dsa" element={<DSAVisualizer />} />
+            <Route path="/study/dsa" element={<DSAPracticePage />} />
+            <Route path="/study/dsa/:problemId" element={<StudyCodingWorkspace />} />
+            <Route path="/study/prep-hub" element={<PrepHubPage />} />
+            <Route path="/study/visualizer" element={<StudyVisualizerPage />} />
+            <Route path="/study/system-design" element={<SystemDesignHub />} />
+            <Route path="/study/planly" element={<PlanlyPage />} />
             <Route path="/stats" element={<DashboardPage />} />
             <Route path="/premium" element={<Premium />} />
 

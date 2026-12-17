@@ -31,6 +31,25 @@ export const studyApi = {
     api
       .patch(`/study/team/assignments/${id}/status`, { status })
       .then((r) => r.data),
+  getTodayTasks: (mode = "individual") =>
+    api.get("/study/today-tasks", { params: { mode } }).then((r) => r.data),
+  regenerateTodayTasks: (mode = "individual") =>
+    api.post("/study/today-tasks/regenerate", { mode }).then((r) => r.data),
+  toggleTodayTask: (taskId, payload) =>
+    api.patch(`/study/today-tasks/${taskId}`, payload).then((r) => r.data),
+  getPlans: () => api.get("/study/plans").then((r) => r.data),
+  createPlan: (payload) => api.post("/study/plans", payload).then((r) => r.data),
+  updatePlanItem: (planId, itemId, payload) =>
+    api.patch(`/study/plans/${planId}/items/${itemId}`, payload).then((r) => r.data),
+  deletePlan: (planId) => api.delete(`/study/plans/${planId}`).then((r) => r.data),
+  getSystemDesignModules: () =>
+    api.get("/study/system-design").then((r) => r.data),
+  getSystemDesignModule: (slug) =>
+    api.get(`/study/system-design/${slug}`).then((r) => r.data),
+  submitSystemDesignQuiz: (slug, answers) =>
+    api.post(`/study/system-design/${slug}/quiz`, { answers }).then((r) => r.data),
+  toggleSystemDesignBookmark: (slug) =>
+    api.post(`/study/system-design/${slug}/bookmark`).then((r) => r.data),
 };
 
 export default studyApi;

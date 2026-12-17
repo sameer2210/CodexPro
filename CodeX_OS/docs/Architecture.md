@@ -62,8 +62,10 @@ Target student workflow (Proposed):
 | Route | Owner | Purpose |
 |-------|-------|---------|
 | `/dashboard`, `/projects`, `/team`, `/activity` | `views/MainDashboard.jsx` | Default authenticated Main Workspace Dashboard (projects, team, analytics, timer); gates Team API calls on `codex_token` |
-| `/study`, `/stats` | `views/Study/StudyDashboard.jsx` (`dashboards/DashboardPage.jsx`) | Learning & coding practice analytics (`academy_token`) |
-| `/study/dsa`, `/visualizer` | `components/academy/DSAVisualizer.jsx` | Interactive DSA visualizer |
+| `/study`, `/stats` | `views/Study/StudyDashboard.jsx` (`dashboards/DashboardPage.jsx`) | Learning workspace hub: DSA progress, Today's Tasks, POTD, Pinned Subjects, Planly, Team Assignments |
+| `/study/dsa`, `/study/dsa/:problemId` | `views/Study/DSAPracticePage.jsx`, `views/Study/StudyCodingWorkspace.jsx` | DSA Practice Set & Split-Pane Coding Workspace (reuses `CodeEditor.jsx` with `contestMode={true}`) |
+| `/study/prep-hub`, `/study/system-design`, `/study/planly` | `views/Study/PrepHubPage.jsx`, `SystemDesignHub.jsx`, `PlanlyPage.jsx` | Prephub Roadmap, System Design Hub, and Planly Planner |
+| `/study/visualizer`, `/visualizer` | `views/Study/StudyVisualizerPage.jsx`, `components/academy/DSAVisualizer.jsx` | Interactive DSA visualizer (inside Study shell + standalone `/visualizer`) |
 | `/arena`, `/contests` | `views/Arena/ArenaDashboard.jsx` (`views/Arena/ContestPage.jsx`) | Coding competitions & arena |
 
 - **Authenticated routing & back-navigation:** `PublicRoute` redirects authenticated sessions (`codex_token` or `academy_token`) from `/`, `/login`, and `/register` to `/dashboard` (`replace`); `Login.jsx`/`Register.jsx` navigate with `{ replace: true }`; `Sidebar` logout clears only the active session(s) and navigates to `/`.
@@ -107,6 +109,6 @@ Do not execute hostile user code in the Express process. Prefer isolated judge w
 
 ## Three-Dashboard Architecture
 - **Hub (`/dashboard`):** `MainDashboard.jsx` presents three containers linking to `/study`, `/practice`, and `/arena`.
-- **Study (`/study`, `/api/study/*`):** `StudyDashboard.jsx` + `study.routes.js` / `study.controller.js` / `study.service.js` manage private `StudyFolder`/`StudyFile`/`StudyProgress` (`ownerId = req.result._id`), `StudyRecommendation`, and `TeamStudyAssignment` keyed by `(teamId, memberId)`.
+- **Study (`/study/*`, `/api/study/*`):** `StudyLayout` (`StudySidebar` with fixed `/dashboard` return link, sticky profile footer, `NoteSpaceDrawer`) wraps `StudyDashboard.jsx`, `DSAPracticePage.jsx`, `PrepHubPage.jsx`, `StudyVisualizerPage.jsx`, `SystemDesignHub.jsx`, `PlanlyPage.jsx`, and `StudyCodingWorkspace.jsx` (sidebar hidden, reuses `CodeEditor.jsx` with `contestMode={true}`, `showMinimap={false}`). Backend `study.routes.js` / `study.controller.js` / `study.service.js` / `studyDailyTask.service.js` / `studyPlan.service.js` / `systemDesign.service.js` manage `StudyFolder`, `StudyFile`, `StudyProgress`, `StudyDailyTask` (atomic `PENDING`/`GENERATING`/`READY`/`FALLBACK_READY` with 45s lease recovery), `StudyPlan`, `SystemDesignModule`, `SystemDesignProgress`, `StudyRecommendation`, and `TeamStudyAssignment`.
 - **Practice (`/practice`, `/projects`):** `PracticeDashboard.jsx` reuses `projectSlice.js` and `/api/projects/*`.
 - **Arena (`/arena`, `/api/arena/*`):** `ArenaDashboard.jsx` + `arena.routes.js` / `arena.controller.js` / `arena.service.js` manage `ArenaDailyProblem` (`Asia/Kolkata`), `ArenaRecommendation`, `TeamArenaAssignment`, and hardened Judge0 `/api/submission/*` execution (`hiddenTestCases` stripped via `toPublicProblem`).

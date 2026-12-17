@@ -10,7 +10,7 @@ const studyProgressSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ["languages", "dsa", "system-design"],
+      enum: ["languages", "dsa", "system-design", "visualizer"],
       required: true,
     },
     topicKey: {

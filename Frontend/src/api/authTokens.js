@@ -178,7 +178,11 @@ export const clearContestDrafts = () => {
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith("codex_contest_draft_")) {
+      if (
+        key &&
+        (key.startsWith("codex_contest_draft_") ||
+          key.startsWith("codex_study_draft_"))
+      ) {
         keysToRemove.push(key);
       }
     }

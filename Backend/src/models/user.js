@@ -79,6 +79,10 @@ const userScehma = Schema(
       type: Boolean,
       default: false,
     },
+    bookmarkedProblems: {
+      type: [{ type: Schema.Types.ObjectId, ref: "problem" }],
+      default: [],
+    },
     tokensLeft: {
       type: Number,
       default: 10,

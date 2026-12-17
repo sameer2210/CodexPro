@@ -90,6 +90,20 @@ vi.mock("../services/studyApi", () => ({
       isAdmin: false,
       assignments: [],
     }),
+    getTodayTasks: vi.fn().mockResolvedValue({
+      dailyTask: {
+        tasks: [
+          {
+            taskId: "t1",
+            title: "Solve 0 and 1 Knapsack",
+            type: "dsa",
+            completed: false,
+            targetRoute: "/study/dsa/p-potd",
+          },
+        ],
+        source: "fallback",
+      },
+    }),
   },
 }));
 
@@ -180,16 +194,19 @@ describe("Three Dashboard Architecture Views", () => {
     expect(screen.getByRole("button", { name: /initialize project/i })).toBeInTheDocument();
   });
 
-  it("StudyDashboard renders Coding Languages, DSA, and System Design categories", async () => {
+  it("StudyDashboard renders Pinned Subjects, DSA Progress, Today's Learning Tasks, and Problem Of The Day", async () => {
     render(
       <MemoryRouter>
         <StudyDashboard />
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Coding Languages")).toBeInTheDocument();
-    expect(screen.getByText("Data Structures & Algorithms")).toBeInTheDocument();
-    expect(screen.getByText("System Design")).toBeInTheDocument();
+    expect(await screen.findByText("Pinned Subjects")).toBeInTheDocument();
+    expect(screen.getByText("DSA Practice Set")).toBeInTheDocument();
+    expect(screen.getAllByText("System Design").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("DSA Progress")).toBeInTheDocument();
+    expect(screen.getByText("Today's Learning Tasks")).toBeInTheDocument();
+    expect(screen.getByText("Problem Of The Day")).toBeInTheDocument();
   });
 
   it("ArenaDashboard renders Contest Overview and reuses shared Problems UI", async () => {

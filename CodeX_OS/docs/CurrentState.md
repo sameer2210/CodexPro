@@ -13,7 +13,7 @@ Directory names show intended organization, not that every feature works. Prefer
 |------|------|--------|
 | Entry | `main.jsx` → providers → `App.jsx` → `routes/Routes.jsx` | Verified |
 | IDE / Main dashboard | `views/MainDashboard.jsx` → `/dashboard`, `/projects`, `/team`, `/activity` | Active |
-| Study dashboard | `views/Study/StudyDashboard.jsx` (`components/dashboards/DashboardPage.jsx`) → `/study`, `/stats` | **Implemented** |
+| Study experience | `views/Study/{StudyDashboard,DSAPracticePage,StudyCodingWorkspace,PrepHubPage,StudyVisualizerPage,SystemDesignHub,PlanlyPage}.jsx` (`components/study/*`) → `/study`, `/study/dsa`, `/study/dsa/:problemId`, `/study/prep-hub`, `/study/visualizer`, `/study/system-design`, `/study/planly` | **Implemented** |
 | Arena dashboard | `views/Arena/ArenaDashboard.jsx` (`views/Arena/ContestPage.jsx`) → `/arena`, `/contests` | **Implemented** |
 | Premium checkout UI | `components/common/Premium.jsx` → `/premium` | **Implemented** (route only; no payment logic change) |
 | PremiumDashboard | `Frontend/src/deferred/PremiumDashboard.jsx` | **Deferred** (expects auth.profile fields absent from authSlice) |

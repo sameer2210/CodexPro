@@ -1,4 +1,7 @@
 import * as studyService from "../services/study.service.js";
+import * as dailyTaskService from "../services/studyDailyTask.service.js";
+import * as studyPlanService from "../services/studyPlan.service.js";
+import * as systemDesignService from "../services/systemDesign.service.js";
 
 export const getCategories = async (req, res, next) => {
   try {
@@ -169,6 +172,138 @@ export const updateTeamAssignmentStatus = async (req, res, next) => {
       req.body?.status,
     );
     return res.json({ success: true, assignmentStatus: status });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getTodayTasks = async (req, res, next) => {
+  try {
+    const mode = req.query.mode === "team" ? "team" : "individual";
+    const dailyTask = await dailyTaskService.getOrGenerateTodayTasks(
+      req.result._id,
+      { mode, regenerate: false },
+    );
+    return res.json({ success: true, dailyTask });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const regenerateTodayTasks = async (req, res, next) => {
+  try {
+    const mode = req.body?.mode === "team" ? "team" : "individual";
+    const dailyTask = await dailyTaskService.getOrGenerateTodayTasks(
+      req.result._id,
+      { mode, regenerate: true },
+    );
+    return res.json({ success: true, dailyTask });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const toggleTodayTask = async (req, res, next) => {
+  try {
+    const mode = req.body?.mode === "team" ? "team" : "individual";
+    const dailyTask = await dailyTaskService.toggleTodayTaskCompletion(
+      req.result._id,
+      req.params.taskId,
+      { completed: req.body?.completed, mode },
+    );
+    return res.json({ success: true, dailyTask });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getPlans = async (req, res, next) => {
+  try {
+    const plans = await studyPlanService.getUserPlans(req.result._id);
+    return res.json({ success: true, plans });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const createStudyPlan = async (req, res, next) => {
+  try {
+    const plan = await studyPlanService.createPlan(req.result._id, req.body);
+    return res.status(201).json({ success: true, plan });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const updateStudyPlanItem = async (req, res, next) => {
+  try {
+    const plan = await studyPlanService.updatePlanItem(
+      req.result._id,
+      req.params.planId,
+      req.params.itemId,
+      req.body,
+    );
+    return res.json({ success: true, plan });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const deleteStudyPlan = async (req, res, next) => {
+  try {
+    const result = await studyPlanService.deletePlan(
+      req.result._id,
+      req.params.planId,
+    );
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const listSystemDesign = async (req, res, next) => {
+  try {
+    const modules = await systemDesignService.listSystemDesignModules(
+      req.result._id,
+    );
+    return res.json({ success: true, modules });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const getSystemDesignBySlug = async (req, res, next) => {
+  try {
+    const module = await systemDesignService.getSystemDesignModule(
+      req.result._id,
+      req.params.slug,
+    );
+    return res.json({ success: true, module });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const submitSystemDesignQuiz = async (req, res, next) => {
+  try {
+    const result = await systemDesignService.submitSystemDesignQuiz(
+      req.result._id,
+      req.params.slug,
+      req.body?.answers,
+    );
+    return res.json({ success: true, ...result });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const toggleSystemDesignBookmark = async (req, res, next) => {
+  try {
+    const progress = await systemDesignService.toggleSystemDesignBookmark(
+      req.result._id,
+      req.params.slug,
+    );
+    return res.json({ success: true, progress });
   } catch (err) {
     return next(err);
   }

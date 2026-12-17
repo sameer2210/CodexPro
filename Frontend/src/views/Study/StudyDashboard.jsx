@@ -1,68 +1,91 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  AcademicCapIcon,
-  CheckCircleIcon,
-  DocumentTextIcon,
-  FolderIcon,
-  FolderPlusIcon,
-  PlusIcon,
-  SparklesIcon,
-  TrashIcon,
-  UserGroupIcon,
-} from "@heroicons/react/24/outline";
-import { Link } from "react-router-dom";
-import Sidebar from "../../components/layout/Sidebar";
-import { getTeamToken } from "../../api/config";
-import { useTheme } from "../../context/ThemeContext";
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
+  Circle,
+  Code2,
+  Layers,
+  Pin,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react";
+import StudyLayout from "../../components/study/layout/StudyLayout";
+import DSAProgressCard from "../../components/study/dashboard/DSAProgressCard";
+import {
+  StudyCard,
+  StudyErrorState,
+} from "../../components/study/shared/StudyPrimitives";
+import useProblemsCatalog from "../../hooks/useProblemsCatalog";
+import { isProblemSolved } from "../../utils/problemFilters";
+import api, { getTeamToken } from "../../api/config";
+import studyApi from "../../services/studyApi";
 import { useAppSelector } from "../../store/hooks";
 import { notify } from "../../lib/notify";
-import studyApi from "../../services/studyApi";
 
 const StudyDashboard = () => {
-  const { isDarkMode } = useTheme();
+  const navigate = useNavigate();
   const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
-  const hasTeamSession = !!getTeamToken() || reduxIsAuth;
+  const authUser = useAppSelector((state) => state.auth.user);
+  const hasTeamSession = Boolean(getTeamToken() || reduxIsAuth);
+
+  const { allProblems, solvedProblems, stats, loading: catalogLoading } =
+    useProblemsCatalog();
 
   const [categories, setCategories] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState("languages");
-  const [selectedTopic, setSelectedTopic] = useState("javascript");
-  const [folders, setFolders] = useState([]);
-  const [files, setFiles] = useState([]);
-  const [currentFolderId, setCurrentFolderId] = useState(null);
-  const [activeFile, setActiveFile] = useState(null);
-  const [editorContent, setEditorContent] = useState("");
-  const [newFolderName, setNewFolderName] = useState("");
-  const [newFileName, setNewFileName] = useState("");
-
-  const [recommendation, setRecommendation] = useState(null);
+  const [dailyTask, setDailyTask] = useState(null);
+  const [potd, setPotd] = useState(null);
   const [teamData, setTeamData] = useState(null);
-  const [assignmentForm, setAssignmentForm] = useState({
-    title: "",
-    description: "",
-    scope: "team",
-    targetMemberId: "",
-  });
-
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [error, setError] = useState(null);
+  const [assignmentTitle, setAssignmentTitle] = useState("");
 
-  const loadStudyWorkspace = useCallback(async () => {
+  const displayName = useMemo(() => {
+    try {
+      const academy = JSON.parse(localStorage.getItem("academy_user") || "null");
+      if (academy?.firstName) return academy.firstName;
+    } catch {
+      /* ignore */
+    }
+    return authUser?.username || authUser?.name || "Learner";
+  }, [authUser]);
+
+  const solvedByDifficulty = useMemo(() => {
+    const counts = { easy: 0, medium: 0, hard: 0 };
+    allProblems.forEach((p) => {
+      if (isProblemSolved(p?._id, solvedProblems)) {
+        const key = String(p?.difficulty || "").toLowerCase();
+        if (key in counts) counts[key]++;
+      }
+    });
+    return counts;
+  }, [allProblems, solvedProblems]);
+
+  const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
+    const mode = hasTeamSession ? "team" : "individual";
     try {
-      const catRes = await studyApi.getCategories();
-      const cats = catRes.categories || [];
-      setCategories(cats);
-
-      const mode = hasTeamSession ? "team" : "individual";
-      const [recRes, teamRes] = await Promise.allSettled([
-        studyApi.getRecommendations(mode),
+      const [catRes, taskRes, potdRes, teamRes] = await Promise.allSettled([
+        studyApi.getCategories(),
+        studyApi.getTodayTasks(mode),
+        api.get("/arena/daily"),
         hasTeamSession ? studyApi.getTeamAssignments() : Promise.resolve(null),
       ]);
 
-      if (recRes.status === "fulfilled") {
-        setRecommendation(recRes.value?.recommendation || null);
+      if (catRes.status === "fulfilled") {
+        setCategories(catRes.value?.categories || []);
+      } else {
+        throw catRes.reason;
+      }
+
+      if (taskRes.status === "fulfilled") {
+        setDailyTask(taskRes.value?.dailyTask || null);
+      }
+      if (potdRes.status === "fulfilled") {
+        setPotd(potdRes.value?.data || null);
       }
       if (teamRes.status === "fulfilled" && teamRes.value) {
         setTeamData(teamRes.value);
@@ -74,643 +97,382 @@ const StudyDashboard = () => {
     }
   }, [hasTeamSession]);
 
-  const loadTopicTree = useCallback(async () => {
-    if (!selectedCategory || !selectedTopic) return;
-    try {
-      const tree = await studyApi.getTree({
-        category: selectedCategory,
-        topicKey: selectedTopic,
-      });
-      setFolders(tree.folders || []);
-      setFiles(tree.files || []);
-    } catch (err) {
-      notify(err?.response?.data?.message || "Failed to load files", "error");
-    }
-  }, [selectedCategory, selectedTopic]);
-
   useEffect(() => {
-    loadStudyWorkspace();
-  }, [loadStudyWorkspace]);
+    loadDashboard();
+  }, [loadDashboard]);
 
-  useEffect(() => {
-    setCurrentFolderId(null);
-    setActiveFile(null);
-    setEditorContent("");
-    loadTopicTree();
-  }, [loadTopicTree]);
-
-  const currentCategoryObj = useMemo(
-    () => categories.find((c) => c.key === selectedCategory) || categories[0],
-    [categories, selectedCategory],
-  );
-
-  const currentTopicObj = useMemo(
-    () =>
-      (currentCategoryObj?.topics || []).find((t) => t.key === selectedTopic),
-    [currentCategoryObj, selectedTopic],
-  );
-
-  const visibleFolders = useMemo(
-    () =>
-      folders.filter(
-        (f) => String(f.parentId || "") === String(currentFolderId || ""),
-      ),
-    [folders, currentFolderId],
-  );
-
-  const visibleFiles = useMemo(
-    () =>
-      files.filter(
-        (f) => String(f.folderId || "") === String(currentFolderId || ""),
-      ),
-    [files, currentFolderId],
-  );
-
-  const handleSelectCategory = (cat) => {
-    setSelectedCategory(cat.key);
-    const firstTopic = cat.topics?.[0]?.key || "";
-    setSelectedTopic(firstTopic);
-  };
-
-  const handleCreateFolder = async (e) => {
-    e.preventDefault();
-    if (!newFolderName.trim()) return;
+  const handleToggleTask = async (task) => {
+    const mode = hasTeamSession ? "team" : "individual";
     try {
-      await studyApi.createFolder({
-        category: selectedCategory,
-        topicKey: selectedTopic,
-        name: newFolderName.trim(),
-        parentId: currentFolderId,
+      const res = await studyApi.toggleTodayTask(task.taskId, {
+        completed: !task.completed,
+        mode,
       });
-      setNewFolderName("");
-      await loadTopicTree();
-      notify("Folder created", "success");
+      setDailyTask(res.dailyTask);
     } catch (err) {
-      notify(err?.response?.data?.message || "Failed to create folder", "error");
+      notify(err?.response?.data?.message || "Failed to update task", "error");
     }
   };
 
-  const handleCreateFile = async (e) => {
-    e.preventDefault();
-    if (!newFileName.trim()) return;
+  const handleRegenerateTasks = async () => {
+    setRegenerating(true);
+    const mode = hasTeamSession ? "team" : "individual";
     try {
-      const res = await studyApi.createFile({
-        category: selectedCategory,
-        topicKey: selectedTopic,
-        folderId: currentFolderId,
-        name: newFileName.trim(),
-        content: `# ${newFileName.trim()}\n\n`,
-      });
-      setNewFileName("");
-      await loadTopicTree();
-      if (res.file) {
-        setActiveFile(res.file);
-        setEditorContent(res.file.content || "");
-      }
-      notify("Study note created", "success");
+      const res = await studyApi.regenerateTodayTasks(mode);
+      setDailyTask(res.dailyTask);
+      notify("Today tasks refreshed", "success");
     } catch (err) {
-      notify(err?.response?.data?.message || "Failed to create file", "error");
-    }
-  };
-
-  const handleOpenFile = async (file) => {
-    try {
-      const res = await studyApi.getFile(file._id);
-      setActiveFile(res.file);
-      setEditorContent(res.file?.content || "");
-    } catch (err) {
-      notify(err?.response?.data?.message || "Failed to open file", "error");
-    }
-  };
-
-  const handleSaveFile = async () => {
-    if (!activeFile) return;
-    setSaving(true);
-    try {
-      const res = await studyApi.updateFile(activeFile._id, {
-        content: editorContent,
-        expectedVersion: activeFile.version,
-      });
-      setActiveFile(res.file);
-      notify("Study note saved", "success");
-    } catch (err) {
-      notify(err?.response?.data?.message || "Failed to save note", "error");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDeleteFolder = async (folderId) => {
-    try {
-      await studyApi.deleteFolder(folderId, false);
-      await loadTopicTree();
-      notify("Folder deleted", "success");
-    } catch (err) {
-      if (err?.response?.status === 409) {
-        try {
-          await studyApi.deleteFolder(folderId, true);
-          await loadTopicTree();
-          notify("Folder and contents deleted", "success");
-          return;
-        } catch (cascadeErr) {
-          notify(
-            cascadeErr?.response?.data?.message || "Failed to delete folder",
-            "error",
-          );
-          return;
-        }
-      }
-      notify(err?.response?.data?.message || "Failed to delete folder", "error");
-    }
-  };
-
-  const handleDeleteFile = async (fileId) => {
-    try {
-      await studyApi.deleteFile(fileId);
-      if (activeFile?._id === fileId) {
-        setActiveFile(null);
-        setEditorContent("");
-      }
-      await loadTopicTree();
-      notify("File deleted", "success");
-    } catch (err) {
-      notify(err?.response?.data?.message || "Failed to delete file", "error");
-    }
-  };
-
-  const handleToggleTopicCompleted = async () => {
-    const nextCompleted = !currentTopicObj?.completed;
-    try {
-      await studyApi.updateProgress({
-        category: selectedCategory,
-        topicKey: selectedTopic,
-        completed: nextCompleted,
-      });
-      await loadStudyWorkspace();
       notify(
-        nextCompleted ? "Topic marked completed" : "Topic marked in progress",
-        "success",
+        err?.response?.data?.message || "Failed to regenerate tasks",
+        "error",
       );
-    } catch (err) {
-      notify(err?.response?.data?.message || "Failed to update progress", "error");
+    } finally {
+      setRegenerating(false);
     }
   };
 
-  const handleRefreshAi = async () => {
-    try {
-      const mode = hasTeamSession ? "team" : "individual";
-      const res = await studyApi.refreshRecommendations(mode);
-      setRecommendation(res.recommendation || null);
-      notify("AI roadmap refreshed", "success");
-    } catch {
-      notify("AI recommendations unavailable right now", "error");
-    }
-  };
-
-  const handleCreateTeamAssignment = async (e) => {
+  const handleCreateAssignment = async (e) => {
     e.preventDefault();
-    if (!assignmentForm.title.trim()) return;
+    if (!assignmentTitle.trim()) return;
     try {
       await studyApi.createTeamAssignment({
-        title: assignmentForm.title.trim(),
-        description: assignmentForm.description.trim(),
-        category: selectedCategory,
-        topicKey: selectedTopic,
-        scope: assignmentForm.scope,
-        targetMemberIds:
-          assignmentForm.scope === "member" && assignmentForm.targetMemberId
-            ? [assignmentForm.targetMemberId]
-            : [],
-      });
-      setAssignmentForm({
-        title: "",
-        description: "",
+        title: assignmentTitle.trim(),
         scope: "team",
-        targetMemberId: "",
       });
+      setAssignmentTitle("");
       const updated = await studyApi.getTeamAssignments();
       setTeamData(updated);
       notify("Team study assignment created", "success");
     } catch (err) {
-      notify(err?.response?.data?.message || "Failed to assign task", "error");
-    }
-  };
-
-  const handleUpdateAssignmentStatus = async (assignmentId, status) => {
-    try {
-      await studyApi.updateTeamAssignmentStatus(assignmentId, status);
-      const updated = await studyApi.getTeamAssignments();
-      setTeamData(updated);
-      notify("Assignment status updated", "success");
-    } catch (err) {
-      notify(err?.response?.data?.message || "Failed to update status", "error");
+      notify(
+        err?.response?.data?.message || "Failed to create assignment",
+        "error",
+      );
     }
   };
 
   return (
-    <div
-      className={`min-h-screen flex ${
-        isDarkMode ? "bg-[#0B0E11] text-[#E6E8E5]" : "bg-[#F4F6F5] text-[#0B0E11]"
-      }`}
-    >
-      <div className="hidden lg:block fixed inset-y-0 left-0 z-40">
-        <Sidebar isCollapsed={true} />
-      </div>
+    <StudyLayout>
+      <div className="max-w-[1400px] mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        {error && <StudyErrorState message={error} onRetry={loadDashboard} />}
 
-      <main className="flex-1 lg:ml-20 p-4 sm:p-6 lg:p-10 space-y-6 min-w-0">
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-widest text-[#17E1FF]">
-              <AcademicCapIcon className="w-4 h-4" />
-              <span>
-                {hasTeamSession ? "Team Study Workspace" : "Individual Study Workspace"}
-              </span>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Main Column (68%) */}
+          <div className="lg:col-span-8 space-y-6 min-w-0">
+            {/* A. Greeting Header */}
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold tracking-tight text-[#F4F4F5]">
+                Welcome back, {displayName}
+              </h1>
+              <p className="text-xs text-[#A1A1AA]">
+                One focused push today builds lasting mastery.
+              </p>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight mt-1">
-              Study Dashboard
-            </h1>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <Link
-              to="/stats"
-              className="px-4 py-2 rounded-xl border border-current/15 text-xs font-bold uppercase hover:border-[#17E1FF]"
-            >
-              DSA Stats
-            </Link>
-            <Link
-              to="/study/dsa"
-              className="px-4 py-2 rounded-xl bg-[#17E1FF] text-black text-xs font-bold uppercase"
-            >
-              DSA Visualizer
-            </Link>
-          </div>
-        </header>
+            {/* B. Hero Banner */}
+            <StudyCard className="p-6 bg-gradient-to-r from-[#141416] via-[#18181c] to-[#141416] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#2563EB]/15 text-[#60A5FA] text-[11px] font-medium">
+                  <Sparkles className="w-3 h-3" />
+                  <span>Structured Study Hub</span>
+                </div>
+                <h2 className="text-lg font-bold text-[#F4F4F5]">
+                  Your Engineering Roadmap & Practice
+                </h2>
+                <p className="text-xs text-[#A1A1AA] max-w-lg">
+                  Continue DSA problems, step through visual algorithms, or
+                  master System Design case studies.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/study/prep-hub")}
+                className="px-4 py-2 rounded-lg bg-[#F4F4F5] text-[#0A0A0B] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white cursor-pointer flex-shrink-0"
+              >
+                <span>Open Prephub</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </StudyCard>
 
-        {error && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
-            {error}
-          </div>
-        )}
-
-        {loading ? (
-          <div className="p-12 text-center text-sm opacity-60">
-            Loading Study Workspace...
-          </div>
-        ) : (
-          <>
-            {/* Category Tabs */}
-            <div className="flex flex-wrap gap-3">
-              {categories.map((cat) => (
+            {/* C. Pinned Subjects */}
+            <section className="space-y-3" aria-label="Pinned Subjects">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-[#F4F4F5] flex items-center gap-2">
+                  <Pin className="w-3.5 h-3.5 text-[#71717A]" />
+                  <span>Pinned Subjects</span>
+                </h2>
                 <button
-                  key={cat.key}
                   type="button"
-                  onClick={() => handleSelectCategory(cat)}
-                  className={`px-5 py-2.5 rounded-2xl text-sm font-bold border transition-all ${
-                    selectedCategory === cat.key
-                      ? "bg-[#17E1FF] text-black border-[#17E1FF]"
-                      : isDarkMode
-                        ? "bg-white/5 border-white/10 hover:border-white/25"
-                        : "bg-white border-[#0B0E11]/15 hover:border-[#0B0E11]/30"
-                  }`}
+                  onClick={() => navigate("/study/prep-hub")}
+                  className="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#232326] text-xs text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
                 >
-                  {cat.label}
+                  Explore All
                 </button>
-              ))}
-            </div>
-
-            {/* Topic Pills + Completion */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-current/10 bg-white/5">
-              <div className="flex flex-wrap gap-2">
-                {(currentCategoryObj?.topics || []).map((topic) => (
-                  <button
-                    key={topic.key}
-                    type="button"
-                    onClick={() => setSelectedTopic(topic.key)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${
-                      selectedTopic === topic.key
-                        ? "bg-[#17E1FF]/20 border-[#17E1FF] text-[#17E1FF]"
-                        : "border-current/15 opacity-75 hover:opacity-100"
-                    }`}
-                  >
-                    {topic.completed && (
-                      <CheckCircleIcon className="w-3.5 h-3.5 text-emerald-400" />
-                    )}
-                    <span>{topic.label}</span>
-                  </button>
-                ))}
               </div>
 
-              {currentTopicObj && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={handleToggleTopicCompleted}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-bold border ${
-                    currentTopicObj.completed
-                      ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
-                      : "border-current/20 hover:border-[#17E1FF]"
-                  }`}
+                  onClick={() => navigate("/study/dsa")}
+                  className="p-4 rounded-xl bg-[#141416] border border-[#232326] hover:border-[#323236] flex items-center gap-3 text-left transition-colors cursor-pointer"
                 >
-                  {currentTopicObj.completed ? "Completed" : "Mark Topic Completed"}
+                  <div className="w-10 h-10 rounded-lg bg-[#1C1C1F] border border-[#232326] flex items-center justify-center text-[#2563EB] flex-shrink-0">
+                    <Code2 className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#F4F4F5] truncate">
+                      DSA Practice Set
+                    </div>
+                    <div className="text-xs text-[#71717A]">
+                      {stats.solved} / {stats.total} solved
+                    </div>
+                  </div>
                 </button>
-              )}
-            </div>
 
-            {/* Files/Folders + Editor */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-4 rounded-2xl border border-current/10 p-5 space-y-4 bg-white/5">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-bold text-sm uppercase tracking-wider">
-                    Private Study Files
+                <button
+                  type="button"
+                  onClick={() => navigate("/study/system-design")}
+                  className="p-4 rounded-xl bg-[#141416] border border-[#232326] hover:border-[#323236] flex items-center gap-3 text-left transition-colors cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-lg bg-[#1C1C1F] border border-[#232326] flex items-center justify-center text-[#22C55E] flex-shrink-0">
+                    <Layers className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#F4F4F5] truncate">
+                      System Design
+                    </div>
+                    <div className="text-xs text-[#71717A]">
+                      {(categories.find((c) => c.key === "system-design")?.topics || []).length}{" "}
+                      core modules
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </section>
+
+            {/* D. AI-Powered Today Tasks */}
+            <StudyCard className="p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#F4F4F5] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#EAB308]" />
+                    <span>Today&apos;s Learning Tasks</span>
                   </h2>
-                  {currentFolderId && (
-                    <button
-                      type="button"
-                      onClick={() => setCurrentFolderId(null)}
-                      className="text-xs text-[#17E1FF] underline"
-                    >
-                      Back to Root
-                    </button>
-                  )}
+                  <p className="text-[11px] text-[#71717A]">
+                    {dailyTask?.source === "ai_generated"
+                      ? "Personalized by AI from your progress"
+                      : "Deterministic daily plan from your unsolved topics"}
+                  </p>
                 </div>
 
-                <form onSubmit={handleCreateFolder} className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="New folder..."
-                    value={newFolderName}
-                    onChange={(e) => setNewFolderName(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-xl bg-black/20 border border-current/15 text-xs outline-none"
+                <button
+                  type="button"
+                  disabled={regenerating}
+                  onClick={handleRegenerateTasks}
+                  className="px-2.5 py-1 rounded-lg bg-[#1C1C1F] border border-[#232326] text-xs text-[#A1A1AA] hover:text-[#F4F4F5] inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`w-3 h-3 ${regenerating ? "animate-spin" : ""}`}
                   />
-                  <button
-                    type="submit"
-                    aria-label="Create folder"
-                    className="p-2 rounded-xl bg-white/10 hover:bg-white/20"
-                  >
-                    <FolderPlusIcon className="w-4 h-4" />
-                  </button>
-                </form>
+                  <span>Regenerate</span>
+                </button>
+              </div>
 
-                <form onSubmit={handleCreateFile} className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="New study note..."
-                    value={newFileName}
-                    onChange={(e) => setNewFileName(e.target.value)}
-                    className="flex-1 px-3 py-2 rounded-xl bg-black/20 border border-current/15 text-xs outline-none"
-                  />
-                  <button
-                    type="submit"
-                    aria-label="Create file"
-                    className="p-2 rounded-xl bg-[#17E1FF] text-black"
-                  >
-                    <PlusIcon className="w-4 h-4" />
-                  </button>
-                </form>
-
-                <div className="space-y-2 max-h-80 overflow-y-auto">
-                  {visibleFolders.map((folder) => (
+              {loading ? (
+                <div className="h-24 rounded-lg bg-[#1C1C1F] animate-pulse" />
+              ) : (dailyTask?.tasks || []).length === 0 ? (
+                <p className="text-xs text-[#71717A]">
+                  No tasks generated for today yet.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {dailyTask.tasks.map((task) => (
                     <div
-                      key={folder._id}
-                      className="flex items-center justify-between p-2.5 rounded-xl border border-current/10 hover:border-[#17E1FF]/40"
+                      key={task.taskId}
+                      className="p-3 rounded-lg bg-[#0E0E10] border border-[#232326] flex items-center justify-between gap-3"
                     >
                       <button
                         type="button"
-                        onClick={() => setCurrentFolderId(folder._id)}
-                        className="flex items-center gap-2 text-xs font-semibold text-left flex-1"
+                        onClick={() => handleToggleTask(task)}
+                        aria-label={`Toggle ${task.title}`}
+                        className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
                       >
-                        <FolderIcon className="w-4 h-4 text-[#17E1FF]" />
-                        <span>{folder.name}</span>
+                        {task.completed ? (
+                          <CheckCircle2 className="w-4 h-4 text-[#22C55E] flex-shrink-0" />
+                        ) : (
+                          <Circle className="w-4 h-4 text-[#71717A] flex-shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div
+                            className={`text-xs font-medium truncate ${
+                              task.completed
+                                ? "line-through text-[#71717A]"
+                                : "text-[#F4F4F5]"
+                            }`}
+                          >
+                            {task.title}
+                          </div>
+                          {task.description && (
+                            <div className="text-[11px] text-[#71717A] truncate">
+                              {task.description}
+                            </div>
+                          )}
+                        </div>
                       </button>
+
                       <button
                         type="button"
-                        onClick={() => handleDeleteFolder(folder._id)}
-                        aria-label={`Delete folder ${folder.name}`}
-                        className="p-1 text-red-400 hover:text-red-300"
+                        onClick={() => navigate(task.targetRoute || "/study/dsa")}
+                        className="px-2.5 py-1 rounded-md bg-[#1C1C1F] border border-[#232326] text-[11px] text-[#F4F4F5] flex-shrink-0 cursor-pointer"
                       >
-                        <TrashIcon className="w-4 h-4" />
+                        Start →
                       </button>
                     </div>
                   ))}
+                </div>
+              )}
+            </StudyCard>
 
-                  {visibleFiles.map((file) => (
-                    <div
-                      key={file._id}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border ${
-                        activeFile?._id === file._id
-                          ? "border-[#17E1FF] bg-[#17E1FF]/10"
-                          : "border-current/10"
-                      }`}
+            {/* E. Planly Promotion */}
+            <StudyCard className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
+                <span className="inline-block px-2 py-0.5 rounded bg-[#1C1C1F] border border-[#232326] text-[10px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                  Planly · Personal Planner
+                </span>
+                <h2 className="text-base font-semibold text-[#F4F4F5]">
+                  Know what to study every day and adjust as you go
+                </h2>
+                <p className="text-xs text-[#71717A]">
+                  Create multi-day schedules across DSA, System Design, and
+                  Visualization.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/study/planly")}
+                className="px-4 py-2 rounded-lg bg-[#1C1C1F] border border-[#323236] hover:bg-[#232326] text-xs font-medium text-[#F4F4F5] inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>Build my plan →</span>
+              </button>
+            </StudyCard>
+
+            {/* F. Team Assignments (Preserved in Team mode) */}
+            {hasTeamSession && teamData && (
+              <StudyCard className="p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                    Team Study Assignments ({teamData.teamName || "Team"})
+                  </h3>
+                  <span className="text-xs text-[#71717A]">
+                    {(teamData.assignments || []).length} assigned
+                  </span>
+                </div>
+
+                {teamData.isAdmin && (
+                  <form onSubmit={handleCreateAssignment} className="flex gap-2">
+                    <input
+                      value={assignmentTitle}
+                      onChange={(e) => setAssignmentTitle(e.target.value)}
+                      placeholder="Assign topic or problem to team..."
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-[#0A0A0B] border border-[#232326] text-xs text-[#F4F4F5]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-medium cursor-pointer"
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleOpenFile(file)}
-                        className="flex items-center gap-2 text-xs font-semibold text-left flex-1"
-                      >
-                        <DocumentTextIcon className="w-4 h-4" />
-                        <span>{file.name}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteFile(file._id)}
-                        aria-label={`Delete file ${file.name}`}
-                        className="p-1 text-red-400 hover:text-red-300"
-                      >
-                        <TrashIcon className="w-4 h-4" />
-                      </button>
+                      Assign
+                    </button>
+                  </form>
+                )}
+
+                <div className="space-y-1.5 text-xs">
+                  {(teamData.assignments || []).map((a) => (
+                    <div
+                      key={a._id}
+                      className="px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] flex items-center justify-between"
+                    >
+                      <span className="text-[#F4F4F5]">{a.title}</span>
+                      <span className="text-[#71717A] capitalize">
+                        {a.myStatus || "pending"}
+                      </span>
                     </div>
                   ))}
-
-                  {visibleFolders.length === 0 && visibleFiles.length === 0 && (
-                    <p className="text-xs opacity-60 py-4 text-center">
-                      No folders or notes in this topic yet.
+                  {(teamData.assignments || []).length === 0 && (
+                    <p className="text-[#71717A]">
+                      No team assignments created yet.
                     </p>
                   )}
                 </div>
-              </div>
+              </StudyCard>
+            )}
+          </div>
 
-              <div className="lg:col-span-8 rounded-2xl border border-current/10 p-5 flex flex-col gap-3 bg-white/5">
-                {activeFile ? (
-                  <>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-bold text-base">{activeFile.name}</h3>
-                        <p className="text-xs opacity-60">
-                          Version {activeFile.version} · Private to your account
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={handleSaveFile}
-                        className="px-4 py-2 rounded-xl bg-[#17E1FF] text-black text-xs font-bold uppercase disabled:opacity-50"
-                      >
-                        {saving ? "Saving..." : "Save Note"}
-                      </button>
-                    </div>
-                    <textarea
-                      value={editorContent}
-                      onChange={(e) => setEditorContent(e.target.value)}
-                      rows={14}
-                      className="w-full p-4 rounded-xl bg-black/25 border border-current/15 font-mono text-sm outline-none"
-                    />
-                  </>
-                ) : (
-                  <div className="flex-1 flex items-center justify-center py-20 text-sm opacity-60">
-                    Select or create a study note to start editing.
-                  </div>
-                )}
-              </div>
-            </div>
+          {/* Right Rail (32%) */}
+          <div className="lg:col-span-4 space-y-4">
+            <DSAProgressCard
+              stats={stats}
+              solvedByDifficulty={solvedByDifficulty}
+              loading={catalogLoading}
+            />
 
-            {/* AI Roadmap & Team Assignments */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-current/10 p-5 space-y-3 bg-white/5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <SparklesIcon className="w-5 h-5 text-[#17E1FF]" />
-                    <h2 className="font-bold text-sm uppercase tracking-wider">
-                      AI Personalized Roadmap
-                    </h2>
+            <StudyCard className="p-5 space-y-3">
+              <span className="inline-block px-2 py-0.5 rounded bg-[#1C1C1F] border border-[#232326] text-[10px] text-[#A1A1AA]">
+                One-stop platform
+              </span>
+              <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                Too many tabs open?
+              </h3>
+              <p className="text-xs text-[#71717A]">
+                Unlock AI Doubt Assistant, Study Planner, and full problem
+                workflows in one place.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/premium")}
+                className="w-full py-2 rounded-lg bg-[#EAB308]/12 border border-[#EAB308]/35 text-[#EAB308] text-xs font-semibold hover:bg-[#EAB308]/20 cursor-pointer"
+              >
+                Upgrade to Plus
+              </button>
+            </StudyCard>
+
+            <StudyCard className="p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                  Problem Of The Day
+                </h3>
+                <span className="text-[11px] text-[#71717A]">
+                  {potd?.dateKey || "IST"}
+                </span>
+              </div>
+              {potd?.problem ? (
+                <div className="space-y-3">
+                  <div className="text-xs font-medium text-[#F4F4F5]">
+                    {potd.problem.title}
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleRefreshAi}
-                    className="px-3 py-1.5 rounded-lg border border-current/20 text-xs font-semibold hover:border-[#17E1FF]"
-                  >
-                    Refresh AI
-                  </button>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-[#71717A]">
+                      {potd.userStatus?.solved ? "Solved today" : "Unsolved"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/study/dsa/${potd.problem._id}`)}
+                      className="px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#232326] hover:border-[#323236] text-xs font-medium text-[#F4F4F5] cursor-pointer"
+                    >
+                      Solve Problem
+                    </button>
+                  </div>
                 </div>
-                <p className="text-xs opacity-75">
-                  {recommendation?.summary ||
-                    "Generate a personalized learning roadmap based on your completed topics."}
+              ) : (
+                <p className="text-xs text-[#71717A]">
+                  No Problem of the Day available right now.
                 </p>
-                <div className="space-y-2">
-                  {(recommendation?.roadmap || []).map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-xl border border-current/10 text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between font-bold">
-                        <span>{item.title}</span>
-                        <span className="uppercase text-[#17E1FF]">
-                          {item.priority}
-                        </span>
-                      </div>
-                      <p className="opacity-70">{item.reason}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {hasTeamSession && (
-                <div className="rounded-2xl border border-current/10 p-5 space-y-4 bg-white/5">
-                  <div className="flex items-center gap-2">
-                    <UserGroupIcon className="w-5 h-5 text-emerald-400" />
-                    <h2 className="font-bold text-sm uppercase tracking-wider">
-                      Team Study Assignments
-                    </h2>
-                  </div>
-
-                  {teamData?.isAdmin && (
-                    <form
-                      onSubmit={handleCreateTeamAssignment}
-                      className="space-y-2 p-3 rounded-xl border border-current/10"
-                    >
-                      <input
-                        type="text"
-                        placeholder="Assign study topic title..."
-                        value={assignmentForm.title}
-                        onChange={(e) =>
-                          setAssignmentForm((p) => ({ ...p, title: e.target.value }))
-                        }
-                        className="w-full px-3 py-2 rounded-lg bg-black/20 border border-current/15 text-xs outline-none"
-                      />
-                      <div className="flex gap-2">
-                        <select
-                          value={assignmentForm.scope}
-                          onChange={(e) =>
-                            setAssignmentForm((p) => ({ ...p, scope: e.target.value }))
-                          }
-                          className="px-3 py-2 rounded-lg bg-black/20 border border-current/15 text-xs"
-                        >
-                          <option value="team">Whole Team</option>
-                          <option value="member">Specific Member</option>
-                        </select>
-                        {assignmentForm.scope === "member" && (
-                          <select
-                            value={assignmentForm.targetMemberId}
-                            onChange={(e) =>
-                              setAssignmentForm((p) => ({
-                                ...p,
-                                targetMemberId: e.target.value,
-                              }))
-                            }
-                            className="flex-1 px-3 py-2 rounded-lg bg-black/20 border border-current/15 text-xs"
-                          >
-                            <option value="">Select member</option>
-                            {(teamData.members || []).map((m) => (
-                              <option key={m.memberId} value={m.memberId}>
-                                {m.username}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <button
-                          type="submit"
-                          className="px-4 py-2 rounded-lg bg-[#17E1FF] text-black text-xs font-bold uppercase"
-                        >
-                          Assign
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {(teamData?.assignments || []).map((a) => (
-                      <div
-                        key={a._id}
-                        className="p-3 rounded-xl border border-current/10 text-xs space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold">{a.title}</span>
-                          <span className="uppercase opacity-70">
-                            {a.category} / {a.topicKey}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span>Status: {a.myStatus}</span>
-                          <select
-                            value={a.myStatus}
-                            onChange={(e) =>
-                              handleUpdateAssignmentStatus(a._id, e.target.value)
-                            }
-                            className="px-2 py-1 rounded bg-black/20 border border-current/15 text-xs"
-                          >
-                            <option value="assigned">Assigned</option>
-                            <option value="in_progress">In Progress</option>
-                            <option value="completed">Completed</option>
-                          </select>
-                        </div>
-                        {teamData?.isAdmin && a.completionSummary && (
-                          <p className="opacity-70">
-                            Team Completion: {a.completionSummary.completed}/
-                            {a.completionSummary.total}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                    {(teamData?.assignments || []).length === 0 && (
-                      <p className="text-xs opacity-60">No team assignments yet.</p>
-                    )}
-                  </div>
-                </div>
               )}
-            </div>
-          </>
-        )}
-      </main>
-    </div>
+            </StudyCard>
+          </div>
+        </div>
+      </div>
+    </StudyLayout>
   );
 };
 

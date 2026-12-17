@@ -43,6 +43,8 @@ const CodeEditor = ({
   title = "Editor",
   hideActionButtons = false,
   compactHeader = false,
+  showMinimap,
+  onEditorReady,
 }) => {
   const isContestMode = Boolean(contestMode);
   const dispatch = useAppDispatch();
@@ -231,6 +233,8 @@ console.log("Even:", even);`,
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
       executeCode();
     });
+
+    onEditorReady?.(editor);
   };
 
   /* ========== CODE CHANGE HANDLER ========== */
@@ -690,7 +694,10 @@ console.log("Even:", even);`,
           options={{
             ...editorSettings,
             readOnly: disabled,
-            minimap: { enabled: editorSettings.minimap },
+            minimap: {
+              enabled:
+                showMinimap !== undefined ? showMinimap : editorSettings.minimap,
+            },
             lineNumbers: editorSettings.lineNumbers ? "on" : "off",
             wordWrap: editorSettings.wordWrap,
             automaticLayout: true,
