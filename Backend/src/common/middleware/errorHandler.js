@@ -63,14 +63,23 @@ export function errorHandler(err, req, res, next) {
   const message = error.message || "Internal Server Error";
   const code = error.code || "INTERNAL_ERROR";
 
+  res.locals.errorLogged = true;
+
   if (statusCode >= 500) {
     logger.error(
-      { err, path: req.originalUrl, method: req.method },
+      { err: error, requestId: req?.id, path: req?.originalUrl, method: req?.method },
       "Unhandled Exception",
     );
   } else {
     logger.warn(
-      { statusCode, code, message, path: req.originalUrl },
+      {
+        statusCode,
+        code,
+        message,
+        requestId: req?.id,
+        path: req?.originalUrl,
+        method: req?.method,
+      },
       "Handled Client Error",
     );
   }

@@ -10,9 +10,10 @@ Maintain separate development, staging, and production configuration and credent
 - **Email OTP (Resend primary, SMTP fallback):** `RESEND_API_KEY`, `RESEND_FROM_EMAIL` (must be a Resend-verified sender domain).
 - **Mobile OTP (optional; Resend does not support SMS):** `SMS_PROVIDER=webhook`, HTTPS `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` (or an approved SMS provider adapter). Mobile OTP returns `503` when unconfigured.
 - **OTP Policy:** `OTP_EXPIRY_MINUTES` (default 10), `OTP_MAX_ATTEMPTS` (default 5), `OTP_RESEND_COOLDOWN_SECONDS` (default 60).
+- **Logging Controls:** Backend `LOG_ENABLED`, `LOG_HTTP_ENABLED`, `LOG_LEVEL`, `LOG_PRETTY` (ignored in `NODE_ENV=production`; `pino-pretty` is dev-only), and `SECURITY_LOG_ENABLED`; Frontend `VITE_ENABLE_LOGS` (defaults disabled in production builds) and `VITE_LOG_LEVEL`.
 
 ## Pre-Deployment Verification Boundaries (Current Status)
-- **Automated Tests (Verified with Mocks):** Backend Jest (9 suites, 75 tests), Frontend Vitest (12 files, 48 tests), ESLint, and Vite production build pass using `MongoMemoryServer` and mocked Resend/SMS/Google transports.
+- **Automated Tests (Verified with Mocks):** Backend Jest (`10` suites, `106` tests), Frontend Vitest (`13` files, `55` tests), ESLint, and Vite production build pass using `MongoMemoryServer` and mocked Resend/SMS/Google transports.
 - **Pending Live Infrastructure Verification (Not Yet Production-Verified):**
   1. **Live MongoDB Migration:** `Backend/scripts/migrate-email-partial-index.js` has not been executed against live `codex.users`; run `mongodump` backup, dry-run, and `--execute --operator <id> --reason <text>` before allowing multiple mobile-only users.
   2. **Live Resend Email Delivery:** Not yet verified end-to-end in a networked environment against a verified sender domain.

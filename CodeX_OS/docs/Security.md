@@ -50,6 +50,11 @@
 - `academy_token` and `codex_token` remain strictly isolated for Team collaboration routes (`academy_token` cannot access `/api/auth`, `/api/messages`, `/api/webrtc`), while `/api/projects/*` (`authenticateProjectAccess`) scopes Individual users by `ownerId` and Team users by `teamName`, and `userMiddleware` safely resolves an isolated Academy `User` (`verified email` or `<username>.<teamName>@team.codex.internal`, verified via `authService.validateTeamAccess`) when a primary `codex_token` Team session accesses Academy endpoints (`RevokedToken` + `UserSession` + Redis fallback).
 - Access JWTs (`15m`) + rotated 30-day HttpOnly `refreshToken` cookies (`UserSession` with SHA-256 `refreshTokenHash` & `previousTokenHashes` reuse detection + `Origin`/`Referer` CSRF check on `/api/user/refresh`). Logger `LOG_REDACT_PATHS` redacts `token`, `accessToken`, `refreshToken`, `req.cookies`, and `set-cookie`.
 
+### Centralized Logging & Redaction
+- **Backend (`Backend/src/utils/logger.js`):** Uses `pino` with `LOG_REDACT_PATHS` (`authorization`, `cookie`, `password`, `token`, `accessToken`, `refreshToken`, `otp`, `authkey`, `otpHash`, `hashPepper`, `apitxtAuthKey`), allowlisted `req`/`res`/`err` serializers (never logging request/response bodies or headers), strict boolean env parsing (`parseStrictBool`), and validated `X-Request-Id` (`^[A-Za-z0-9._-]{1,128}$` or UUID fallback).
+- **Security & Fatal Isolation:** `securityLogger` (`SECURITY_LOG_ENABLED`) and `fatalLogger` remain active even when `LOG_ENABLED=false`; `pino-pretty` is a devDependency disabled in `NODE_ENV=production`.
+- **Frontend (`Frontend/src/utils/logger.js`):** `createBrowserLogger` defaults to disabled in production builds (`import.meta.env.PROD`), and `sanitizeMeta` redacts passwords, tokens, auth headers, OTPs, secrets, cookies, peppers, API keys, storage objects, and full `user` objects before console output.
+
 ## Code sandbox
 A separate execution boundary is mandatory. Use a vetted provider or hardened isolation design. Require CPU, memory, wall-clock, process, filesystem, output, and network restrictions; ephemeral filesystems; cleanup; no host secrets/Docker socket/privileged mode; isolation between jobs; queue limits/cancellation; monitoring and abuse controls. Security-test before public launch.
 

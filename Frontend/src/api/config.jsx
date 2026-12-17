@@ -1,5 +1,6 @@
 import axios from "axios";
 import { notify } from "../lib/notify";
+import logger from "../utils/logger";
 import {
   clearAcademySession,
   clearTeamSession,
@@ -42,9 +43,16 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    logger.debug("API", "Request", {
+      method: (config.method || "GET").toUpperCase(),
+      path: String(config.url || "").split("?")[0],
+    });
     return config;
   },
-  (error) => Promise.reject(error),
+  (error) => {
+    logger.error("API", "Request setup failed", { message: error?.message });
+    return Promise.reject(error);
+  },
 );
 
 const AUTH_FORM_PATHS = [
@@ -96,7 +104,14 @@ const refreshAcademyAccessToken = async () => {
 };
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    logger.debug("API", "Response", {
+      method: (response?.config?.method || "GET").toUpperCase(),
+      path: String(response?.config?.url || "").split("?")[0],
+      status: response?.status,
+    });
+    return response;
+  },
   async (error) => {
     const status = error.response?.status;
     const originalRequest = error.config || {};
@@ -160,6 +175,11 @@ api.interceptors.response.use(
     }
 
     if (!isAuthFormRequest) {
+      logger.warn("API", "Request failed", {
+        method: originalRequest?.method?.toUpperCase(),
+        path: requestUrl.split("?")[0],
+        status: status || "NETWORK_ERROR",
+      });
       notify(error.response?.data?.message || "Network error", "error");
     }
     return Promise.reject(error);

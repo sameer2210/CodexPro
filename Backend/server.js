@@ -1,10 +1,12 @@
 import http from "http";
 import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import { Server as SocketServer } from "socket.io";
 import cron from "node-cron";
 import app from "./src/app.js";
 import config from "./src/config/config.js";
 import connectToDb from "./src/db/db.js";
+import logger, { fatalLogger, flushLogs } from "./src/utils/logger.js";
 import callService from "./src/services/call.service.js";
 import authService from "./src/services/auth.service.js";
 import messageService from "./src/services/message.service.js";
@@ -40,7 +42,7 @@ redisWrapper.connect().catch(() => {});
 // Schedule contest auto-finalization every 5 minutes
 cron.schedule("*/5 * * * *", () => {
   autoFinalizeContestRankings().catch((err) =>
-    console.error("Cron error:", err),
+    logger.error({ err }, "Contest auto-finalization cron failed"),
   );
 });
 
@@ -933,14 +935,89 @@ io.on("connection", (socket) => {
   /* ========== ERROR HANDLING ========== */
 
   socket.on("error", (error) => {
-    console.error(`Socket error for ${username}:`, error);
+    logger.error({ err: error, username, socketId: socket.id }, "Socket error");
   });
 });
 
-/* -------------------- START SERVER -------------------- */
+/* -------------------- START SERVER & GRACEFUL SHUTDOWN -------------------- */
 
-server.listen(config.PORT, () => {
-  console.log(`Server running on port => ${config.PORT}`);
+let isShuttingDown = false;
+
+export const gracefulShutdown = async ({
+  signal = "SIGTERM",
+  exitCode = 0,
+  fatalError = null,
+} = {}) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  if (fatalError) {
+    fatalLogger.fatal({ err: fatalError, signal }, "Fatal process error");
+  } else {
+    logger.info({ signal }, "Graceful shutdown initiated");
+  }
+
+  const forceTimer = setTimeout(async () => {
+    await flushLogs();
+    process.exit(exitCode || 1);
+  }, 10000);
+  if (typeof forceTimer.unref === "function") {
+    forceTimer.unref();
+  }
+
+  try {
+    await new Promise((resolve) => {
+      if (io && typeof io.close === "function") {
+        io.close(() => resolve());
+      } else {
+        resolve();
+      }
+    });
+
+    await new Promise((resolve) => {
+      if (server.listening) {
+        server.close(() => resolve());
+      } else {
+        resolve();
+      }
+    });
+
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close();
+    }
+
+    if (typeof redisWrapper?.disconnect === "function") {
+      await redisWrapper.disconnect().catch(() => {});
+    }
+  } catch (shutdownErr) {
+    fatalLogger.fatal({ err: shutdownErr }, "Error during graceful shutdown");
+    exitCode = 1;
+  } finally {
+    clearTimeout(forceTimer);
+    await flushLogs();
+    process.exit(exitCode);
+  }
+};
+
+process.on("unhandledRejection", (reason) => {
+  const err = reason instanceof Error ? reason : new Error(String(reason));
+  gracefulShutdown({ signal: "unhandledRejection", exitCode: 1, fatalError: err });
 });
 
-export { io, roomManager };
+process.on("uncaughtException", (err) => {
+  gracefulShutdown({ signal: "uncaughtException", exitCode: 1, fatalError: err });
+});
+
+process.on("SIGINT", () => {
+  gracefulShutdown({ signal: "SIGINT", exitCode: 0 });
+});
+
+process.on("SIGTERM", () => {
+  gracefulShutdown({ signal: "SIGTERM", exitCode: 0 });
+});
+
+server.listen(config.PORT, () => {
+  logger.info({ port: config.PORT }, "Server running");
+});
+
+export { io, roomManager, server };

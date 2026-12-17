@@ -28,6 +28,7 @@ import Sidebar from "../components/layout/Sidebar";
 import TeamInvitationsModal from "../components/project/TeamInvitationsModal";
 import ActiveMember from "../components/user/ActiveMember";
 import { getAcademyToken, getTeamToken } from "../api/config";
+import logger from "../utils/logger";
 import { useTheme } from "../context/ThemeContext";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchDashboardData } from "../store/slices/projectSlice";
@@ -76,8 +77,11 @@ const MainDashboard = () => {
 
   useEffect(() => {
     if (!hasAnyAuthSession) return;
+    logger.debug("Dashboard", "Fetching dashboard data", {
+      hasTeamSession,
+    });
     dispatch(fetchDashboardData());
-  }, [dispatch, hasAnyAuthSession]);
+  }, [dispatch, hasAnyAuthSession, hasTeamSession]);
 
   useEffect(() => {
     if (!hasTeamSession || !socketConnected) return;

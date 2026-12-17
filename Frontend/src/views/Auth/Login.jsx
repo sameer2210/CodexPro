@@ -14,6 +14,7 @@ import { useTheme } from "../../context/ThemeContext";
 import { notify } from "../../lib/notify";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { clearError, loginUser, setTeamSession } from "../../store/slices/authSlice";
+import logger from "../../utils/logger";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -168,10 +169,12 @@ const Login = () => {
     setIndividualSubmitting(true);
     setLocalError(null);
     setInfoMessage(null);
+    logger.debug("Auth", "Login submit started", { mode: "individual" });
     const result = await login(email, individualPassword);
     setIndividualSubmitting(false);
 
     if (result.success) {
+      logger.info("Auth", "Login succeeded", { mode: "individual" });
       notify("Login successful", "success");
       navigate("/dashboard", { replace: true });
       return;
@@ -250,9 +253,11 @@ const Login = () => {
       );
 
       if (loginUser.fulfilled.match(result)) {
+        logger.info("Auth", "Login succeeded", { mode: "team" });
         notify("Login successful", "success");
         navigate("/dashboard", { replace: true });
       } else {
+        logger.warn("Auth", "Login failed", { mode: "team" });
         const errorMessage =
           result.payload || "Login failed. Please try again.";
         setLocalError(errorMessage);

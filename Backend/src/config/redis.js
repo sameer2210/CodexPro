@@ -1,4 +1,5 @@
 import redis from "redis";
+import logger from "../utils/logger.js";
 
 const client = redis.createClient({
   username: "default",
@@ -12,15 +13,15 @@ const client = redis.createClient({
 });
 
 client.on("error", (err) => {
-  console.error("❌ Redis Error:", err.message);
+  logger.error({ err }, "Redis client error");
 });
 
 client.on("connect", () => {
-  console.log("✅ Redis Connected");
+  logger.info("Redis connected");
 });
 
 client.on("end", () => {
-  console.log("⚠️ Redis Connection Closed");
+  logger.warn("Redis connection closed");
 });
 
 const redisWrapper = {

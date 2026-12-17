@@ -10,6 +10,7 @@ import { useTheme } from "../../context/ThemeContext";
 import { notify } from "../../lib/notify";
 import { useAppDispatch } from "../../store/hooks";
 import { clearError, registerUser, setTeamSession } from "../../store/slices/authSlice";
+import logger from "../../utils/logger";
 
 const Register = () => {
   const navigate = useNavigate();
@@ -155,6 +156,7 @@ const Register = () => {
     setError(null);
     setInfoMessage(null);
     setUnverifiedExistingEmail(null);
+    logger.debug("Auth", "Registration submit started", { mode: "individual" });
     const result = await registerIndividual({
       firstName,
       emailId,
@@ -254,9 +256,11 @@ const Register = () => {
         }),
       );
       if (registerUser.fulfilled.match(result)) {
+        logger.info("Auth", "Registration succeeded", { mode: "team" });
         notify("Team registration successful", "success");
         navigate("/login");
       } else {
+        logger.warn("Auth", "Registration failed", { mode: "team" });
         setError(result.payload || "Team registration failed");
       }
     } catch {

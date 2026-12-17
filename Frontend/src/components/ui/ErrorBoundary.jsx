@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle, RefreshCw, Home } from "lucide-react";
+import logger from "../../utils/logger";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -17,8 +18,10 @@ class ErrorBoundary extends React.Component {
       errorInfo,
     });
 
-    // Log to error reporting service (e.g., Sentry, LogRocket)
-    console.error("ErrorBoundary caught an error:", error, errorInfo);
+    logger.error("ErrorBoundary", "Unhandled UI error caught", {
+      error,
+      componentStack: errorInfo?.componentStack?.slice(0, 500),
+    });
 
     // You can send to external service here
     // logErrorToService(error, errorInfo);

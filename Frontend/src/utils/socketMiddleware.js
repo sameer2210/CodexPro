@@ -1,6 +1,7 @@
 // store/socketMiddleware.js
 import { io } from "socket.io-client";
 import { notify } from "../lib/notify";
+import logger from "./logger";
 import {
   CALL_STATUS,
   callAcceptRequested,
@@ -189,11 +190,7 @@ const cleanupCall = (store) => {
 };
 
 const logCall = (message, payload) => {
-  if (payload) {
-    console.log(`[CALL] ${message}`, payload);
-  } else {
-    console.log(`[CALL] ${message}`);
-  }
+  logger.debug("Call", message, payload);
 };
 
 export const socketMiddleware = (store) => (next) => (action) => {
@@ -399,7 +396,7 @@ export const socketMiddleware = (store) => (next) => (action) => {
       localStorage.getItem("codex_token") || store.getState().auth?.token;
 
     if (!token) {
-      console.warn("No auth token found");
+      logger.warn("Socket", "No auth token found for socket connection");
       return next(action);
     }
 
@@ -409,7 +406,7 @@ export const socketMiddleware = (store) => (next) => (action) => {
         store.dispatch(socketConnecting());
         socket.connect();
       } else {
-        console.log("Socket already connected");
+        logger.debug("Socket", "Socket already connected");
       }
       return next(action);
     }
@@ -433,14 +430,14 @@ export const socketMiddleware = (store) => (next) => (action) => {
       reconnectAttempts = 0;
       store.dispatch(socketConnected());
       notify("Connected to server", "success");
-      console.log("Socket connected:", socket.id);
+      logger.info("Socket", "Connected", { socketId: socket.id });
       pendingActions.forEach((action) => store.dispatch(action));
       pendingActions = [];
     });
 
     socket.on("disconnect", (reason) => {
       store.dispatch(socketDisconnected());
-      console.log("Socket disconnected:", reason);
+      logger.info("Socket", "Disconnected", { reason });
 
       if (reason === "io server disconnect") {
         notify("Disconnected by server. Please refresh.", "error");
@@ -461,7 +458,7 @@ export const socketMiddleware = (store) => (next) => (action) => {
     socket.on("connect_error", (err) => {
       reconnectAttempts++;
       store.dispatch(socketError(err.message));
-      console.error("Connection error:", err.message);
+      logger.error("Socket", "Connection error", { message: err.message });
 
       if (
         err.message?.toLowerCase().includes("authentication") ||
@@ -479,7 +476,7 @@ export const socketMiddleware = (store) => (next) => (action) => {
       reconnectAttempts = 0;
       store.dispatch(socketConnected());
       notify(`Reconnected after ${attemptNumber} attempts`, "success");
-      console.log("Reconnected");
+      logger.info("Socket", "Reconnected", { attemptNumber });
     });
 
     socket.on("reconnect_failed", () => {
@@ -1018,7 +1015,9 @@ export const socketMiddleware = (store) => (next) => (action) => {
     !INTERNAL_SOCKET_ACTIONS.has(action.type)
   ) {
     pendingActions.push(action);
-    console.warn("⚠️ Socket not connected, queuing action:", action.type);
+    logger.warn("Socket", "Socket not connected, queuing action", {
+      type: action.type,
+    });
   }
 
   return next(action);

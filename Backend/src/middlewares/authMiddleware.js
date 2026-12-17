@@ -3,6 +3,7 @@ import config from "../config/config.js";
 import sessionStore from "../common/utils/sessionStore.js";
 import User from "../models/user.js";
 import authService from "../services/auth.service.js";
+import { securityLogger } from "../utils/logger.js";
 
 // Middleware to verify JWT token (Team Workspace)
 export const verifyToken = async (req, res, next) => {
@@ -48,7 +49,10 @@ export const verifyToken = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error("Token verification error:", error.message);
+    securityLogger.warn(
+      { requestId: req?.id, reason: error.message },
+      "Token verification error",
+    );
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token",
@@ -174,7 +178,10 @@ export const authenticateProjectAccess = async (req, res, next) => {
       message: "Invalid or expired token",
     });
   } catch (error) {
-    console.error("Project auth error:", error.message);
+    securityLogger.warn(
+      { requestId: req?.id, reason: error.message },
+      "Project auth error",
+    );
     return res.status(401).json({
       success: false,
       message: "Invalid or expired token",

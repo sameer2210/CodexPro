@@ -11,6 +11,7 @@ import Submission from "../models/submission.js";
 import User from "../models/user.js";
 import { generateProfileImage } from "../services/profileImageGenerator.js";
 import config from "../config/config.js";
+import logger, { securityLogger } from "../utils/logger.js";
 import { issueEmailVerificationOTP } from "./userVerification.js";
 
 cloudinary.config({
@@ -93,7 +94,7 @@ export const register = async (req, res) => {
       );
       emailDelivered = !!otpResult?.delivered;
     } catch (otpError) {
-      console.error("Failed to issue verification OTP on register:", otpError);
+      logger.error({ err: otpError, requestId: req?.id }, "Failed to issue verification OTP on register");
     }
 
     res.status(201).json({
@@ -321,7 +322,7 @@ export const refreshSession = async (req, res) => {
       user: serializeAuthUser(user),
     });
   } catch (err) {
-    console.error("Error in refreshSession:", err.message);
+    logger.error({ err, requestId: req?.id }, "Error in refreshSession");
     return res.status(500).json({
       success: false,
       message: "Failed to refresh session",
@@ -524,9 +525,9 @@ export const updateAllProfileImages = async (req, res) => {
         await User.findByIdAndUpdate(user._id, { profileImage: imageUrl });
         updatedCount++;
       } catch (error) {
-        console.error(
-          `Failed to update profile image for user: ${user.emailId}`,
-          error,
+        logger.error(
+          { userId: user._id, err: error },
+          "Failed to update profile image",
         );
       }
     }
@@ -694,7 +695,10 @@ export const googleLogin = async (req, res) => {
         message: "An account with this Google identity or email already exists.",
       });
     }
-    console.error("Google login error:", error.message);
+    securityLogger.warn(
+      { requestId: req?.id, reason: error.message },
+      "Google login verification failed",
+    );
     const message =
       error.message?.includes("Wrong recipient") ||
       error.message?.includes("Token used too early") ||

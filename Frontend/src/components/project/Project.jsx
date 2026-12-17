@@ -28,6 +28,7 @@ import {
   setCurrentProject,
 } from "../../store/slices/projectSlice";
 import ChatSection from "../connections/ChatSection";
+import logger from "../../utils/logger";
 import CodeEditor from "./CodeEditor";
 import OutputPanel from "./OutputPanel";
 import ReviewPanel from "./ReviewPanel";
@@ -182,13 +183,16 @@ const Project = () => {
     }
 
     // Fetch project data
+    logger.debug("Project", "Loading project", { projectId });
     dispatch(fetchProject(projectId))
       .unwrap()
       .then((project) => {
         dispatch(setCurrentProject(project));
+        logger.info("Project", "Project loaded", { projectId });
         notify({ message: "Project loaded successfully", type: "success" });
       })
       .catch((error) => {
+        logger.warn("Project", "Project load failed", { projectId });
         notify({
           message: error || "Failed to load project",
           type: "error",
@@ -215,7 +219,9 @@ const Project = () => {
       payload: { projectId: currentProject._id },
     });
 
-    console.log("🔌 Joined project room:", currentProject._id);
+    logger.debug("Project", "Joined project room", {
+      projectId: currentProject._id,
+    });
 
     // LEAVE on unmount
     return () => {
@@ -224,7 +230,9 @@ const Project = () => {
           type: "socket/leaveProject",
           payload: { projectId: currentProject._id },
         });
-        console.log("🔌 Left project room:", currentProject._id);
+        logger.debug("Project", "Left project room", {
+          projectId: currentProject._id,
+        });
       }
     };
   }, [currentProject?._id, socketConnected, dispatch]);

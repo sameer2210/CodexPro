@@ -15,6 +15,7 @@ import { createProject } from "../../store/slices/projectSlice";
 import { useTheme } from "../../context/ThemeContext";
 import { notify } from "../../lib/notify";
 import { HUDLabel, LEDIndicator } from "../background/HUD";
+import logger from "../../utils/logger";
 
 // --- Constants ---
 const FRAMEWORKS = [
@@ -82,13 +83,18 @@ const CreateProject = () => {
       return;
     }
 
+    logger.debug("Project", "Creating project");
     const result = await dispatch(
       createProject({ projectName: formData.projectName }),
     );
     if (createProject.fulfilled.match(result)) {
+      logger.info("Project", "Project created", {
+        projectId: result.payload?._id || result.payload?.id,
+      });
       notify("System Initialized: Project Created");
       navigate("/");
     } else {
+      logger.warn("Project", "Project creation failed");
       notify("Failed to create project");
     }
   };

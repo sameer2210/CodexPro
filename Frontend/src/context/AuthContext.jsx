@@ -12,6 +12,7 @@ import {
   getAcademyToken,
   setActiveAuthContext,
 } from "../api/authTokens";
+import logger from "../utils/logger";
 
 const AuthContext = createContext();
 
@@ -39,8 +40,10 @@ export const AuthProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    setToken(getAcademyToken());
+    const hydratedToken = getAcademyToken();
+    setToken(hydratedToken);
     setUser(readAcademyUser());
+    logger.debug("Auth", "Session hydrated", { hasToken: !!hydratedToken });
   }, []);
 
   const isAuthenticated = !!token;
@@ -60,14 +63,22 @@ export const AuthProvider = ({ children }) => {
         persistAcademySession(data.user, data.token);
         setToken(data.token);
         setUser(data.user);
+        logger.info("Auth", "Individual login succeeded", {
+          userId: data.user._id || data.user.id,
+        });
         return { success: true, identity: "user", user: data.user };
       }
+      logger.warn("Auth", "Individual login failed", { reason: "missing_session" });
       return {
         success: false,
         message: data?.message || "Login failed",
       };
     } catch (error) {
       const data = error.response?.data;
+      logger.warn("Auth", "Individual login failed", {
+        status: error.response?.status,
+        needsVerification: !!data?.needsVerification,
+      });
       return {
         success: false,
         message: data?.message || error.message || "Login failed",
@@ -95,6 +106,9 @@ export const AuthProvider = ({ children }) => {
           persistAcademySession(data.user, data.token);
           setToken(data.token);
           setUser(data.user);
+          logger.info("Auth", "Individual registration succeeded", {
+            userId: data.user._id || data.user.id,
+          });
           return {
             success: true,
             user: data.user,
@@ -102,6 +116,7 @@ export const AuthProvider = ({ children }) => {
           };
         }
         if (data?.success && data?.needsVerification) {
+          logger.info("Auth", "Individual registration pending verification");
           return {
             success: true,
             needsVerification: true,
@@ -333,6 +348,9 @@ export const AuthProvider = ({ children }) => {
           persistAcademySession(data.user, data.token);
           setToken(data.token);
           setUser(data.user);
+          logger.info("Auth", "Mobile OTP verified", {
+            userId: data.user._id || data.user.id,
+          });
           return { success: true, user: data.user, message: data.message };
         }
         return {
@@ -365,6 +383,9 @@ export const AuthProvider = ({ children }) => {
         persistAcademySession(data.user, data.token);
         setToken(data.token);
         setUser(data.user);
+        logger.info("Auth", "Google sign-in succeeded", {
+          userId: data.user._id || data.user.id,
+        });
         return { success: true, user: data.user };
       }
       return {
@@ -385,6 +406,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(async () => {
+    logger.info("Auth", "Individual logout requested");
     try {
       await axiosClient.post("/user/logout").catch(() => {});
     } catch {

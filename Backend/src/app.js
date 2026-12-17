@@ -2,7 +2,10 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import pinoHttp from "pino-http";
-import logger from "./utils/logger.js";
+import logger, {
+  resolveLogConfig,
+  validateRequestId,
+} from "./utils/logger.js";
 import cookieParser from "cookie-parser";
 import config from "./config/config.js";
 
@@ -38,7 +41,7 @@ const normalizeOrigin = (origin) =>
   origin ? origin.replace(/\/+$/, "") : origin;
 const allowedOrigins = config.FRONTEND_URLS.map(normalizeOrigin);
 
-console.log("Allowed Origins:", allowedOrigins);
+logger.debug({ allowedOrigins }, "Allowed CORS origins configured");
 
 const corsOptions = {
   origin: (origin, callback) => {
@@ -63,10 +66,22 @@ app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
 
 app.use(cookieParser());
+app.use((req, res, next) => {
+  const reqId = validateRequestId(req.headers["x-request-id"]);
+  req.id = reqId;
+  res.setHeader("X-Request-Id", reqId);
+  next();
+});
 app.use(
   pinoHttp({
     logger,
-    customLogLevel: (res, err) => {
+    genReqId: (req) => req.id,
+    autoLogging: () => {
+      const cfg = resolveLogConfig();
+      return cfg.enabled && cfg.httpEnabled;
+    },
+    customLogLevel: (req, res, err) => {
+      if (res?.locals?.errorLogged) return "info";
       if (err || res.statusCode >= 500) return "error";
       if (res.statusCode >= 400) return "warn";
       return "info";

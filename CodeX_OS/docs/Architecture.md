@@ -99,3 +99,7 @@ Do not execute hostile user code in the Express process. Prefer isolated judge w
 1. Place new Backend endpoints in `routes/` → `controllers/` → `services/` → `models/`, enforcing either `verifyToken` (Team) or `userMiddleware` (Individual) explicitly.
 2. Place new Frontend pages under `views/<Domain>/` and lazy-load them in `routes/Routes.jsx`; reuse `components/ui/*` and `api/config.jsx`.
 3. Add Jest (`Backend/tests/`) and Vitest (`Frontend/src/**/*.test.*`) tests and update `CodeX_OS` docs before completion.
+
+## Centralized Logging & Process Lifecycle
+- **Backend:** `Backend/src/utils/logger.js` exports `logger`, `securityLogger`, `fatalLogger`, `validateRequestId`, `buildSerializers`, and `flushLogs()`. `Backend/src/app.js` mounts independent `X-Request-Id` propagation before `pino-http` (`LOG_ENABLED && LOG_HTTP_ENABLED` gating, `res.locals.errorLogged` deduplication with `Backend/src/common/middleware/errorHandler.js`). `Backend/server.js` handles `unhandledRejection`, `uncaughtException`, `SIGINT`, and `SIGTERM` via idempotent `gracefulShutdown` (10s bounded timeout).
+- **Frontend:** `Frontend/src/utils/logger.js` provides `createBrowserLogger` / `sanitizeMeta`, used by `ErrorBoundary.jsx`, `api/config.jsx`, and `utils/socketMiddleware.js`.

@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import logger from "../utils/logger.js";
 import config from "../config/config.js";
 
 const ai = new GoogleGenerativeAI(config.GOOGLE_API_KEY);
@@ -14,7 +15,7 @@ class AIService {
     });
 
     try {
-      console.log(` Reviewing ${language} code...`);
+      logger.debug({ language }, "AI code review started");
 
       const prompt = this.buildPrompt(code, language);
 
@@ -38,7 +39,7 @@ class AIService {
       }
 
       //  Model overloaded / network / other
-      console.error("AI review failed:", msg);
+      logger.error({ reason: msg, language }, "AI review failed");
 
       return {
         success: false,
