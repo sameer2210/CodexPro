@@ -6,7 +6,6 @@ import {
   CodeBracketIcon,
   Cog6ToothIcon,
   CpuChipIcon,
-  FolderIcon,
   PlusCircleIcon,
   QuestionMarkCircleIcon,
   ShieldCheckIcon,
@@ -87,7 +86,7 @@ const Sidebar = ({
       label: "Main Workspace",
       items: [
         { name: "Dashboard", path: "/dashboard", icon: Squares2X2Icon },
-        { name: "Practice", path: "/practice", icon: FolderIcon },
+        { name: "Collab", path: "/collab", icon: UserGroupIcon },
         { name: "Create Project", path: "/create-project", icon: PlusCircleIcon },
         { name: "Team", path: "/team", icon: UserGroupIcon },
         { name: "Activity", path: "/activity", icon: BoltIcon },

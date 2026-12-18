@@ -32,8 +32,17 @@ vi.mock("../views/Study/SystemDesignHub", () => ({
 vi.mock("../views/Study/PlanlyPage", () => ({
   default: () => <div data-testid="planly-page">PlanlyPage</div>,
 }));
-vi.mock("../views/Practice/PracticeDashboard", () => ({
-  default: () => <div data-testid="practice-dashboard">PracticeDashboard</div>,
+vi.mock("../views/Collab/CollabLobby", () => ({
+  default: () => <div data-testid="collab-lobby">CollabLobby</div>,
+}));
+vi.mock("../views/Collab/CollabRoom", () => ({
+  default: () => <div data-testid="collab-room">CollabRoom</div>,
+}));
+vi.mock("../views/Collab/CollabInviteAccept", () => ({
+  default: () => <div data-testid="collab-invite">CollabInviteAccept</div>,
+}));
+vi.mock("../components/connections/Meeting", () => ({
+  default: () => <div data-testid="meeting-page">Meeting</div>,
 }));
 vi.mock("../views/Arena/ArenaDashboard", () => ({
   default: () => <div data-testid="arena-dashboard">ArenaDashboard</div>,
@@ -159,15 +168,19 @@ describe("Dashboard Routing & Architecture Separation", () => {
     expect(await screen.findByTestId("arena-dashboard")).toBeInTheDocument();
   });
 
-  it("keeps /projects, /create-project, /project/:id, /settings, /team, /activity, and /help accessible", async () => {
+  it("redirects /practice and /projects to /dashboard, while keeping /create-project, /project/:id, /meeting/:id, /collab, /settings, /team, /activity, and /help accessible", async () => {
     localStorage.setItem("codex_token", "team-jwt-token");
     mockAuthState = { isAuthenticated: true };
 
     const checks = [
-      ["/practice", "practice-dashboard"],
-      ["/projects", "practice-dashboard"],
+      ["/practice", "main-dashboard"],
+      ["/projects", "main-dashboard"],
       ["/create-project", "create-project"],
       ["/project/proj-123", "project-view"],
+      ["/meeting/proj-123", "meeting-page"],
+      ["/collab", "collab-lobby"],
+      ["/collab/room-1", "collab-room"],
+      ["/collab/invite/tok-1", "collab-invite"],
       ["/settings", "settings-page"],
       ["/team", "main-dashboard"],
       ["/activity", "main-dashboard"],

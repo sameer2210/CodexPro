@@ -27,9 +27,6 @@ const PrepHubPage = lazy(() => import("../views/Study/PrepHubPage"));
 const StudyVisualizerPage = lazy(() => import("../views/Study/StudyVisualizerPage"));
 const SystemDesignHub = lazy(() => import("../views/Study/SystemDesignHub"));
 const PlanlyPage = lazy(() => import("../views/Study/PlanlyPage"));
-const PracticeDashboard = lazy(
-  () => import("../views/Practice/PracticeDashboard"),
-);
 const ArenaDashboard = lazy(() => import("../views/Arena/ArenaDashboard"));
 const DashboardPage = lazy(
   () => import("../components/dashboards/DashboardPage"),
@@ -38,6 +35,9 @@ const Premium = lazy(() => import("../components/common/Premium"));
 const DoubtAi = lazy(() => import("../components/Ai/DoubtAi"));
 const CreateProject = lazy(() => import("../components/project/CreateProject"));
 const Project = lazy(() => import("../components/project/Project"));
+const CollabLobby = lazy(() => import("../views/Collab/CollabLobby"));
+const CollabRoom = lazy(() => import("../views/Collab/CollabRoom"));
+const CollabInviteAccept = lazy(() => import("../views/Collab/CollabInviteAccept"));
 
 // Platform Academy & Problem Solving
 const Problem = lazy(() => import("../components/academy/Problem"));
@@ -180,10 +180,16 @@ const Routes = () => {
           <Route element={<PrivateRoute />}>
             {/* Main Hub & Practice Workspace */}
             <Route path="/dashboard" element={<MainDashboard />} />
-            <Route path="/practice" element={<PracticeDashboard />} />
-            <Route path="/projects" element={<PracticeDashboard />} />
+            <Route path="/practice" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/projects" element={<Navigate to="/dashboard" replace />} />
             <Route path="/create-project" element={<CreateProject />} />
             <Route path="/project/:id" element={<Project />} />
+
+            {/* Collab Rooms */}
+            <Route path="/collab" element={<CollabLobby />} />
+            <Route path="/collab/create" element={<CollabLobby />} />
+            <Route path="/collab/invite/:token" element={<CollabInviteAccept />} />
+            <Route path="/collab/:roomId" element={<CollabRoom />} />
 
             {/* Study Area (Learning Workspace + DSA) */}
             <Route path="/study" element={<StudyDashboard />} />

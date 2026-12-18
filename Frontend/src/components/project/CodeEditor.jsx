@@ -71,7 +71,7 @@ const CodeEditor = ({
   const [showSettings, setShowSettings] = useState(false);
   const [editorSettings, setEditorSettings] = useState({
     fontSize: 14,
-    minimap: window.innerWidth > 768,
+    minimap: showMinimap !== undefined ? Boolean(showMinimap) : window.innerWidth > 768,
     lineNumbers: true,
     wordWrap: "on",
     formatOnPaste: true,
@@ -234,7 +234,7 @@ console.log("Even:", even);`,
       executeCode();
     });
 
-    onEditorReady?.(editor);
+    onEditorReady?.(editor, monaco);
   };
 
   /* ========== CODE CHANGE HANDLER ========== */
@@ -397,6 +397,11 @@ console.log("Even:", even);`,
   const resetCode = useCallback(() => {
     const langConfig = languages.find((l) => l.value === language);
     const templateCode = langConfig?.template || "// Write your code here...";
+    if (isContestMode) {
+      controlledOnChange?.(templateCode);
+      notify({ message: "Code reset", type: "info" });
+      return;
+    }
     dispatch(updateProjectCode({ projectId, code: templateCode }));
 
     if (socketConnected) {
@@ -406,7 +411,14 @@ console.log("Even:", even);`,
       });
     }
     notify({ message: "Code reset", type: "info" });
-  }, [dispatch, projectId, language, socketConnected]);
+  }, [
+    controlledOnChange,
+    dispatch,
+    isContestMode,
+    language,
+    projectId,
+    socketConnected,
+  ]);
 
   const downloadCode = () => {
     const blob = new Blob([code], { type: "text/plain" });
@@ -427,6 +439,12 @@ console.log("Even:", even);`,
 
       // Get formatted value from editor
       const formattedCode = editorRef.current.getValue();
+
+      if (isContestMode) {
+        controlledOnChange?.(formattedCode);
+        notify({ message: "Code formatted successfully!", type: "success" });
+        return;
+      }
 
       // Sync Redux
       dispatch(updateProjectCode({ projectId, code: formattedCode }));

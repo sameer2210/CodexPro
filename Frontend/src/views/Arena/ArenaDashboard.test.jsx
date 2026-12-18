@@ -122,7 +122,7 @@ describe("ArenaDashboard (Screenshot 1 Hub)", () => {
     expect((await screen.findAllByText("Weekly Sprint #12")).length).toBeGreaterThanOrEqual(1);
     expect(await screen.findByText("1. Two Sum")).toBeInTheDocument();
     expect(screen.getByText("2. Add Two Numbers")).toBeInTheDocument();
-    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(await screen.findByText("Alice")).toBeInTheDocument();
     expect(screen.getByText("#1 Alice")).toBeInTheDocument();
 
     // Filter by search

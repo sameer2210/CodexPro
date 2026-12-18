@@ -61,6 +61,17 @@ vi.mock("@monaco-editor/react", () => ({
   ),
 }));
 
+vi.mock("../services/collabApi", () => ({
+  default: {
+    listRooms: vi.fn().mockResolvedValue({
+      rooms: [{ _id: "r1", name: "System Pairing", status: "active", language: "javascript", participants: [] }],
+      actor: { actorType: "individual", isAdmin: false },
+    }),
+    listPendingInvitations: vi.fn().mockResolvedValue({ invitations: [] }),
+    listFriends: vi.fn().mockResolvedValue({ accepted: [], incomingPending: [] }),
+  },
+}));
+
 vi.mock("../services/studyApi", () => ({
   default: {
     getCategories: vi.fn().mockResolvedValue({
@@ -143,7 +154,6 @@ vi.mock("../components/academy/Problem", () => ({
 }));
 
 import MainDashboard from "./MainDashboard";
-import PracticeDashboard from "./Practice/PracticeDashboard";
 import StudyDashboard from "./Study/StudyDashboard";
 import ArenaDashboard from "./Arena/ArenaDashboard";
 
@@ -162,36 +172,29 @@ describe("Three Dashboard Architecture Views", () => {
     }));
   });
 
-  it("MainDashboard renders exactly three dashboard containers without Recent Projects", () => {
+  it("MainDashboard renders redesigned workspace sections (Collab Rooms, Recent Projects, Friends/Team, Shortcuts)", async () => {
+    localStorage.setItem("academy_token", "ind-jwt-token");
     render(
       <MemoryRouter>
         <MainDashboard />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("Study Dashboard")).toBeInTheDocument();
-    expect(screen.getByText("Practice Dashboard")).toBeInTheDocument();
-    expect(screen.getByText("Arena Dashboard")).toBeInTheDocument();
-    expect(screen.queryByText(/recent projects/i)).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Study Dashboard"));
-    expect(mockNavigate).toHaveBeenCalledWith("/study");
-    fireEvent.click(screen.getByText("Practice Dashboard"));
-    expect(mockNavigate).toHaveBeenCalledWith("/practice");
-    fireEvent.click(screen.getByText("Arena Dashboard"));
-    expect(mockNavigate).toHaveBeenCalledWith("/arena");
-  });
-
-  it("PracticeDashboard preserves Recent Projects and Initialize Project", () => {
-    render(
-      <MemoryRouter>
-        <PracticeDashboard />
-      </MemoryRouter>,
-    );
-
+    expect(await screen.findByText("Collab Rooms")).toBeInTheDocument();
     expect(screen.getByText("Recent Projects")).toBeInTheDocument();
-    expect(screen.getByText("Demo Project")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /initialize project/i })).toBeInTheDocument();
+    expect(screen.getByText("Friends & Connections")).toBeInTheDocument();
+    expect(screen.getByText("Pending Invitations")).toBeInTheDocument();
+    expect(screen.getByText("Study Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Arena Dashboard")).toBeInTheDocument();
+
+    expect(screen.queryByText("Practice Dashboard")).not.toBeInTheDocument();
+    expect(screen.queryByText("Projects · IDE")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Open Practice/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Open Study/i }));
+    expect(mockNavigate).toHaveBeenCalledWith("/study");
+    fireEvent.click(screen.getByRole("button", { name: /Enter Arena/i }));
+    expect(mockNavigate).toHaveBeenCalledWith("/arena");
   });
 
   it("StudyDashboard renders Pinned Subjects, DSA Progress, Today's Learning Tasks, and Problem Of The Day", async () => {

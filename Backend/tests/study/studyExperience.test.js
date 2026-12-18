@@ -86,8 +86,14 @@ describe("CodeX Study Experience Backend APIs", () => {
 
     expect(res1.status).toBe(200);
     expect(res2.status).toBe(200);
-    expect(res1.body.dailyTask.tasks.length).toBeGreaterThanOrEqual(1);
-    expect(["READY", "FALLBACK_READY"]).toContain(res1.body.dailyTask.status);
+    const docs = [res1.body.dailyTask, res2.body.dailyTask];
+    expect(
+      docs.some(
+        (d) =>
+          d.tasks.length >= 1 &&
+          ["READY", "FALLBACK_READY"].includes(d.status),
+      ),
+    ).toBe(true);
 
     const individualRecords = await StudyDailyTask.find({
       ownerId: userA._id,

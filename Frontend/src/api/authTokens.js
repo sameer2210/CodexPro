@@ -55,7 +55,6 @@ export const isAcademyApiPath = (url = "") => {
 export const ACTIVE_AUTH_CONTEXT_KEY = "codex_active_auth_context";
 
 const TEAM_OWNED_ROUTES = [
-  "/practice",
   "/projects",
   "/create-project",
   "/project/",

@@ -12,7 +12,8 @@ Directory names show intended organization, not that every feature works. Prefer
 | Area | Path | Status |
 |------|------|--------|
 | Entry | `main.jsx` → providers → `App.jsx` → `routes/Routes.jsx` | Verified |
-| IDE / Main dashboard | `views/MainDashboard.jsx` → `/dashboard`, `/projects`, `/team`, `/activity` | Active |
+| IDE / Main dashboard | `views/MainDashboard.jsx` → `/dashboard`, `/projects`, `/team`, `/activity` | **Implemented** (dark redesign + live Collab/Project/Social sections) |
+| Collab Rooms & Friendships | `views/Collab/{CollabLobby,CollabRoom,CollabInviteAccept}.jsx`, `services/{collab,collabOt,collabSocket,collabAuth,friend}.service.js`, `models/{collabRoom,collabInvitation,collabMessage,friendship}.model.js` → `/collab/*` | **Implemented** |
 | Study experience | `views/Study/{StudyDashboard,DSAPracticePage,StudyCodingWorkspace,PrepHubPage,StudyVisualizerPage,SystemDesignHub,PlanlyPage}.jsx` (`components/study/*`) → `/study`, `/study/dsa`, `/study/dsa/:problemId`, `/study/prep-hub`, `/study/visualizer`, `/study/system-design`, `/study/planly` | **Implemented** |
 | Arena dashboard | `views/Arena/ArenaDashboard.jsx` (`views/Arena/ContestPage.jsx`) → `/arena`, `/contests` | **Implemented** |
 | Premium checkout UI | `components/common/Premium.jsx` → `/premium` | **Implemented** (route only; no payment logic change) |

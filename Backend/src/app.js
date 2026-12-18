@@ -28,6 +28,8 @@ import dsaRouter from "./routes/dsa.js";
 import smsOtpRoutes from "./routes/smsOtp.routes.js";
 import studyRouter from "./routes/study.routes.js";
 import arenaRouter from "./routes/arena.routes.js";
+import collabRouter from "./routes/collab.routes.js";
+import friendRouter from "./routes/friend.routes.js";
 import errorHandler from "./common/middleware/errorHandler.js";
 
 const app = express();
@@ -123,6 +125,8 @@ app.use("/api/dsa", dsaRouter);
 app.use("/api/otp", smsOtpRoutes);
 app.use("/api/study", studyRouter);
 app.use("/api/arena", arenaRouter);
+app.use("/api/collab", collabRouter);
+app.use("/api/friends", friendRouter);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });

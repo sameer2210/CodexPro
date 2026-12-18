@@ -6,14 +6,37 @@ const mockDispatch = vi.fn();
 const mockSaveProjectCode = vi.fn(() => Promise.resolve());
 
 vi.mock("@monaco-editor/react", () => ({
-  default: ({ value, onChange, options }) => (
-    <textarea
-      data-testid="mock-monaco"
-      value={value}
-      readOnly={Boolean(options?.readOnly)}
-      onChange={(e) => onChange?.(e.target.value)}
-    />
-  ),
+  default: ({ value, onChange, onMount, options }) => {
+    const mockEditor = {
+      getValue: () => value,
+      updateOptions: vi.fn(),
+      addCommand: vi.fn(),
+      layout: vi.fn(),
+      getAction: () => ({ run: vi.fn(() => Promise.resolve()) }),
+    };
+    const mockMonaco = {
+      KeyMod: { CtrlCmd: 1 },
+      KeyCode: { KeyS: 2, Enter: 3 },
+      Range: class {},
+    };
+    return (
+      <div>
+        <button
+          type="button"
+          data-testid="trigger-mount"
+          onClick={() => onMount?.(mockEditor, mockMonaco)}
+        >
+          Mount
+        </button>
+        <textarea
+          data-testid="mock-monaco"
+          value={value}
+          readOnly={Boolean(options?.readOnly)}
+          onChange={(e) => onChange?.(e.target.value)}
+        />
+      </div>
+    );
+  },
 }));
 
 vi.mock("../../utils/project.api", () => ({
@@ -73,6 +96,35 @@ describe("CodeEditor Shared Reuse & Side-Effect Isolation", () => {
       target: { value: "function solve() { return 1; }" },
     });
     expect(onChange).toHaveBeenCalledWith("function solve() { return 1; }");
+    expect(mockDispatch).not.toHaveBeenCalled();
+    expect(mockSaveProjectCode).not.toHaveBeenCalled();
+  });
+
+  it("passes (editor, monaco) to onEditorReady and isolates Reset and Format in contestMode", async () => {
+    const onChange = vi.fn();
+    const onEditorReady = vi.fn();
+    render(
+      <MemoryRouter>
+        <CodeEditor
+          contestMode={true}
+          title="Collab"
+          value="const a = 1;"
+          onChange={onChange}
+          language="javascript"
+          onEditorReady={onEditorReady}
+        />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByTestId("trigger-mount"));
+    expect(onEditorReady).toHaveBeenCalledTimes(1);
+    expect(onEditorReady.mock.calls[0][0]).toBeTruthy();
+    expect(onEditorReady.mock.calls[0][1]).toBeTruthy();
+
+    fireEvent.click(screen.getByTitle("Reset"));
+    fireEvent.click(screen.getByTitle("Format"));
+    await Promise.resolve();
+
     expect(mockDispatch).not.toHaveBeenCalled();
     expect(mockSaveProjectCode).not.toHaveBeenCalled();
   });

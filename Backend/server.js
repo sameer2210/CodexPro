@@ -1,5 +1,4 @@
 import http from "http";
-import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { Server as SocketServer } from "socket.io";
 import cron from "node-cron";
@@ -15,6 +14,8 @@ import { setIO } from "./src/config/socket.js";
 import redisWrapper from "./src/config/redis.js";
 import { assertSmsOtpProductionConfig } from "./src/config/smsOtpConfig.js";
 import { autoFinalizeContestRankings } from "./src/controllers/leaderboardController.js";
+import { resolveActorFromToken } from "./src/services/collabAuth.service.js";
+import { registerCollabSocketHandlers } from "./src/services/collabSocket.service.js";
 
 assertSmsOtpProductionConfig();
 
@@ -135,7 +136,7 @@ const roomManager = new SocketRoomManager();
 
 /* -------------------- SOCKET AUTH MIDDLEWARE -------------------- */
 
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   try {
     const token = socket.handshake.auth?.token;
 
@@ -143,26 +144,36 @@ io.use((socket, next) => {
       return next(new Error("Authentication required"));
     }
 
-    const decoded = jwt.verify(token, config.JWT_SECRET);
-    socket.user = {
-      username: decoded.username,
-      teamName: decoded.teamName,
-      userId: decoded.userId,
-    };
+    const actor = await resolveActorFromToken(token);
+    socket.actor = actor;
 
-    console.log(
-      `User authenticated: ${decoded.username} (Team: ${decoded.teamName})`,
-    );
+    if (actor.actorType === "team") {
+      socket.user = {
+        username: actor.username,
+        teamName: actor.teamName,
+        userId: actor.memberId,
+        isAdmin: actor.isAdmin,
+      };
+    } else {
+      socket.user = null;
+    }
+
     next();
   } catch (err) {
-    console.error("Socket auth failed:", err.message);
-    next(new Error("Invalid token"));
+    logger.warn({ reason: err.message }, "Socket auth failed");
+    next(new Error(err.message || "Invalid token"));
   }
 });
 
 /* -------------------- SOCKET EVENT HANDLERS -------------------- */
 
 io.on("connection", (socket) => {
+  registerCollabSocketHandlers(io, socket);
+
+  if (!socket.user) {
+    return;
+  }
+
   const { username, teamName } = socket.user;
 
   console.log(`🔌 Client connected: ${username} from ${teamName}`);

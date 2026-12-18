@@ -1,0 +1,754 @@
+import crypto from "crypto";
+import mongoose from "mongoose";
+import { AppError } from "../common/errors/AppError.js";
+import CollabInvitation from "../models/collabInvitation.model.js";
+import CollabMessage from "../models/collabMessage.model.js";
+import CollabRoom from "../models/collabRoom.model.js";
+import Project from "../models/project.model.js";
+import { areAcceptedFriends } from "./friend.service.js";
+import { getProjectById } from "./project.service.js";
+import {
+  getLanguageById,
+  isJudge0Configured,
+  SubmitBatch,
+  submitToken,
+} from "./problemUtility.js";
+import collabDocumentManager from "./collabOt.service.js";
+
+const ALLOWED_LANGUAGES = ["javascript", "typescript", "python", "cpp", "java"];
+
+const hashToken = (rawToken) =>
+  crypto.createHash("sha256").update(String(rawToken)).digest("hex");
+
+export const isOwnerOrTeamAdmin = (room, actor) => {
+  if (!room || !actor) return false;
+  if (room.roomType === "team") {
+    return (
+      actor.actorType === "team" &&
+      Boolean(actor.isAdmin) &&
+      String(room.teamId) === String(actor.teamId)
+    );
+  }
+  return room.ownerActorKey === actor.actorKey;
+};
+
+export const hasRoomAccess = (room, actor) => {
+  if (!room || !actor) return false;
+
+  const participant = (room.participants || []).find(
+    (p) => p.actorKey === actor.actorKey,
+  );
+  if (participant?.status === "removed") {
+    return false;
+  }
+
+  if (room.roomType === "team") {
+    return (
+      actor.actorType === "team" &&
+      String(room.teamId) === String(actor.teamId)
+    );
+  }
+
+  if (room.ownerActorKey === actor.actorKey) return true;
+  return participant?.status === "active";
+};
+
+export const assertRoomAccess = async (
+  roomId,
+  actor,
+  { requireOwnerOrAdmin = false, allowClosed = false } = {},
+) => {
+  if (!mongoose.Types.ObjectId.isValid(roomId)) {
+    throw new AppError("Invalid room ID", 400, "VALIDATION_ERROR");
+  }
+  const room = await CollabRoom.findById(roomId);
+  if (!room) {
+    throw new AppError("Collab room not found", 404, "ROOM_NOT_FOUND");
+  }
+  if (!allowClosed && room.status !== "active") {
+    throw new AppError("Collab room is closed", 410, "ROOM_CLOSED");
+  }
+  if (!hasRoomAccess(room, actor)) {
+    throw new AppError("Access denied to this Collab room", 403, "FORBIDDEN");
+  }
+  if (requireOwnerOrAdmin && !isOwnerOrTeamAdmin(room, actor)) {
+    throw new AppError(
+      "Only room owner or Team Admin can perform this action",
+      403,
+      "FORBIDDEN",
+    );
+  }
+  return room;
+};
+
+export const listRoomsForActor = async (actor) => {
+  if (actor.actorType === "team") {
+    return CollabRoom.find({
+      roomType: "team",
+      teamId: actor.teamId,
+      participants: {
+        $not: {
+          $elemMatch: { actorKey: actor.actorKey, status: "removed" },
+        },
+      },
+    })
+      .select("-code")
+      .sort({ status: 1, updatedAt: -1 })
+      .limit(30)
+      .lean();
+  }
+
+  return CollabRoom.find({
+    roomType: "individual",
+    $or: [
+      { ownerActorKey: actor.actorKey },
+      {
+        participants: {
+          $elemMatch: { actorKey: actor.actorKey, status: "active" },
+        },
+      },
+    ],
+  })
+    .select("-code")
+    .sort({ status: 1, updatedAt: -1 })
+    .limit(30)
+    .lean();
+};
+
+export const createCollabRoom = async (actor, payload = {}) => {
+  const name = String(payload.name || "").trim();
+  if (!name) {
+    throw new AppError("Room name is required", 400, "VALIDATION_ERROR");
+  }
+
+  if (actor.actorType === "team" && !actor.isAdmin) {
+    throw new AppError(
+      "Only a Team Admin can create a Team Collab Room",
+      403,
+      "TEAM_ADMIN_REQUIRED",
+    );
+  }
+
+  const language = ALLOWED_LANGUAGES.includes(payload.language)
+    ? payload.language
+    : "javascript";
+
+  let initialCode =
+    typeof payload.initialCode === "string"
+      ? payload.initialCode.slice(0, 200_000)
+      : "// Welcome to CodeX Collab Room\n";
+  let linkedProjectId = null;
+
+  if (payload.linkedProjectId) {
+    if (!mongoose.Types.ObjectId.isValid(payload.linkedProjectId)) {
+      throw new AppError("Invalid linked project ID", 400, "VALIDATION_ERROR");
+    }
+    if (actor.actorType === "team") {
+      const proj = await getProjectById(payload.linkedProjectId, actor.teamName);
+      if (!proj) {
+        throw new AppError("Linked project not found", 404, "PROJECT_NOT_FOUND");
+      }
+      linkedProjectId = proj._id;
+      if (proj.code) initialCode = proj.code;
+    } else {
+      const proj = await Project.findOne({
+        _id: payload.linkedProjectId,
+        ownerType: "individual",
+        ownerId: actor.userId,
+      }).lean();
+      if (!proj) {
+        throw new AppError("Linked project not found", 404, "PROJECT_NOT_FOUND");
+      }
+      linkedProjectId = proj._id;
+      if (proj.code) initialCode = proj.code;
+    }
+  }
+
+  const room = await CollabRoom.create({
+    name: name.slice(0, 120),
+    description: String(payload.description || "").trim().slice(0, 500),
+    roomType: actor.actorType,
+    status: "active",
+    ownerActorKey: actor.actorKey,
+    ownerUserId: actor.actorType === "individual" ? actor.userId : null,
+    teamId: actor.actorType === "team" ? actor.teamId : null,
+    teamName: actor.actorType === "team" ? actor.teamName : null,
+    createdByMemberId: actor.actorType === "team" ? actor.memberId : null,
+    linkedProjectId,
+    language,
+    code: initialCode,
+    docVersion: 0,
+    participants: [
+      {
+        actorKey: actor.actorKey,
+        actorType: actor.actorType,
+        userId: actor.userId || null,
+        memberId: actor.memberId || null,
+        teamName: actor.teamName || null,
+        displayName: actor.displayName,
+        role: "owner",
+        status: "active",
+        joinedAt: new Date(),
+      },
+    ],
+  });
+
+  return room.toObject();
+};
+
+export const getRoomDetails = async (roomId, actor) => {
+  const room = await assertRoomAccess(roomId, actor, { allowClosed: true });
+  const liveState = await collabDocumentManager.getOrLoad(room._id);
+  const obj = room.toObject();
+  if (liveState) {
+    obj.code = liveState.code;
+    obj.docVersion = liveState.docVersion;
+    obj.language = liveState.language;
+  }
+  return {
+    room: obj,
+    myActorKey: actor.actorKey,
+    permissions: {
+      isOwnerOrAdmin: isOwnerOrTeamAdmin(room, actor),
+      canEdit: room.status === "active",
+      canInvite: isOwnerOrTeamAdmin(room, actor) && room.status === "active",
+      canClose: isOwnerOrTeamAdmin(room, actor) && room.status === "active",
+    },
+  };
+};
+
+export const joinRoom = async (roomId, actor) => {
+  const room = await assertRoomAccess(roomId, actor);
+  const existing = (room.participants || []).find(
+    (p) => p.actorKey === actor.actorKey,
+  );
+
+  if (!existing) {
+    const activeCount = (room.participants || []).filter(
+      (p) => p.status === "active",
+    ).length;
+    if (activeCount >= room.maxParticipants) {
+      throw new AppError("Room is at maximum capacity", 409, "ROOM_FULL");
+    }
+
+    await CollabRoom.updateOne(
+      {
+        _id: room._id,
+        status: "active",
+        "participants.actorKey": { $ne: actor.actorKey },
+      },
+      {
+        $push: {
+          participants: {
+            actorKey: actor.actorKey,
+            actorType: actor.actorType,
+            userId: actor.userId || null,
+            memberId: actor.memberId || null,
+            teamName: actor.teamName || null,
+            displayName: actor.displayName,
+            role: isOwnerOrTeamAdmin(room, actor) ? "owner" : "editor",
+            status: "active",
+            joinedAt: new Date(),
+          },
+        },
+      },
+    );
+  } else if (existing.status === "left") {
+    await CollabRoom.updateOne(
+      {
+        _id: room._id,
+        "participants.actorKey": actor.actorKey,
+        "participants.status": "left",
+      },
+      {
+        $set: {
+          "participants.$.status": "active",
+          "participants.$.leftAt": null,
+          "participants.$.joinedAt": new Date(),
+        },
+      },
+    );
+  }
+
+  return getRoomDetails(room._id, actor);
+};
+
+export const leaveRoom = async (roomId, actor) => {
+  const room = await assertRoomAccess(roomId, actor, { allowClosed: true });
+  const participant = room.participants.find(
+    (p) => p.actorKey === actor.actorKey,
+  );
+  if (participant && participant.role !== "owner") {
+    participant.status = "left";
+    participant.leftAt = new Date();
+    await room.save();
+  }
+  return { left: true };
+};
+
+export const removeParticipant = async (roomId, targetActorKey, actor) => {
+  const room = await assertRoomAccess(roomId, actor, {
+    requireOwnerOrAdmin: true,
+    allowClosed: true,
+  });
+  if (targetActorKey === room.ownerActorKey) {
+    throw new AppError("Cannot remove room owner", 400, "INVALID_OPERATION");
+  }
+  const participant = room.participants.find(
+    (p) => p.actorKey === targetActorKey,
+  );
+  if (participant) {
+    participant.status = "removed";
+    participant.leftAt = new Date();
+  } else {
+    room.participants.push({
+      actorKey: targetActorKey,
+      actorType: room.roomType,
+      displayName: "Removed User",
+      role: "viewer",
+      status: "removed",
+      leftAt: new Date(),
+    });
+  }
+  await room.save();
+  return { removed: true, targetActorKey };
+};
+
+export const closeCollabRoom = async (roomId, actor) => {
+  const room = await assertRoomAccess(roomId, actor, {
+    requireOwnerOrAdmin: true,
+    allowClosed: true,
+  });
+  await collabDocumentManager.closeRoom(room._id);
+  room.status = "closed";
+  room.closedAt = new Date();
+  await room.save();
+  await CollabInvitation.updateMany(
+    { roomId: room._id, status: "pending" },
+    { $set: { status: "revoked" } },
+  );
+  return { closed: true, roomId: String(room._id) };
+};
+
+export const createRoomInvitation = async (roomId, actor, payload = {}) => {
+  const room = await assertRoomAccess(roomId, actor, {
+    requireOwnerOrAdmin: true,
+  });
+
+  let inviteeUserId = null;
+  let inviteeEmail = payload.inviteeEmail
+    ? String(payload.inviteeEmail).trim().toLowerCase()
+    : null;
+
+  if (room.roomType === "individual" && payload.inviteeUserId) {
+    if (!mongoose.Types.ObjectId.isValid(payload.inviteeUserId)) {
+      throw new AppError("Invalid friend user ID", 400, "VALIDATION_ERROR");
+    }
+    const isFriend = await areAcceptedFriends(
+      actor.userId,
+      payload.inviteeUserId,
+    );
+    if (!isFriend) {
+      throw new AppError(
+        "Only accepted friends can be directly invited",
+        403,
+        "FRIENDSHIP_REQUIRED",
+      );
+    }
+    inviteeUserId = payload.inviteeUserId;
+
+    const dup = await CollabInvitation.findOne({
+      roomId: room._id,
+      inviteeUserId,
+      status: "pending",
+      expiresAt: { $gt: new Date() },
+    }).lean();
+    if (dup) {
+      throw new AppError(
+        "Active invitation already exists for this friend",
+        409,
+        "DUPLICATE_INVITATION",
+      );
+    }
+  }
+
+  const singleUse = payload.singleUse !== false;
+  const maxUses = singleUse
+    ? 1
+    : Math.min(50, Math.max(1, Number(payload.maxUses) || 10));
+  const ttlHours = Math.min(168, Math.max(1, Number(payload.ttlHours) || 24));
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashToken(rawToken);
+  const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000);
+
+  const invitation = await CollabInvitation.create({
+    roomId: room._id,
+    roomType: room.roomType,
+    teamId: room.teamId || null,
+    teamName: room.teamName || null,
+    invitedByActorKey: actor.actorKey,
+    invitedByName: actor.displayName,
+    inviteeUserId,
+    inviteeEmail,
+    singleUse,
+    maxUses,
+    status: "pending",
+    tokenHash,
+    expiresAt,
+  });
+
+  return {
+    invitation: {
+      _id: invitation._id,
+      roomId: invitation.roomId,
+      roomType: invitation.roomType,
+      singleUse: invitation.singleUse,
+      maxUses: invitation.maxUses,
+      expiresAt: invitation.expiresAt,
+      status: invitation.status,
+      inviteeUserId: invitation.inviteeUserId,
+      inviteeEmail: invitation.inviteeEmail,
+    },
+    token: rawToken,
+    invitePath: `/collab/invite/${rawToken}`,
+  };
+};
+
+export const listRoomInvitations = async (roomId, actor) => {
+  await assertRoomAccess(roomId, actor, {
+    requireOwnerOrAdmin: true,
+    allowClosed: true,
+  });
+  return CollabInvitation.find({ roomId })
+    .select("-tokenHash")
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .lean();
+};
+
+export const revokeRoomInvitation = async (roomId, invitationId, actor) => {
+  await assertRoomAccess(roomId, actor, {
+    requireOwnerOrAdmin: true,
+    allowClosed: true,
+  });
+  if (!mongoose.Types.ObjectId.isValid(invitationId)) {
+    throw new AppError("Invalid invitation ID", 400, "VALIDATION_ERROR");
+  }
+  const updated = await CollabInvitation.findOneAndUpdate(
+    { _id: invitationId, roomId, status: "pending" },
+    { $set: { status: "revoked" } },
+    { new: true },
+  )
+    .select("-tokenHash")
+    .lean();
+  if (!updated) {
+    throw new AppError("Pending invitation not found", 404, "NOT_FOUND");
+  }
+  return updated;
+};
+
+export const listPendingInvitationsForActor = async (actor) => {
+  const now = new Date();
+  if (actor.actorType === "team") {
+    return CollabInvitation.find({
+      roomType: "team",
+      teamId: actor.teamId,
+      status: "pending",
+      expiresAt: { $gt: now },
+    })
+      .populate("roomId", "name status language roomType teamName")
+      .select("-tokenHash")
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+  }
+
+  const orConds = [{ inviteeUserId: actor.userId }];
+  if (actor.emailId) orConds.push({ inviteeEmail: actor.emailId.toLowerCase() });
+
+  return CollabInvitation.find({
+    roomType: "individual",
+    $or: orConds,
+    status: "pending",
+    expiresAt: { $gt: now },
+  })
+    .populate("roomId", "name status language roomType")
+    .select("-tokenHash")
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean();
+};
+
+export const getInvitationPreview = async (rawToken, actor) => {
+  const tokenHash = hashToken(rawToken);
+  const inv = await CollabInvitation.findOne({ tokenHash })
+    .populate("roomId", "name description roomType status teamName")
+    .select("-tokenHash")
+    .lean();
+
+  if (!inv || !inv.roomId) {
+    throw new AppError("Invitation not found", 404, "INVITATION_NOT_FOUND");
+  }
+  if (inv.status === "revoked") {
+    throw new AppError("Invitation has been revoked", 410, "INVITATION_REVOKED");
+  }
+  if (inv.expiresAt <= new Date() || inv.status === "expired") {
+    throw new AppError("Invitation has expired", 410, "INVITATION_EXPIRED");
+  }
+  if (inv.roomId.status !== "active") {
+    throw new AppError("Collab room is closed", 410, "ROOM_CLOSED");
+  }
+
+  if (
+    inv.roomType === "team" &&
+    (actor.actorType !== "team" || String(actor.teamId) !== String(inv.teamId))
+  ) {
+    throw new AppError(
+      "This Team Collab invitation is restricted to members of that team",
+      403,
+      "TEAM_MISMATCH",
+    );
+  }
+
+  return inv;
+};
+
+export const acceptRoomInvitation = async (rawToken, actor) => {
+  const tokenHash = hashToken(rawToken);
+  const now = new Date();
+  const inv = await CollabInvitation.findOne({ tokenHash });
+
+  if (!inv) {
+    throw new AppError("Invitation not found", 404, "INVITATION_NOT_FOUND");
+  }
+  if (inv.status === "revoked") {
+    throw new AppError("Invitation has been revoked", 410, "INVITATION_REVOKED");
+  }
+  if (inv.expiresAt <= now || inv.status === "expired") {
+    throw new AppError("Invitation has expired", 410, "INVITATION_EXPIRED");
+  }
+
+  if (inv.roomType === "team") {
+    if (
+      actor.actorType !== "team" ||
+      String(actor.teamId) !== String(inv.teamId)
+    ) {
+      throw new AppError(
+        "Forbidden: cannot join another team's Collab Room",
+        403,
+        "CROSS_TEAM_FORBIDDEN",
+      );
+    }
+  } else {
+    if (actor.actorType !== "individual") {
+      throw new AppError(
+        "Individual account required for this invitation",
+        403,
+        "ACCOUNT_TYPE_MISMATCH",
+      );
+    }
+    if (
+      inv.inviteeUserId &&
+      String(inv.inviteeUserId) !== String(actor.userId)
+    ) {
+      throw new AppError(
+        "This invitation was issued to a different user",
+        403,
+        "INVITEE_MISMATCH",
+      );
+    }
+  }
+
+  const room = await CollabRoom.findById(inv.roomId);
+  if (!room || room.status !== "active") {
+    throw new AppError("Collab room is no longer active", 410, "ROOM_CLOSED");
+  }
+
+  const existingParticipant = room.participants.find(
+    (p) => p.actorKey === actor.actorKey,
+  );
+  if (existingParticipant?.status === "removed") {
+    throw new AppError(
+      "You were removed from this room by the owner/admin",
+      403,
+      "REMOVED_FROM_ROOM",
+    );
+  }
+
+  // Idempotent accept if already accepted by same actor
+  if (inv.acceptedByActorKeys.includes(actor.actorKey)) {
+    return joinRoom(room._id, actor);
+  }
+
+  // Atomic consumption check
+  const consumed = await CollabInvitation.findOneAndUpdate(
+    {
+      _id: inv._id,
+      status: "pending",
+      expiresAt: { $gt: now },
+      $expr: { $lt: ["$useCount", "$maxUses"] },
+    },
+    {
+      $inc: { useCount: 1 },
+      $addToSet: { acceptedByActorKeys: actor.actorKey },
+      $set: { acceptedAt: now },
+    },
+    { new: true },
+  );
+
+  if (!consumed) {
+    throw new AppError(
+      "Invitation has already been used or expired",
+      410,
+      "INVITATION_EXHAUSTED",
+    );
+  }
+
+  if (consumed.useCount >= consumed.maxUses) {
+    await CollabInvitation.updateOne(
+      { _id: consumed._id },
+      { $set: { status: "accepted" } },
+    );
+  }
+
+  if (!existingParticipant) {
+    const activeCount = room.participants.filter(
+      (p) => p.status === "active",
+    ).length;
+    if (activeCount >= room.maxParticipants) {
+      throw new AppError("Room is at maximum capacity", 409, "ROOM_FULL");
+    }
+    room.participants.push({
+      actorKey: actor.actorKey,
+      actorType: actor.actorType,
+      userId: actor.userId || null,
+      memberId: actor.memberId || null,
+      teamName: actor.teamName || null,
+      displayName: actor.displayName,
+      role: "editor",
+      status: "active",
+      joinedAt: new Date(),
+    });
+    await room.save();
+  }
+
+  return joinRoom(room._id, actor);
+};
+
+export const getRoomMessages = async (roomId, actor, { limit = 50, before } = {}) => {
+  await assertRoomAccess(roomId, actor, { allowClosed: true });
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const query = { roomId };
+  if (before && !Number.isNaN(Date.parse(before))) {
+    query.createdAt = { $lt: new Date(before) };
+  }
+  const messages = await CollabMessage.find(query)
+    .sort({ createdAt: -1 })
+    .limit(safeLimit)
+    .lean();
+  return messages.reverse();
+};
+
+export const createRoomMessage = async (
+  roomId,
+  actor,
+  { text, clientMessageId = null, type = "user" } = {},
+) => {
+  await assertRoomAccess(roomId, actor);
+  const trimmed = String(text || "").trim();
+  if (!trimmed || trimmed.length > 5000) {
+    throw new AppError(
+      "Message must be between 1 and 5000 characters",
+      400,
+      "VALIDATION_ERROR",
+    );
+  }
+
+  if (clientMessageId) {
+    const existing = await CollabMessage.findOne({
+      roomId,
+      senderActorKey: actor.actorKey,
+      clientMessageId: String(clientMessageId),
+    }).lean();
+    if (existing) return existing;
+  }
+
+  try {
+    const msg = await CollabMessage.create({
+      roomId,
+      senderActorKey: actor.actorKey,
+      senderName: actor.displayName,
+      message: trimmed,
+      type: type === "system" ? "system" : "user",
+      clientMessageId: clientMessageId ? String(clientMessageId) : null,
+    });
+    return msg.toObject();
+  } catch (err) {
+    if (err?.code === 11000 && clientMessageId) {
+      return CollabMessage.findOne({
+        roomId,
+        senderActorKey: actor.actorKey,
+        clientMessageId: String(clientMessageId),
+      }).lean();
+    }
+    throw err;
+  }
+};
+
+export const executeRoomCode = async (roomId, actor, { code, language } = {}) => {
+  await assertRoomAccess(roomId, actor);
+  const lang = String(language || "javascript").toLowerCase();
+  const source = typeof code === "string" ? code : "";
+  if (!source.trim()) {
+    throw new AppError("Code cannot be empty", 400, "VALIDATION_ERROR");
+  }
+  if (source.length > 100_000) {
+    throw new AppError("Code payload too large", 400, "VALIDATION_ERROR");
+  }
+
+  const languageId = getLanguageById(lang);
+  if (!languageId) {
+    throw new AppError(
+      `Language '${lang}' is not supported by the execution sandbox`,
+      400,
+      "UNSUPPORTED_LANGUAGE",
+    );
+  }
+
+  if (!isJudge0Configured()) {
+    throw new AppError(
+      "Code execution is temporarily unavailable until an isolated runner is configured",
+      503,
+      "EXECUTION_UNAVAILABLE",
+    );
+  }
+
+  const batchRes = await SubmitBatch([
+    {
+      language_id: languageId,
+      source_code: source,
+    },
+  ]);
+  const tokens = Array.isArray(batchRes)
+    ? batchRes.map((b) => b?.token).filter(Boolean)
+    : [];
+  if (tokens.length === 0) {
+    throw new AppError(
+      "Execution provider did not return a submission token",
+      502,
+      "EXECUTION_FAILED",
+    );
+  }
+
+  const [result] = await submitToken(tokens);
+  return {
+    stdout: result?.stdout || "",
+    stderr: result?.stderr || "",
+    compileOutput: result?.compile_output || "",
+    status: result?.status?.description || "Completed",
+    exitCode: (result?.status?.id ?? 3) === 3 ? 0 : 1,
+    time: result?.time || null,
+    memory: result?.memory || null,
+  };
+};
