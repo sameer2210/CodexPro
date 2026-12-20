@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
+import mongoose from "mongoose";
 import pinoHttp from "pino-http";
 import logger, {
   resolveLogConfig,
@@ -30,6 +31,8 @@ import studyRouter from "./routes/study.routes.js";
 import arenaRouter from "./routes/arena.routes.js";
 import collabRouter from "./routes/collab.routes.js";
 import friendRouter from "./routes/friend.routes.js";
+import chatRouter from "./routes/chat.routes.js";
+import redisWrapper from "./config/redis.js";
 import errorHandler from "./common/middleware/errorHandler.js";
 
 const app = express();
@@ -106,6 +109,36 @@ app.get("/", (req, res) => {
   });
 });
 
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+    uptime: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get("/ready", (req, res) => {
+  const mongoReady = mongoose.connection.readyState === 1;
+  const redisConfigured = Boolean(process.env.REDIS_STRING);
+  const redisReady = redisConfigured
+    ? Boolean(redisWrapper?.client?.isOpen)
+    : true;
+  const ready = mongoReady && redisReady;
+
+  res.status(ready ? 200 : 503).json({
+    status: ready ? "ready" : "not_ready",
+    dependencies: {
+      mongodb: mongoReady ? "connected" : "disconnected",
+      redis: redisConfigured
+        ? redisReady
+          ? "connected"
+          : "disconnected"
+        : "optional_not_configured",
+    },
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/messages", messageRoutes);
@@ -127,6 +160,7 @@ app.use("/api/study", studyRouter);
 app.use("/api/arena", arenaRouter);
 app.use("/api/collab", collabRouter);
 app.use("/api/friends", friendRouter);
+app.use("/api/chat", chatRouter);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });

@@ -4,6 +4,7 @@ import logger from "../utils/logger";
 import {
   clearAcademySession,
   clearTeamSession,
+  emitAuthSessionChange,
   getAuthToken,
   getAuthTokenForUrl,
   getAcademyToken,
@@ -92,6 +93,7 @@ const refreshAcademyAccessToken = async () => {
           if (res.data.user) {
             localStorage.setItem("academy_user", JSON.stringify(res.data.user));
           }
+          emitAuthSessionChange({ type: "refreshed", context: "academy" });
           return newToken;
         }
         return null;

@@ -10,8 +10,10 @@ import axiosClient from "../api/config";
 import {
   clearAcademySession,
   getAcademyToken,
+  getValidAcademyToken,
   setActiveAuthContext,
 } from "../api/authTokens";
+import { disconnectSharedSocket } from "../services/socket/socketClient";
 import logger from "../utils/logger";
 
 const AuthContext = createContext();
@@ -35,15 +37,62 @@ const persistAcademySession = (user, token) => {
  * Team collaboration auth remains in Redux authSlice + codex_token.
  */
 export const AuthProvider = ({ children }) => {
-  const [token, setToken] = useState(() => getAcademyToken());
-  const [user, setUser] = useState(() => readAcademyUser());
+  const [token, setToken] = useState(() => getValidAcademyToken());
+  const [user, setUser] = useState(() =>
+    getValidAcademyToken() ? readAcademyUser() : null,
+  );
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const hydratedToken = getAcademyToken();
-    setToken(hydratedToken);
-    setUser(readAcademyUser());
-    logger.debug("Auth", "Session hydrated", { hasToken: !!hydratedToken });
+    let active = true;
+    const rawToken = getAcademyToken();
+    const validToken = getValidAcademyToken();
+
+    if (validToken) {
+      setToken(validToken);
+      setUser(readAcademyUser());
+      logger.debug("Auth", "Session hydrated", { hasToken: true });
+      return () => {
+        active = false;
+      };
+    }
+
+    if (rawToken && !validToken) {
+      axiosClient
+        .post("/user/refresh")
+        .then((res) => {
+          if (!active) return;
+          const newToken = res?.data?.token;
+          if (newToken) {
+            const nextUser = res.data.user || readAcademyUser();
+            persistAcademySession(nextUser, newToken);
+            setToken(newToken);
+            setUser(nextUser);
+            logger.debug("Auth", "Session refreshed on hydration", {
+              hasToken: true,
+            });
+          } else {
+            clearAcademySession();
+            setToken(null);
+            setUser(null);
+          }
+        })
+        .catch(() => {
+          if (!active) return;
+          clearAcademySession();
+          setToken(null);
+          setUser(null);
+          logger.debug("Auth", "Expired session cleared on hydration", {
+            hasToken: false,
+          });
+        });
+    } else {
+      logger.debug("Auth", "Session hydrated", { hasToken: false });
+    }
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const isAuthenticated = !!token;
@@ -413,6 +462,7 @@ export const AuthProvider = ({ children }) => {
       /* ignore */
     }
     clearAcademySession();
+    disconnectSharedSocket();
     setToken(null);
     setUser(null);
   }, []);

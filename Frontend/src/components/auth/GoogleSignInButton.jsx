@@ -4,6 +4,11 @@ const GIS_SCRIPT_ID = "google-identity-services";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
 
 let scriptLoadPromise = null;
+let initializedClientId = null;
+const latestCallbacks = {
+  onCredential: null,
+  onError: null,
+};
 
 const loadGisScript = () => {
   if (window.google?.accounts?.id) return Promise.resolve();
@@ -13,9 +18,10 @@ const loadGisScript = () => {
     const existing = document.getElementById(GIS_SCRIPT_ID);
     if (existing) {
       existing.addEventListener("load", () => resolve());
-      existing.addEventListener("error", () =>
-        reject(new Error("Failed to load Google Identity Services")),
-      );
+      existing.addEventListener("error", () => {
+        scriptLoadPromise = null;
+        reject(new Error("Failed to load Google Identity Services"));
+      });
       return;
     }
     const script = document.createElement("script");
@@ -24,17 +30,26 @@ const loadGisScript = () => {
     script.async = true;
     script.defer = true;
     script.onload = () => resolve();
-    script.onerror = () =>
+    script.onerror = () => {
+      scriptLoadPromise = null;
       reject(new Error("Failed to load Google Identity Services"));
+    };
     document.head.appendChild(script);
   });
 
   return scriptLoadPromise;
 };
 
+export const resetGisInitializationForTests = () => {
+  initializedClientId = null;
+  scriptLoadPromise = null;
+  latestCallbacks.onCredential = null;
+  latestCallbacks.onError = null;
+};
+
 /**
- * Google Identity Services button (Academy auth only).
- * Sends the ID token credential to the parent via onCredential.
+ * Google Identity Services button (Academy & Team Google auth).
+ * Initializes GIS at most once per clientId and routes credentials through mutable callback refs.
  */
 const GoogleSignInButton = ({
   onCredential,
@@ -47,11 +62,15 @@ const GoogleSignInButton = ({
   const [configError, setConfigError] = useState(null);
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
+  // Keep latest handlers updated without re-initializing GIS
+  latestCallbacks.onCredential = onCredential;
+  latestCallbacks.onError = onError;
+
   useEffect(() => {
     let cancelled = false;
 
     const init = async () => {
-      if (!clientId) {
+      if (!clientId || typeof clientId !== "string" || !clientId.trim()) {
         setConfigError("Google Sign-In is not configured.");
         return;
       }
@@ -61,18 +80,21 @@ const GoogleSignInButton = ({
           return;
         }
 
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (response) => {
-            if (!response?.credential) {
-              onError?.("Google did not return a credential.");
-              return;
-            }
-            onCredential?.(response.credential);
-          },
-          auto_select: false,
-          cancel_on_tap_outside: true,
-        });
+        if (initializedClientId !== clientId) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (response) => {
+              if (!response?.credential) {
+                latestCallbacks.onError?.("Google did not return a credential.");
+                return;
+              }
+              latestCallbacks.onCredential?.(response.credential);
+            },
+            auto_select: false,
+            cancel_on_tap_outside: true,
+          });
+          initializedClientId = clientId;
+        }
 
         buttonRef.current.innerHTML = "";
         window.google.accounts.id.renderButton(buttonRef.current, {
@@ -85,8 +107,9 @@ const GoogleSignInButton = ({
         if (!cancelled) setReady(true);
       } catch (err) {
         if (!cancelled) {
-          setConfigError(err.message || "Google Sign-In unavailable");
-          onError?.(err.message || "Google Sign-In unavailable");
+          const msg = err.message || "Google Sign-In unavailable";
+          setConfigError(msg);
+          latestCallbacks.onError?.(msg);
         }
       }
     };
@@ -95,7 +118,7 @@ const GoogleSignInButton = ({
     return () => {
       cancelled = true;
     };
-  }, [clientId, onCredential, onError, text]);
+  }, [clientId, text]);
 
   if (configError) {
     return (

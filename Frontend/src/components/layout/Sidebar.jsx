@@ -86,6 +86,7 @@ const Sidebar = ({
       label: "Main Workspace",
       items: [
         { name: "Dashboard", path: "/dashboard", icon: Squares2X2Icon },
+        { name: "Chat", path: "/chat", icon: ChatBubbleLeftRightIcon },
         { name: "Collab", path: "/collab", icon: UserGroupIcon },
         { name: "Create Project", path: "/create-project", icon: PlusCircleIcon },
         { name: "Team", path: "/team", icon: UserGroupIcon },

@@ -17,7 +17,7 @@ Target student workflow (Proposed):
 - React Router lazy routes in `routes/Routes.jsx`
 - Redux Toolkit (`store/slices/*`) + Context (`context/*`)
 - Canonical HTTP: `api/config.jsx` (axios). `utils/axiosClient.js` re-exports the same instance. SSE uses `apiFetch` / `getAuthToken` from the same module.
-- Socket.IO client via `utils/socket.js` + middleware; WebRTC under `webrtc/`
+- Socket.IO client via `services/socket/socketClient.js` (`utils/socketMiddleware.js` adapts Project/Call Redux actions to `socketClient.js`; `services/chat/*` powers `/chat`; `webrtc/collabSocket.js` stays isolated for Collab Room OT); WebRTC under `webrtc/`
 - Shared UI: `components/ui/*` only
 
 ### Folder responsibilities (Frontend)
@@ -37,7 +37,7 @@ Target student workflow (Proposed):
 
 ### Backend
 
-- `server.js`: HTTP server, Socket.IO, DB connect (`src/db/db.js`), Redis, cron
+- `server.js`: HTTP server, `src/socket/index.js` Socket.IO server (`socketAuth.middleware.js`, `socketRooms.js`, `handlers/{chat,project,call}.handler.js`, `collabSocket.service.js`), DB connect (`src/db/db.js`), Redis (optional), cron, gracefulShutdown
 - `src/app.js`: Express middleware, CORS, route mounts, 404, errorHandler
 - Layers: `routes/` → `controllers/` → `services/` / models; `middlewares/` for auth
 
@@ -63,6 +63,7 @@ Target student workflow (Proposed):
 |-------|-------|---------|
 | `/dashboard`, `/team`, `/activity` | `views/MainDashboard.jsx` | Redesigned dark Main Workspace Dashboard (Collab Rooms, Recent Projects, Friends/Team Activity, Pending Invitations, Study/Arena shortcuts); `/practice` and `/projects` redirect here |
 | `/collab`, `/collab/create`, `/collab/:roomId`, `/collab/invite/:token` | `views/Collab/{CollabLobby,CollabRoom,CollabInviteAccept}.jsx` | Dedicated Collab Room experience: OT code sync, ephemeral cursors/presence, room chat, multi-peer WebRTC audio/video, RBAC invitations |
+| `/chat` | `views/Chat/ChatPage.jsx` (`components/chat/*`) | WhatsApp-inspired two-panel Individual DM, Individual Group, and Team Group messaging (`/api/chat/*` + `chat:*` socket events) |
 | `/study`, `/stats` | `views/Study/StudyDashboard.jsx` (`dashboards/DashboardPage.jsx`) | Learning workspace hub: DSA progress, Today's Tasks, POTD, Pinned Subjects, Planly, Team Assignments |
 | `/study/dsa`, `/study/dsa/:problemId` | `views/Study/DSAPracticePage.jsx`, `views/Study/StudyCodingWorkspace.jsx` | DSA Practice Set & Split-Pane Coding Workspace (reuses `CodeEditor.jsx` with `contestMode={true}`) |
 | `/study/prep-hub`, `/study/system-design`, `/study/planly` | `views/Study/PrepHubPage.jsx`, `SystemDesignHub.jsx`, `PlanlyPage.jsx` | Prephub Roadmap, System Design Hub, and Planly Planner |

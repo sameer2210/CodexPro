@@ -1,5 +1,9 @@
 import authService from "../services/auth.service.js";
 import validator from "validator";
+import jwt from "jsonwebtoken";
+import sessionStore from "../common/utils/sessionStore.js";
+import { getIOSafe } from "../socket/index.js";
+import { disconnectSocketsByToken } from "../socket/socketAuth.middleware.js";
 
 class AuthController {
   // Register new team workspace
@@ -336,6 +340,18 @@ class AuthController {
     try {
       const { teamName, username } = req.user;
       await authService.updateMemberActivity(teamName, username, false);
+      const token =
+        req.headers.authorization?.startsWith("Bearer ")
+          ? req.headers.authorization.slice(7)
+          : req.cookies?.codex_token || null;
+      if (token) {
+        const payload = jwt.decode(token);
+        const ttlSeconds = payload?.exp
+          ? Math.max(payload.exp - Math.floor(Date.now() / 1000), 60)
+          : 604800;
+        await sessionStore.blockToken(token, ttlSeconds, null);
+        disconnectSocketsByToken(getIOSafe(), token);
+      }
       res.json({
         success: true,
         message: "Logged out successfully",

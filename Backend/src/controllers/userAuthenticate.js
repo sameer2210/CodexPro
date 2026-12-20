@@ -13,6 +13,8 @@ import { generateProfileImage } from "../services/profileImageGenerator.js";
 import config from "../config/config.js";
 import logger, { securityLogger } from "../utils/logger.js";
 import { issueEmailVerificationOTP } from "./userVerification.js";
+import { getIOSafe } from "../socket/index.js";
+import { disconnectSocketsByToken } from "../socket/socketAuth.middleware.js";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -215,6 +217,7 @@ export const logout = async (req, res) => {
         ? Math.max(payload.exp - Math.floor(Date.now() / 1000), 60)
         : 604800;
       await sessionStore.blockToken(token, ttlSeconds, req.result?._id || null);
+      disconnectSocketsByToken(getIOSafe(), token);
     }
 
     if (req.cookies?.refreshToken) {

@@ -728,7 +728,7 @@ class AuthService {
   async getTeamMessages(teamName) {
     try {
       const messages = await Message.find({ teamName: teamName.toLowerCase() })
-        .sort({ timestamp: 1 })
+        .sort({ createdAt: 1, _id: 1 })
         .limit(100);
       return {
         success: true,

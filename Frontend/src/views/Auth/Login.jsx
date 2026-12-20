@@ -93,10 +93,10 @@ const Login = () => {
   }, [resendCooldown]);
 
   useEffect(() => {
-    const hasTeamToken = !!getValidTeamToken();
-    const hasAcademyToken = !!getValidAcademyToken();
+    const hasValidTeamToken = !!getValidTeamToken();
+    const hasValidAcademyToken = !!getValidAcademyToken();
     if (location.pathname === "/login") {
-      if (isAuthenticated || hasTeamToken || hasAcademyToken) {
+      if ((isAuthenticated && hasValidTeamToken) || hasValidTeamToken || hasValidAcademyToken) {
         navigate("/dashboard", { replace: true });
       }
     }

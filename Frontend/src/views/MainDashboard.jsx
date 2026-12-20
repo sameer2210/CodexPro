@@ -258,6 +258,13 @@ const MainDashboard = () => {
             )}
             <button
               type="button"
+              onClick={() => navigate("/chat")}
+              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${surfaceClass}`}
+            >
+              <span>Messages</span>
+            </button>
+            <button
+              type="button"
               onClick={() => navigate("/create-project")}
               className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${surfaceClass}`}
             >

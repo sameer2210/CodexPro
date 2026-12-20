@@ -1,7 +1,10 @@
 // store/socketMiddleware.js
-import { io } from "socket.io-client";
 import { notify } from "../lib/notify";
 import logger from "./logger";
+import {
+  connectSharedSocket,
+  disconnectSharedSocket,
+} from "../services/socket/socketClient";
 import {
   CALL_STATUS,
   callAcceptRequested,
@@ -400,8 +403,7 @@ export const socketMiddleware = (store) => (next) => (action) => {
       return next(action);
     }
 
-    if (socket) {
-      socket.auth = { token };
+    if (socket && socket.auth?.token === token) {
       if (!socket.connected) {
         store.dispatch(socketConnecting());
         socket.connect();
@@ -413,16 +415,10 @@ export const socketMiddleware = (store) => (next) => (action) => {
 
     store.dispatch(socketConnecting());
 
-    socket = io(import.meta.env.VITE_BACKEND_URL || "http://localhost:5000", {
-      auth: { token },
-      transports: ["websocket", "polling"],
-      reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      reconnectionAttempts: MAX_RECONNECT_ATTEMPTS,
-      timeout: 20000,
-      upgrade: true,
-    });
+    socket = connectSharedSocket({ token });
+    if (!socket) {
+      return next(action);
+    }
 
     /* ===== CONNECTION EVENTS ===== */
 
@@ -917,6 +913,7 @@ export const socketMiddleware = (store) => (next) => (action) => {
         socket.emit("chat-message", {
           projectId: action.payload.projectId,
           text: action.payload.text,
+          clientMessageId: action.payload.clientMessageId,
         });
         break;
 
@@ -1000,10 +997,8 @@ export const socketMiddleware = (store) => (next) => (action) => {
         break;
 
       case "socket/disconnect":
-        if (socket) {
-          socket.disconnect();
-          socket = null;
-        }
+        disconnectSharedSocket();
+        socket = null;
         break;
 
       default:

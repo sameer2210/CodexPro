@@ -38,6 +38,7 @@ const Project = lazy(() => import("../components/project/Project"));
 const CollabLobby = lazy(() => import("../views/Collab/CollabLobby"));
 const CollabRoom = lazy(() => import("../views/Collab/CollabRoom"));
 const CollabInviteAccept = lazy(() => import("../views/Collab/CollabInviteAccept"));
+const ChatPage = lazy(() => import("../views/Chat/ChatPage"));
 
 // Platform Academy & Problem Solving
 const Problem = lazy(() => import("../components/academy/Problem"));
@@ -110,10 +111,9 @@ const LoadingFallback = () => (
 );
 
 const hasActiveAuthSession = (reduxIsAuth) => {
-  const rawTeamToken = localStorage.getItem("codex_token");
   const validTeamToken = getValidTeamToken();
   const validAcademyToken = getValidAcademyToken();
-  const validReduxAuth = reduxIsAuth && (!rawTeamToken || !!validTeamToken);
+  const validReduxAuth = reduxIsAuth && !!validTeamToken;
   return validReduxAuth || !!validTeamToken || !!validAcademyToken;
 };
 
@@ -227,6 +227,7 @@ const Routes = () => {
             />
 
             {/* Community & Communications */}
+            <Route path="/chat" element={<ChatPage />} />
             <Route path="/discuss" element={<DiscussPage />} />
             <Route
               path="/discussion/:discussionId"

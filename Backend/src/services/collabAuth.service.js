@@ -74,7 +74,7 @@ export const resolveActorFromToken = async (token) => {
       (m) =>
         m.username?.toLowerCase() === String(decoded.username).toLowerCase(),
     );
-    if (!member) {
+    if (!member || member.isActive === false) {
       throw new AppError(
         "Access denied - invalid team membership",
         401,

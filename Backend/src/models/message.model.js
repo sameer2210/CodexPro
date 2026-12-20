@@ -28,6 +28,11 @@ const messageSchema = new mongoose.Schema(
       enum: ["user", "system", "notification"],
       default: "user",
     },
+    clientMessageId: {
+      type: String,
+      trim: true,
+      maxlength: 64,
+    },
     metadata: {
       edited: { type: Boolean, default: false },
       editedAt: Date,
@@ -40,7 +45,14 @@ const messageSchema = new mongoose.Schema(
 );
 
 // Compound index for efficient queries
-messageSchema.index({ teamName: 1, projectId: 1, createdAt: -1 });
+messageSchema.index({ teamName: 1, projectId: 1, createdAt: -1, _id: -1 });
+messageSchema.index(
+  { projectId: 1, username: 1, clientMessageId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { clientMessageId: { $type: "string" } },
+  },
+);
 
 // Virtual for message age
 messageSchema.virtual("age").get(function () {

@@ -2,7 +2,11 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { REHYDRATE } from "redux-persist";
 import api, { clearTeamSession } from "../../api/config";
-import { setActiveAuthContext } from "../../api/authTokens";
+import {
+  getValidTeamToken,
+  setActiveAuthContext,
+} from "../../api/authTokens";
+import { disconnectSharedSocket } from "../../services/socket/socketClient";
 
 // Async thunks
 export const loginUser = createAsyncThunk(
@@ -110,6 +114,7 @@ const authSlice = createSlice({
       state.isAuthenticated = false;
       state.error = null;
       clearTeamSession();
+      disconnectSharedSocket();
     },
     clearError: (state) => {
       state.error = null;
@@ -144,8 +149,18 @@ const authSlice = createSlice({
         state.error = action.payload;
       })
       .addCase(REHYDRATE, (state) => {
-        // Prevent stuck loading state after refresh or failed auth attempts
+        // Prevent stuck loading state or stale auth after expired/missing token
         state.isLoading = false;
+        const validToken = getValidTeamToken();
+        if (!validToken) {
+          state.user = { username: null, teamName: null };
+          state.token = null;
+          state.isAuthenticated = false;
+          clearTeamSession();
+        } else {
+          state.token = validToken;
+          state.isAuthenticated = true;
+        }
       });
   },
 });

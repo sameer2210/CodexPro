@@ -36,30 +36,23 @@ const DiscussPage = () => {
   const [socketConnected, setSocketConnected] = React.useState(false);
 
   useEffect(() => {
-    console.log(
-      "Initializing socket with token:",
-      token,
-      "isAuthenticated:",
-      isAuthenticated,
-    );
-    if (isAuthenticated && token) {
-      const socket = initializeSocket(token);
-      socket.on("connect", () => {
-        console.log("Socket connected in DiscussPage");
-        setSocketConnected(true);
-      });
-      socket.on("disconnect", () => {
-        console.log("Socket disconnected in DiscussPage");
-        setSocketConnected(false);
-      });
-      socket.on("connect_error", (error) => {
-        console.error("Socket connection error in DiscussPage:", error);
-        setSocketConnected(false);
-      });
-      socket.on("error", (error) => {
-        console.error("Socket general error in DiscussPage:", error);
-      });
-    }
+    if (!isAuthenticated || !token) return;
+    const socket = initializeSocket(token);
+    if (!socket) return;
+
+    const handleConnect = () => setSocketConnected(true);
+    const handleDisconnect = () => setSocketConnected(false);
+    const handleConnectError = () => setSocketConnected(false);
+
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
+    socket.on("connect_error", handleConnectError);
+
+    return () => {
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
+      socket.off("connect_error", handleConnectError);
+    };
   }, [token, isAuthenticated]);
 
   // Socket event handlers

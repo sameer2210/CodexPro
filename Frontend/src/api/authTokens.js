@@ -53,6 +53,17 @@ export const isAcademyApiPath = (url = "") => {
 };
 
 export const ACTIVE_AUTH_CONTEXT_KEY = "codex_active_auth_context";
+export const AUTH_SESSION_EVENT = "codex:auth-session-changed";
+
+export const emitAuthSessionChange = (detail = {}) => {
+  try {
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent(AUTH_SESSION_EVENT, { detail }));
+    }
+  } catch {
+    /* ignore in non-browser test environments */
+  }
+};
 
 const TEAM_OWNED_ROUTES = [
   "/projects",
@@ -123,6 +134,7 @@ export const getValidAcademyToken = () => {
 export const setActiveAuthContext = (context) => {
   if (context === "team" || context === "academy") {
     localStorage.setItem(ACTIVE_AUTH_CONTEXT_KEY, context);
+    emitAuthSessionChange({ type: "context", context });
   }
 };
 
@@ -172,6 +184,14 @@ export const getAuthTokenForUrl = (url = "") => {
 
 export const getAuthToken = () => getAcademyToken() || getTeamToken();
 
+export const getValidAuthToken = () => {
+  const ctx = getActiveAuthContext();
+  if (ctx === "team") {
+    return getValidTeamToken() || getValidAcademyToken();
+  }
+  return getValidAcademyToken() || getValidTeamToken();
+};
+
 export const clearContestDrafts = () => {
   try {
     const keysToRemove = [];
@@ -197,6 +217,7 @@ export const clearTeamSession = () => {
   localStorage.removeItem("codex_username");
   clearContestDrafts();
   clearActiveAuthContext("team");
+  emitAuthSessionChange({ type: "cleared", context: "team" });
 };
 
 export const clearAcademySession = () => {
@@ -206,4 +227,5 @@ export const clearAcademySession = () => {
   localStorage.removeItem("user");
   clearContestDrafts();
   clearActiveAuthContext("academy");
+  emitAuthSessionChange({ type: "cleared", context: "academy" });
 };

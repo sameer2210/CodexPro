@@ -106,9 +106,14 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
         ? `${trimmedMessage} [Attachments: ${attachments.length}]`
         : trimmedMessage;
 
+    const clientMessageId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
     dispatch({
       type: "socket/sendChatMessage",
-      payload: { projectId, text: finalMessage },
+      payload: { projectId, text: finalMessage, clientMessageId },
     });
 
     setMessage("");
