@@ -50,8 +50,11 @@ export const useChatController = () => {
   actorRef.current = actor;
   const messagesByConvRef = useRef(messagesByConv);
   messagesByConvRef.current = messagesByConv;
+  const conversationsRef = useRef(conversations);
+  conversationsRef.current = conversations;
   const typingTimersRef = useRef(new Map());
   const olderInFlightRef = useRef(new Set());
+  const openingDmRef = useRef(new Map());
 
   const loadConversations = useCallback(async () => {
     setLoadingConversations(true);
@@ -283,6 +286,10 @@ export const useChatController = () => {
       loadConversations();
     };
 
+    const handleFriendshipUpdated = () => {
+      loadConversations();
+    };
+
     socket.on("chat:message", handleNewMessage);
     socket.on("chat:conversation:updated", handleConversationUpdated);
     socket.on("chat:typing", handleTyping);
@@ -290,6 +297,7 @@ export const useChatController = () => {
     socket.on("chat:presence", handlePresence);
     socket.on("chat:evicted", handleEvicted);
     socket.on("chat:archived", handleArchived);
+    socket.on("chat:friendship:updated", handleFriendshipUpdated);
     socket.on("connect", handleReconnect);
 
     return () => {
@@ -301,20 +309,73 @@ export const useChatController = () => {
       socket.off("chat:presence", handlePresence);
       socket.off("chat:evicted", handleEvicted);
       socket.off("chat:archived", handleArchived);
+      socket.off("chat:friendship:updated", handleFriendshipUpdated);
       socket.off("connect", handleReconnect);
     };
   }, [loadConversations, loadMessages]);
 
   const selectConversation = useCallback(
     async (conversationId) => {
-      if (selectedIdRef.current && selectedIdRef.current !== conversationId) {
+      if (!conversationId) {
+        if (selectedIdRef.current) {
+          chatSocket.leaveConversation(selectedIdRef.current);
+        }
+        setSelectedId(null);
+        return;
+      }
+
+      const item = conversationsRef.current.find(
+        (c) => c._id === conversationId,
+      );
+      const isVirtualFriend =
+        item?.hasConversation === false ||
+        String(conversationId).startsWith("friend:");
+
+      let resolvedId = conversationId;
+      if (isVirtualFriend) {
+        const targetUserId =
+          item?.peer?.userId || String(conversationId).replace(/^friend:/, "");
+        if (!targetUserId) return;
+
+        try {
+          let pending = openingDmRef.current.get(targetUserId);
+          if (!pending) {
+            pending = chatApi
+              .createDirectConversation(targetUserId)
+              .finally(() => {
+                openingDmRef.current.delete(targetUserId);
+              });
+            openingDmRef.current.set(targetUserId, pending);
+          }
+          const res = await pending;
+          const createdConv = res?.conversation;
+          if (!createdConv?._id) return;
+
+          resolvedId = createdConv._id;
+          setConversations((prev) => {
+            const withoutVirtual = prev.filter(
+              (c) =>
+                c._id !== `friend:${targetUserId}` &&
+                c._id !== createdConv._id,
+            );
+            return [createdConv, ...withoutVirtual];
+          });
+        } catch (err) {
+          notify(
+            err?.response?.data?.message || "Failed to open conversation",
+            "error",
+          );
+          return;
+        }
+      }
+
+      if (selectedIdRef.current && selectedIdRef.current !== resolvedId) {
         chatSocket.leaveConversation(selectedIdRef.current);
       }
-      setSelectedId(conversationId);
-      if (!conversationId) return;
+      setSelectedId(resolvedId);
 
-      chatSocket.joinConversation(conversationId).catch(() => {});
-      await loadMessages(conversationId);
+      chatSocket.joinConversation(resolvedId).catch(() => {});
+      await loadMessages(resolvedId);
     },
     [loadMessages],
   );

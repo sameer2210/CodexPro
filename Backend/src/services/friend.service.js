@@ -205,7 +205,12 @@ export const removeFriendship = async (userId, friendshipId) => {
   if (!deleted) {
     throw new AppError("Friendship not found", 404, "NOT_FOUND");
   }
-  return { deleted: true };
+  return {
+    deleted: true,
+    friendshipId: deleted._id,
+    requesterId: deleted.requesterId,
+    recipientId: deleted.recipientId,
+  };
 };
 
 export const areAcceptedFriends = async (userA, userB) => {

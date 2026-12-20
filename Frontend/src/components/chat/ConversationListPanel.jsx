@@ -170,9 +170,15 @@ export default function ConversationListPanel({
                 }`}
               >
                 <div className="relative shrink-0">
-                  <div className="w-10 h-10 rounded-full bg-[#2563EB]/20 border border-[#2563EB]/30 flex items-center justify-center text-xs font-semibold text-[#93C5FD]">
+                  <div className="w-10 h-10 rounded-full bg-[#2563EB]/20 border border-[#2563EB]/30 flex items-center justify-center text-xs font-semibold text-[#93C5FD] overflow-hidden">
                     {conv.type === "group" ? (
                       <Users className="w-4 h-4" />
+                    ) : conv.peer?.profileImage ? (
+                      <img
+                        src={conv.peer.profileImage}
+                        alt={conv.name}
+                        className="w-full h-full object-cover"
+                      />
                     ) : (
                       getInitials(conv.name)
                     )}
@@ -198,7 +204,9 @@ export default function ConversationListPanel({
                   </div>
                   <div className="flex items-center justify-between gap-2 mt-0.5">
                     <p className="text-xs text-[#A1A1AA] truncate">
-                      {conv.lastMessage?.preview || "No messages yet"}
+                      {conv.hasConversation === false
+                        ? "Start conversation"
+                        : conv.lastMessage?.preview || "No messages yet"}
                     </p>
                     {conv.unreadCount > 0 && (
                       <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-[#2563EB] text-white text-[11px] font-semibold flex items-center justify-center">

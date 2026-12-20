@@ -1,4 +1,5 @@
 import { Server as SocketServer } from "socket.io";
+import { getIO as getConfigIO } from "../config/socket.js";
 import { createSocketAuthMiddleware, registerAuthenticatedSocket } from "./socketAuth.middleware.js";
 import { registerProjectHandlers } from "./handlers/project.handler.js";
 import { registerCallHandlers } from "./handlers/call.handler.js";
@@ -9,8 +10,8 @@ import logger from "../utils/logger.js";
 
 let ioInstance = null;
 
-export const getIO = () => ioInstance;
-export const getIOSafe = () => ioInstance;
+export const getIO = () => ioInstance || (() => { try { return getConfigIO(); } catch { return null; } })();
+export const getIOSafe = () => getIO();
 
 export const attachSocketHandlers = (io) => {
   io.use(createSocketAuthMiddleware());

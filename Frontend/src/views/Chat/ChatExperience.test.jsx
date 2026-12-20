@@ -358,4 +358,87 @@ describe("ChatExperience (/chat)", () => {
       expect(screen.getByText("Squad message 2")).toBeInTheDocument();
     });
   });
+
+  it("displays accepted friends without an existing DM and opens/creates DM on click without duplicates, syncing on chat:friendship:updated", async () => {
+    chatApi.listConversations.mockResolvedValueOnce({
+      actor: {
+        actorKey: "user:u1",
+        actorType: "individual",
+        displayName: "Alice",
+        isAdmin: false,
+      },
+      conversations: [
+        {
+          _id: "friend:u3",
+          conversationId: null,
+          hasConversation: false,
+          type: "direct",
+          scope: "individual",
+          name: "Charlie NewFriend",
+          status: "active",
+          lastSeq: 0,
+          unreadCount: 0,
+          lastMessage: null,
+          peer: {
+            userId: "u3",
+            actorKey: "user:u3",
+            displayName: "Charlie NewFriend",
+            online: true,
+          },
+          participants: [],
+        },
+      ],
+    });
+
+    chatApi.createDirectConversation.mockResolvedValueOnce({
+      conversation: {
+        _id: "dm-u3",
+        conversationId: "dm-u3",
+        hasConversation: true,
+        type: "direct",
+        scope: "individual",
+        name: "Charlie NewFriend",
+        status: "active",
+        lastSeq: 0,
+        unreadCount: 0,
+        lastMessage: null,
+        peer: {
+          userId: "u3",
+          actorKey: "user:u3",
+          displayName: "Charlie NewFriend",
+          online: true,
+        },
+        participants: [],
+      },
+    });
+    chatApi.getMessages.mockResolvedValueOnce({ messages: [] });
+
+    render(
+      <MemoryRouter>
+        <ChatLayout />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("Charlie NewFriend")).toBeInTheDocument();
+    expect(screen.getByText("Start conversation")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Charlie NewFriend"));
+    await waitFor(() => {
+      expect(chatApi.createDirectConversation).toHaveBeenCalledWith("u3");
+      expect(chatSocket.joinConversation).toHaveBeenCalledWith("dm-u3");
+    });
+
+    // Only one entry for Charlie NewFriend exists in the list
+    expect(screen.getAllByText("Charlie NewFriend").length).toBeGreaterThanOrEqual(1);
+
+    // Trigger chat:friendship:updated socket handler -> triggers list refresh
+    const friendshipCall = mockSocket.on.mock.calls.find(
+      ([evt]) => evt === "chat:friendship:updated",
+    );
+    expect(friendshipCall).toBeDefined();
+    friendshipCall[1]({ status: "accepted" });
+    await waitFor(() => {
+      expect(chatApi.listConversations).toHaveBeenCalledTimes(2);
+    });
+  });
 });

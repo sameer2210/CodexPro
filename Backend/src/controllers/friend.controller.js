@@ -1,4 +1,32 @@
 import * as friendService from "../services/friend.service.js";
+import { getIOSafe } from "../socket/index.js";
+import { getActorRoomId } from "../socket/handlers/chat.handler.js";
+
+const notifyFriendshipUpdate = (
+  { friendshipId, requesterId, recipientId, status },
+  action,
+) => {
+  const io = getIOSafe();
+  if (!io) return;
+  const payload = {
+    friendshipId: friendshipId ? String(friendshipId) : null,
+    status,
+    action,
+    timestamp: Date.now(),
+  };
+  if (requesterId) {
+    io.to(getActorRoomId(`user:${requesterId}`)).emit(
+      "chat:friendship:updated",
+      payload,
+    );
+  }
+  if (recipientId) {
+    io.to(getActorRoomId(`user:${recipientId}`)).emit(
+      "chat:friendship:updated",
+      payload,
+    );
+  }
+};
 
 export const listFriends = async (req, res, next) => {
   try {
@@ -40,6 +68,7 @@ export const acceptRequest = async (req, res, next) => {
       req.params.friendshipId,
       "accept",
     );
+    notifyFriendshipUpdate(friendship, "accept");
     return res.json({ success: true, friendship });
   } catch (err) {
     return next(err);
@@ -66,6 +95,7 @@ export const blockUser = async (req, res, next) => {
       req.params.friendshipId,
       "block",
     );
+    notifyFriendshipUpdate(friendship, "block");
     return res.json({ success: true, friendship });
   } catch (err) {
     return next(err);
@@ -78,7 +108,11 @@ export const removeFriend = async (req, res, next) => {
       req.result._id,
       req.params.friendshipId,
     );
-    return res.json({ success: true, ...result });
+    notifyFriendshipUpdate(
+      { ...result, status: "removed" },
+      "remove",
+    );
+    return res.json({ success: true, deleted: result.deleted });
   } catch (err) {
     return next(err);
   }

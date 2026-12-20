@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import app from "../../src/app.js";
 import config from "../../src/config/config.js";
+import { setIO } from "../../src/config/socket.js";
 import {
   createSocketAuthMiddleware,
   disconnectSocketsByToken,
@@ -543,5 +544,98 @@ describe("CodeX Individual & Group Chat + Socket Architecture Integration", () =
       .set("Authorization", `Bearer ${tokenA}`)
       .send({ body: "After archive" });
     expect(postArchSend.status).toBe(410);
+  });
+
+  test("Accepted friends appear in GET /api/chat/conversations without duplicates, pending/blocked omitted, and friend accept emits socket sync", async () => {
+    const { io, roomEvents } = createHarness();
+    setIO(io);
+
+    // 1. Before any DM exists, accepted friend Bob appears with hasConversation: false
+    const listBefore = await request(app)
+      .get("/api/chat/conversations")
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(listBefore.status).toBe(200);
+    const bobVirtual = listBefore.body.conversations.find(
+      (c) => c.peer?.actorKey === `user:${userB._id}`,
+    );
+    expect(bobVirtual).toBeDefined();
+    expect(bobVirtual.hasConversation).toBe(false);
+    expect(bobVirtual.conversationId).toBeNull();
+
+    // 2. Pending request from Charlie does NOT appear yet
+    const reqRes = await request(app)
+      .post("/api/friends/request")
+      .set("Authorization", `Bearer ${tokenC}`)
+      .send({ recipientId: userA._id.toString() });
+    expect(reqRes.status).toBe(201);
+    const friendshipId = reqRes.body.friendship._id;
+
+    const listPending = await request(app)
+      .get("/api/chat/conversations")
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(
+      listPending.body.conversations.some(
+        (c) => c.peer?.actorKey === `user:${userC._id}`,
+      ),
+    ).toBe(false);
+
+    // 3. Accepting Charlie emits chat:friendship:updated to both actor rooms and adds Charlie to chat list
+    const acceptRes = await request(app)
+      .post(`/api/friends/${friendshipId}/accept`)
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(acceptRes.status).toBe(200);
+
+    const syncEvents = roomEvents.filter(
+      (e) => e.event === "chat:friendship:updated",
+    );
+    expect(syncEvents.some((e) => e.room === `actor:user:${userA._id}`)).toBe(true);
+    expect(syncEvents.some((e) => e.room === `actor:user:${userC._id}`)).toBe(true);
+
+    const listAfterAccept = await request(app)
+      .get("/api/chat/conversations")
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(
+      listAfterAccept.body.conversations.some(
+        (c) => c.peer?.actorKey === `user:${userC._id}` && c.hasConversation === false,
+      ),
+    ).toBe(true);
+
+    // 4. Concurrent DM creation for Bob converges to 1 DM and list shows only 1 entry for Bob
+    const [dm1, dm2] = await Promise.all([
+      request(app)
+        .post("/api/chat/conversations/direct")
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({ targetUserId: userB._id.toString() }),
+      request(app)
+        .post("/api/chat/conversations/direct")
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({ targetUserId: userB._id.toString() }),
+    ]);
+    expect(dm1.body.conversation._id).toBe(dm2.body.conversation._id);
+
+    const listAfterDm = await request(app)
+      .get("/api/chat/conversations")
+      .set("Authorization", `Bearer ${tokenA}`);
+    const bobEntries = listAfterDm.body.conversations.filter(
+      (c) => c.peer?.actorKey === `user:${userB._id}`,
+    );
+    expect(bobEntries.length).toBe(1);
+    expect(bobEntries[0].hasConversation).toBe(true);
+    expect(bobEntries[0].conversationId).toBe(dm1.body.conversation._id);
+
+    // 5. Removing Charlie removes him from friend-only list and emits update
+    const removeRes = await request(app)
+      .delete(`/api/friends/${friendshipId}`)
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(removeRes.status).toBe(200);
+
+    const listAfterRemove = await request(app)
+      .get("/api/chat/conversations")
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(
+      listAfterRemove.body.conversations.some(
+        (c) => c.peer?.actorKey === `user:${userC._id}`,
+      ),
+    ).toBe(false);
   });
 });

@@ -68,6 +68,8 @@ const serializeConversation = (conv, actor) => {
 
   return {
     _id: conv._id,
+    conversationId: String(conv._id),
+    hasConversation: true,
     type: conv.type,
     scope: conv.scope,
     name:
@@ -85,6 +87,7 @@ const serializeConversation = (conv, actor) => {
     myLastReadSeq: self?.lastReadSeq || 0,
     peer: peer
       ? {
+          userId: peer.userId ? String(peer.userId) : null,
           actorKey: peer.actorKey,
           displayName: peer.displayName,
           online: isActorOnline(peer.actorKey),
@@ -209,16 +212,98 @@ export const listConversations = async (actor) => {
   if (actor.actorType === "team") {
     query.scope = "team";
     query.teamId = actor.teamId;
-  } else {
-    query.scope = "individual";
+    const list = await ChatConversation.find(query)
+      .sort({ updatedAt: -1 })
+      .limit(100)
+      .lean();
+    return list.map((c) => serializeConversation(c, actor));
   }
 
-  const list = await ChatConversation.find(query)
-    .sort({ updatedAt: -1 })
-    .limit(100)
-    .lean();
+  query.scope = "individual";
+  const [list, friendships] = await Promise.all([
+    ChatConversation.find(query).sort({ updatedAt: -1 }).limit(100).lean(),
+    Friendship.find({
+      $or: [{ requesterId: actor.userId }, { recipientId: actor.userId }],
+      status: "accepted",
+    })
+      .populate(
+        "requesterId",
+        "_id firstName lastName emailId profileImage status",
+      )
+      .populate(
+        "recipientId",
+        "_id firstName lastName emailId profileImage status",
+      )
+      .sort({ updatedAt: -1 })
+      .lean(),
+  ]);
 
-  return list.map((c) => serializeConversation(c, actor));
+  const serializedConversations = list.map((c) =>
+    serializeConversation(c, actor),
+  );
+
+  const existingDmPeerKeys = new Set(
+    serializedConversations
+      .filter((c) => c.type === "direct" && c.peer?.actorKey)
+      .map((c) => c.peer.actorKey),
+  );
+
+  const friendOnlyEntries = [];
+  for (const f of friendships) {
+    const isRequester =
+      String(f.requesterId?._id) === String(actor.userId);
+    const peerUser = isRequester ? f.recipientId : f.requesterId;
+    if (!peerUser || (peerUser.status && peerUser.status !== "active")) {
+      continue;
+    }
+
+    const peerActorKey = `user:${peerUser._id}`;
+    if (existingDmPeerKeys.has(peerActorKey)) {
+      continue;
+    }
+    existingDmPeerKeys.add(peerActorKey);
+
+    const displayName =
+      [peerUser.firstName, peerUser.lastName]
+        .filter(Boolean)
+        .join(" ")
+        .trim() ||
+      peerUser.emailId ||
+      "User";
+
+    friendOnlyEntries.push({
+      _id: `friend:${peerUser._id}`,
+      conversationId: null,
+      hasConversation: false,
+      type: "direct",
+      scope: "individual",
+      name: displayName,
+      description: "",
+      teamName: null,
+      status: "active",
+      lastSeq: 0,
+      lastMessage: null,
+      unreadCount: 0,
+      myRole: "member",
+      myStatus: "active",
+      myLastReadSeq: 0,
+      peer: {
+        userId: String(peerUser._id),
+        actorKey: peerActorKey,
+        displayName,
+        profileImage: peerUser.profileImage || null,
+        online: isActorOnline(peerActorKey),
+        lastDeliveredSeq: 0,
+        lastReadSeq: 0,
+      },
+      participants: [],
+      friendshipId: String(f._id),
+      updatedAt: f.updatedAt,
+    });
+  }
+
+  friendOnlyEntries.sort((a, b) => a.name.localeCompare(b.name));
+  return [...serializedConversations, ...friendOnlyEntries];
 };
 
 export const createDirectConversation = async (actor, targetUserId) => {

@@ -155,7 +155,7 @@ export default function NewChatModal({
                 </p>
               ) : (
                 friends.map((f) => {
-                  const friendUser = f.friend || f.user || f;
+                  const friendUser = f.peer || f.friend || f.user || f;
                   const uid = friendUser._id || f.friendId;
                   const label =
                     [friendUser.firstName, friendUser.lastName]
@@ -226,7 +226,7 @@ export default function NewChatModal({
                   </label>
                   <div className="max-h-36 overflow-y-auto space-y-1.5">
                     {friends.map((f) => {
-                      const friendUser = f.friend || f.user || f;
+                      const friendUser = f.peer || f.friend || f.user || f;
                       const uid = friendUser._id || f.friendId;
                       const checked = selectedUserIds.includes(uid);
                       const label =
