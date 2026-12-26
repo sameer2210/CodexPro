@@ -36,6 +36,7 @@ describe("Arena Contest Lifecycle, Team Isolation & Leaderboard", () => {
   beforeEach(async () => {
     delete process.env.JUDGE_0_API_KEY;
     delete process.env.JUDGE_0_HOST_API;
+    delete process.env.JUDGE0_URL;
 
     await Promise.all([
       User.deleteMany({}),

@@ -34,6 +34,7 @@ Do not treat directory listings or older audit reports as proof that a feature w
 - `planning/KnownIssues.md` — risk register
 - `planning/Decisions.md` — ADRs
 - `ai/Memory.md` — concise handoff (never a substitute for inspection)
+- Judge0 Execution Docs: [`JUDGE0_CODEX_ARCHITECTURE.md`](../JUDGE0_CODEX_ARCHITECTURE.md), [`JUDGE0_EXECUTION_FLOW.md`](../JUDGE0_EXECUTION_FLOW.md), [`JUDGE0_SECURITY_AND_CONFIGURATION.md`](../JUDGE0_SECURITY_AND_CONFIGURATION.md), [`JUDGE0_TESTING_AND_TROUBLESHOOTING.md`](../JUDGE0_TESTING_AND_TROUBLESHOOTING.md)
 
 ## Verification commands
 

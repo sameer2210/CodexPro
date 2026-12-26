@@ -505,24 +505,37 @@ describe("Collab Room & Friendship Security, RBAC, and OT Sync", () => {
       .send({ name: "Exec Room" });
     const roomId = roomRes.body.room._id;
 
-    const emptyRes = await request(app)
-      .post(`/api/collab/rooms/${roomId}/execute`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ code: "   ", language: "javascript" });
-    expect(emptyRes.status).toBe(400);
+    const prevJudgeUrl = process.env.JUDGE0_URL;
+    const prevJudgeKey = process.env.JUDGE_0_API_KEY;
+    const prevJudgeHost = process.env.JUDGE_0_HOST_API;
+    delete process.env.JUDGE0_URL;
+    delete process.env.JUDGE_0_API_KEY;
+    delete process.env.JUDGE_0_HOST_API;
 
-    const badLang = await request(app)
-      .post(`/api/collab/rooms/${roomId}/execute`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ code: "puts 1", language: "ruby" });
-    expect(badLang.status).toBe(400);
+    try {
+      const emptyRes = await request(app)
+        .post(`/api/collab/rooms/${roomId}/execute`)
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({ code: "   ", language: "javascript" });
+      expect(emptyRes.status).toBe(400);
 
-    const noProvider = await request(app)
-      .post(`/api/collab/rooms/${roomId}/execute`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ code: "console.log(1);", language: "javascript" });
-    expect(noProvider.status).toBe(503);
-    expect(noProvider.body.code).toBe("EXECUTION_UNAVAILABLE");
+      const badLang = await request(app)
+        .post(`/api/collab/rooms/${roomId}/execute`)
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({ code: "puts 1", language: "cobol" });
+      expect(badLang.status).toBe(400);
+
+      const noProvider = await request(app)
+        .post(`/api/collab/rooms/${roomId}/execute`)
+        .set("Authorization", `Bearer ${tokenA}`)
+        .send({ code: "console.log(1);", language: "javascript" });
+      expect(noProvider.status).toBe(503);
+      expect(noProvider.body.code).toBe("EXECUTION_UNAVAILABLE");
+    } finally {
+      if (prevJudgeUrl !== undefined) process.env.JUDGE0_URL = prevJudgeUrl;
+      if (prevJudgeKey !== undefined) process.env.JUDGE_0_API_KEY = prevJudgeKey;
+      if (prevJudgeHost !== undefined) process.env.JUDGE_0_HOST_API = prevJudgeHost;
+    }
   });
 
   test("POST /api/collab/projects/:projectId/room links or reuses canonical CollabRoom and enforces project access", async () => {

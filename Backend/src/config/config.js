@@ -44,6 +44,10 @@ const _config = {
   RAZORPAY_KEY: process.env.RAZORPAY_KEY || "",
   RAZORPAY_SECRET: process.env.RAZORPAY_SECRET || "",
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "",
+  EXECUTION_PROVIDER: process.env.EXECUTION_PROVIDER || "auto",
+  JUDGE0_URL: process.env.JUDGE0_URL || "",
+  JUDGE0_AUTH_HEADER: process.env.JUDGE0_AUTH_HEADER || "X-Auth-Token",
+  JUDGE0_AUTH_TOKEN: process.env.JUDGE0_AUTH_TOKEN || "",
 };
 
 export default Object.freeze(_config);

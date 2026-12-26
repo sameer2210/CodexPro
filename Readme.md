@@ -1398,6 +1398,14 @@ Editor component usage and mount/commands in CodeEditor.jsx (line 2), CodeEditor
 - Frontend: `cd Frontend && npm run test`
 - E2E: `npx playwright test` (from repo root)
 
+## ⚙️ Judge0 Execution System Documentation
+
+- [Architecture & Language Registry](JUDGE0_CODEX_ARCHITECTURE.md)
+- [Execution Flows (Project, Collab & Arena)](JUDGE0_EXECUTION_FLOW.md)
+- [Security Boundaries & Configuration](JUDGE0_SECURITY_AND_CONFIGURATION.md)
+- [Testing & Troubleshooting](JUDGE0_TESTING_AND_TROUBLESHOOTING.md)
+- [Standalone Judge0 Stack](infra/judge0/README.md)
+
 ## 🚀 Deployment
 
 ### Backend Deployment

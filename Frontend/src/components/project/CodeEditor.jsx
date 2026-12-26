@@ -130,6 +130,12 @@ console.log("Even:", even);`,
         '#include <stdio.h>\n\nint main() {\n    printf("Hello World!\\n");\n    return 0;\n}',
     },
     {
+      value: "csharp",
+      label: "C#",
+      template:
+        'using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine("Hello World!");\n    }\n}',
+    },
+    {
       value: "go",
       label: "Go",
       template:
@@ -293,14 +299,6 @@ console.log("Even:", even);`,
     const execLanguage = language || "javascript";
     if (!projectId) {
       notify({ message: "Project is not ready yet", type: "error" });
-      return;
-    }
-    if (execLanguage !== "javascript") {
-      notify({
-        message:
-          "Execution is available only for JavaScript. Use AI Review for other languages.",
-        type: "warning",
-      });
       return;
     }
 

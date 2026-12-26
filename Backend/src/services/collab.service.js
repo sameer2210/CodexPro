@@ -7,12 +7,7 @@ import CollabRoom from "../models/collabRoom.model.js";
 import Project from "../models/project.model.js";
 import { areAcceptedFriends } from "./friend.service.js";
 import { getProjectById } from "./project.service.js";
-import {
-  getLanguageById,
-  isJudge0Configured,
-  SubmitBatch,
-  submitToken,
-} from "./problemUtility.js";
+import executionService from "./execution/execution.service.js";
 import collabDocumentManager from "./collabOt.service.js";
 
 const ALLOWED_LANGUAGES = ["javascript", "typescript", "python", "cpp", "java"];
@@ -945,59 +940,26 @@ export const createRoomMessage = async (
   }
 };
 
-export const executeRoomCode = async (roomId, actor, { code, language } = {}) => {
+export const executeRoomCode = async (
+  roomId,
+  actor,
+  { code, language, stdin } = {},
+) => {
   await assertRoomAccess(roomId, actor);
-  const lang = String(language || "javascript").toLowerCase();
-  const source = typeof code === "string" ? code : "";
-  if (!source.trim()) {
-    throw new AppError("Code cannot be empty", 400, "VALIDATION_ERROR");
-  }
-  if (source.length > 100_000) {
-    throw new AppError("Code payload too large", 400, "VALIDATION_ERROR");
-  }
+  const result = await executionService.executeSingle({
+    code,
+    language: language || "javascript",
+    stdin: typeof stdin === "string" ? stdin : "",
+  });
 
-  const languageId = getLanguageById(lang);
-  if (!languageId) {
-    throw new AppError(
-      `Language '${lang}' is not supported by the execution sandbox`,
-      400,
-      "UNSUPPORTED_LANGUAGE",
-    );
-  }
-
-  if (!isJudge0Configured()) {
-    throw new AppError(
-      "Code execution is temporarily unavailable until an isolated runner is configured",
-      503,
-      "EXECUTION_UNAVAILABLE",
-    );
-  }
-
-  const batchRes = await SubmitBatch([
-    {
-      language_id: languageId,
-      source_code: source,
-    },
-  ]);
-  const tokens = Array.isArray(batchRes)
-    ? batchRes.map((b) => b?.token).filter(Boolean)
-    : [];
-  if (tokens.length === 0) {
-    throw new AppError(
-      "Execution provider did not return a submission token",
-      502,
-      "EXECUTION_FAILED",
-    );
-  }
-
-  const [result] = await submitToken(tokens);
   return {
-    stdout: result?.stdout || "",
-    stderr: result?.stderr || "",
-    compileOutput: result?.compile_output || "",
-    status: result?.status?.description || "Completed",
-    exitCode: (result?.status?.id ?? 3) === 3 ? 0 : 1,
-    time: result?.time || null,
-    memory: result?.memory || null,
+    stdout: result.stdout || "",
+    stderr: result.stderr || "",
+    compileOutput: result.compileOutput || "",
+    statusId: result.statusId,
+    status: result.status,
+    exitCode: result.exitCode,
+    time: result.time,
+    memory: result.memory,
   };
 };

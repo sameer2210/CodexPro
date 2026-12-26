@@ -1,6 +1,6 @@
 import {
   createProject,
-  executeLocalJavaScript,
+  executeProjectCode,
   getAllProjects,
   getProjectWithAccess,
   reviewProject,
@@ -164,7 +164,7 @@ export async function reviewProjectController(req, res) {
 export async function executeProjectCodeController(req, res) {
   try {
     const { id } = req.params;
-    const { code, language } = req.body;
+    const { code, language, stdin } = req.body;
 
     const { project } = await getProjectWithAccess(id, req.user);
     if (!project) {
@@ -174,30 +174,23 @@ export async function executeProjectCodeController(req, res) {
       });
     }
 
-    if (language !== "javascript") {
-      return res.status(400).json({
-        success: false,
-        message: "Only JavaScript execution is supported currently",
-      });
-    }
-
-    const result = await executeLocalJavaScript(code);
+    const result = await executeProjectCode({
+      code,
+      language: language || "javascript",
+      stdin: typeof stdin === "string" ? stdin : "",
+    });
 
     return res.status(200).json({
       success: true,
       data: result,
     });
   } catch (error) {
-    if (error.message?.includes("isolated runner")) {
-      return res.status(503).json({
-        success: false,
-        code: "EXECUTION_UNAVAILABLE",
-        message: "Code execution is temporarily unavailable",
-      });
-    }
-    return res.status(500).json({
+    const statusCode = error?.statusCode || 500;
+    const code = error?.code || (statusCode === 503 ? "EXECUTION_UNAVAILABLE" : undefined);
+    return res.status(statusCode).json({
       success: false,
-      message: error.message,
+      ...(code ? { code } : {}),
+      message: error.message || "Code execution failed",
     });
   }
 }

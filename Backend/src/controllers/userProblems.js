@@ -5,6 +5,7 @@ import Submission from "../models/submission.js";
 import User from "../models/user.js";
 import {
   getLanguageById,
+  isJudge0Configured,
   SubmitBatch,
   submitToken,
 } from "../services/problemUtility.js";
@@ -16,6 +17,14 @@ import {
 export const createProblem = async (req, res) => {
   const { visibleTestCases, referenceSolution } = req.body;
   try {
+    if (!isJudge0Configured()) {
+      return res.status(503).json({
+        success: false,
+        code: "EXECUTION_UNAVAILABLE",
+        message: "Code execution provider is not configured",
+      });
+    }
+
     for (const { language, completeCode } of referenceSolution) {
       if (!language || !completeCode) {
         return res
@@ -24,6 +33,9 @@ export const createProblem = async (req, res) => {
       }
 
       const languageId = getLanguageById(language);
+      if (!languageId) {
+        return res.status(400).send(`Unsupported language: ${language}`);
+      }
 
       const submission = visibleTestCases.map((testcase) => ({
         source_code: completeCode,
@@ -80,7 +92,7 @@ export const createProblem = async (req, res) => {
 
     res.status(201).send("Problem Created Successfully");
   } catch (err) {
-    res.status(401).send("Error Occurred: " + err.message);
+    res.status(err?.statusCode || 500).send("Error Occurred: " + err.message);
   }
 };
 
@@ -96,6 +108,14 @@ export const updateProblem = async (req, res) => {
       return res.status(403).send("Problem is Missing");
     }
 
+    if (!isJudge0Configured()) {
+      return res.status(503).json({
+        success: false,
+        code: "EXECUTION_UNAVAILABLE",
+        message: "Code execution provider is not configured",
+      });
+    }
+
     for (const { language, completeCode } of referenceSolution) {
       if (!language || !completeCode) {
         return res
@@ -104,6 +124,9 @@ export const updateProblem = async (req, res) => {
       }
 
       const languageId = getLanguageById(language);
+      if (!languageId) {
+        return res.status(400).send(`Unsupported language: ${language}`);
+      }
 
       const submission = visibleTestCases.map((testcase) => ({
         source_code: completeCode,

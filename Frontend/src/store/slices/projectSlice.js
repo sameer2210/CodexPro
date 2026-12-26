@@ -143,16 +143,30 @@ export const updateProject = createAsyncThunk(
 
 export const executeProjectCode = createAsyncThunk(
   "projects/executeCode",
-  async ({ projectId, code, language }, { rejectWithValue }) => {
+  async ({ projectId, code, language, stdin }, { rejectWithValue }) => {
     try {
       const res = await api.post(`/projects/${projectId}/execute`, {
         code,
         language,
+        ...(stdin ? { stdin } : {}),
       });
 
+      const d = res.data?.data || {};
+      const parts = [];
+      if (d.compileOutput) parts.push(`[Compile Output]\n${d.compileOutput}`);
+      if (d.stdout) parts.push(d.stdout);
+      if (d.stderr) parts.push(`[stderr]\n${d.stderr}`);
+      const combined = parts.join("\n").trim();
+
       return {
-        output: res.data.data.stdout,
-        error: res.data.data.stderr,
+        output: combined || (d.status ? `[${d.status}]` : ""),
+        error: d.exitCode && d.exitCode !== 0 && !d.stdout && !d.compileOutput && !d.stderr ? d.status || "Execution failed" : null,
+        meta: {
+          status: d.status || null,
+          exitCode: d.exitCode ?? null,
+          time: d.time ?? null,
+          memory: d.memory ?? null,
+        },
       };
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || "Execution failed");
@@ -545,10 +559,13 @@ const projectSlice = createSlice({
         state.execution.isExecuting = true;
         state.execution.output = "";
         state.execution.error = null;
+        state.execution.meta = null;
       })
       .addCase(executeProjectCode.fulfilled, (state, action) => {
         state.execution.isExecuting = false;
         state.execution.output = action.payload.output;
+        state.execution.error = action.payload.error || null;
+        state.execution.meta = action.payload.meta || null;
       })
       .addCase(executeProjectCode.rejected, (state, action) => {
         state.execution.isExecuting = false;

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import CollabRoom from "../models/collabRoom.model.js";
 import projectModel from "../models/project.model.js";
 import aiService from "./ai.service.js";
+import executionService from "./execution/execution.service.js";
 
 const normalizeScope = (scopeOrTeamName) => {
   if (typeof scopeOrTeamName === "string") {
@@ -103,9 +104,10 @@ export async function reviewProject(id, scopeOrTeamName) {
   return { project, review };
 }
 
-export async function executeLocalJavaScript(code) {
-  void code;
-  throw new Error(
-    "Project code execution is temporarily unavailable until an isolated runner is configured",
-  );
+export async function executeProjectCode({ code, language = "javascript", stdin = "" } = {}) {
+  return executionService.executeSingle({
+    code,
+    language,
+    stdin,
+  });
 }

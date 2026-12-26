@@ -815,7 +815,16 @@ const CollabRoom = ({ roomId: roomIdProp = null, embedded = false } = {}) => {
           {execResult && (
             <div className="h-36 border-t border-[#232326] bg-[#0E0E10] p-3 overflow-y-auto font-mono text-xs">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[#A1A1AA] font-semibold">Output</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[#A1A1AA] font-semibold">Output</span>
+                  {execResult.status && (
+                    <span className="text-[11px] text-[#71717A]">
+                      {execResult.status}
+                      {execResult.time != null ? ` · ${execResult.time}s` : ""}
+                      {execResult.memory != null ? ` · ${execResult.memory} KB` : ""}
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setExecResult(null)}
@@ -824,6 +833,11 @@ const CollabRoom = ({ roomId: roomIdProp = null, embedded = false } = {}) => {
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
+              {execResult.compileOutput && (
+                <pre className="text-amber-400 whitespace-pre-wrap">
+                  {execResult.compileOutput}
+                </pre>
+              )}
               {execResult.stdout && (
                 <pre className="text-emerald-400 whitespace-pre-wrap">
                   {execResult.stdout}

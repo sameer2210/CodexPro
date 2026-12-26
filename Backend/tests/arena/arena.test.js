@@ -21,6 +21,7 @@ describe("Arena Dashboard Backend APIs (Individual & Team)", () => {
   let memberTeamToken;
   const origJudgeKey = process.env.JUDGE_0_API_KEY;
   const origJudgeHost = process.env.JUDGE_0_HOST_API;
+  const origJudgeUrl = process.env.JUDGE0_URL;
 
   beforeAll(async () => {
     mongoServer = await MongoMemoryServer.create();
@@ -30,6 +31,8 @@ describe("Arena Dashboard Backend APIs (Individual & Team)", () => {
   afterAll(async () => {
     process.env.JUDGE_0_API_KEY = origJudgeKey;
     process.env.JUDGE_0_HOST_API = origJudgeHost;
+    if (origJudgeUrl !== undefined) process.env.JUDGE0_URL = origJudgeUrl;
+    else delete process.env.JUDGE0_URL;
     await mongoose.disconnect();
     await mongoServer.stop();
   });
@@ -37,6 +40,7 @@ describe("Arena Dashboard Backend APIs (Individual & Team)", () => {
   beforeEach(async () => {
     delete process.env.JUDGE_0_API_KEY;
     delete process.env.JUDGE_0_HOST_API;
+    delete process.env.JUDGE0_URL;
 
     await Promise.all([
       User.deleteMany({}),
