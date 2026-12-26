@@ -24,7 +24,7 @@
 | Identity | JWT and auth/admin/user middleware | Verify expiry, rotation, revocation strategy and role enforcement |
 | AI | Gemini/Google GenAI-related controllers/services | Reconcile SDK package/model names and parse errors safely |
 | Infrastructure | Redis config, payment gateway config, rate limiter | Verify active usage, failover, secrets, webhooks and limits |
-| Code execution | Project material mentions `node:vm` | Do not treat as safe hostile-code sandbox; select isolated runner/provider |
+| Code execution | `Backend/src/services/execution/` (`execution.service.js`, `judge0.provider.js`, `languageRegistry.js`, `resultSerializer.js`) + `problemUtility.js` facade | Self-hosted Judge0 CE (`Mountok/judge0@a1caf55d`, Isolate `2.2.1` via `infra/judge0/compose.yaml`) for local dev, or RapidAPI Judge0; `eval`/`node:vm`/unsandboxed `child_process` prohibited |
 
 ## Repository facts to verify
 - Frontend manifest and lockfile versions; supplied directory tree does not include them.

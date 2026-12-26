@@ -11,6 +11,15 @@ Maintain separate development, staging, and production configuration and credent
 - **Mobile OTP (optional; Resend does not support SMS):** `SMS_PROVIDER=webhook`, HTTPS `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` (or an approved SMS provider adapter). Mobile OTP returns `503` when unconfigured.
 - **OTP Policy:** `OTP_EXPIRY_MINUTES` (default 10), `OTP_MAX_ATTEMPTS` (default 5), `OTP_RESEND_COOLDOWN_SECONDS` (default 60).
 - **Logging Controls:** Backend `LOG_ENABLED`, `LOG_HTTP_ENABLED`, `LOG_LEVEL`, `LOG_PRETTY` (ignored in `NODE_ENV=production`; `pino-pretty` is dev-only), and `SECURITY_LOG_ENABLED`; Frontend `VITE_ENABLE_LOGS` (defaults disabled in production builds) and `VITE_LOG_LEVEL`.
+- **Judge0 Code Execution (`Backend/.env`):** `EXECUTION_PROVIDER=auto`, `JUDGE0_URL=http://127.0.0.1:2358`, `JUDGE0_AUTH_HEADER=X-Auth-Token`, `JUDGE0_AUTH_TOKEN` (must match `AUTHN_TOKEN` in `infra/judge0/judge0.conf`, gitignored via `infra/.gitignore`), optional `EXECUTION_HTTP_TIMEOUT_MS` (`15000`), `EXECUTION_POLL_TIMEOUT_MS` (`30000`), `EXECUTION_POLL_INTERVAL_MS` (`1000`), or RapidAPI `JUDGE_0_API_KEY` + `JUDGE_0_HOST_API`.
+
+### Local Judge0 Stack (`infra/judge0/`)
+- **Build & Configure:** Clone `Mountok/judge0@a1caf55d9432d4c98aa80be4406bfc66f8059dac` with `core.autocrlf=false`, build `judge0:cgroups-v2-experimental` from `contrib/cgroups-v2/Dockerfile` (base `judge0/judge0@sha256:6b5d6a66aa19a8e878a52ea3c6a560afc1086734d96e2885b561fd5c6018f082`), copy `infra/judge0/judge0.conf.example` to `infra/judge0/judge0.conf` with strong random secrets, and sync `AUTHN_TOKEN` to `Backend/.env` `JUDGE0_AUTH_TOKEN`.
+- **Start / Health / Safe Shutdown:**
+  - Start: `docker compose -f infra/judge0/compose.yaml up -d`
+  - Health: `docker compose -f infra/judge0/compose.yaml ps` (`db`, `redis`, `server` healthy; `workers` up with `COUNT=1`, Redis `noeviction` + AOF)
+  - Logs / Troubleshoot: `docker compose -f infra/judge0/compose.yaml logs --tail 50 server workers` (`401` on `/languages` without `X-Auth-Token` is expected; `503 EXECUTION_UNAVAILABLE` usually indicates missing/mismatched `JUDGE0_AUTH_TOKEN` or stale Backend env)
+  - Shutdown (preserves volumes): `docker compose -f infra/judge0/compose.yaml down` (do **not** run `down -v`)
 
 ## Pre-Deployment Verification Boundaries (Current Status)
 - **Automated Tests (Verified with Mocks):** Backend Jest (`10` suites, `106` tests), Frontend Vitest (`13` files, `55` tests), ESLint, and Vite production build pass using `MongoMemoryServer` and mocked Resend/SMS/Google transports.

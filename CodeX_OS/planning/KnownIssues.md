@@ -33,7 +33,7 @@ Reproduce before treating as active defects. Items marked **Addressed** were fix
 - Interview still uses inline SpeechRecognition (shared STT util optional).
 - Dual identity: academy JWT still cannot drive team Socket.IO rooms.
 - Payment checkout needs `VITE_RAZORPAY_KEY` / backend Razorpay config (UI only reconnected).
-- `node:vm` / in-process execution risk for judge paths — security follow-up.
+- `node:vm` / in-process execution risk — **Addressed** (`executeLocalJavaScript` stub and `problemUtility.js` replaced by `Backend/src/services/execution/` + Judge0; local Docker Desktop `workers` uses `privileged: true` for dev only, production requires dedicated Linux VM/VPS).
 - Credential rotation if secrets were ever committed — security follow-up (do not paste secrets into docs).
 
 ## Architecture risks still open

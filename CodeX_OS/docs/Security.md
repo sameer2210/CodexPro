@@ -55,8 +55,12 @@
 - **Security & Fatal Isolation:** `securityLogger` (`SECURITY_LOG_ENABLED`) and `fatalLogger` remain active even when `LOG_ENABLED=false`; `pino-pretty` is a devDependency disabled in `NODE_ENV=production`.
 - **Frontend (`Frontend/src/utils/logger.js`):** `createBrowserLogger` defaults to disabled in production builds (`import.meta.env.PROD`), and `sanitizeMeta` redacts passwords, tokens, auth headers, OTPs, secrets, cookies, peppers, API keys, storage objects, and full `user` objects before console output.
 
-## Code sandbox
-A separate execution boundary is mandatory. Use a vetted provider or hardened isolation design. Require CPU, memory, wall-clock, process, filesystem, output, and network restrictions; ephemeral filesystems; cleanup; no host secrets/Docker socket/privileged mode; isolation between jobs; queue limits/cancellation; monitoring and abuse controls. Security-test before public launch.
+## Code sandbox (Implemented — Judge0 Primary)
+- **Isolated Runner:** All untrusted code executes inside Judge0 (`Isolate 2.2.1` on `workers` with `cgroup: private`). `eval`, `new Function`, `node:vm`, and unsandboxed `child_process` are prohibited.
+- **API Authentication & Secret Isolation:** Self-hosted Judge0 enforces `AUTHN_HEADER=X-Auth-Token` and `AUTHN_TOKEN`; `JUDGE0_URL` and `JUDGE0_AUTH_TOKEN` (plus optional `JUDGE_0_API_KEY`) are backend-only (`Backend/.env` and `infra/judge0/judge0.conf`, both gitignored) and never sent to the frontend or logged.
+- **Authorization & Hidden Tests:** Project execution (`authenticateProjectAccess`), Collab execution (`authenticateCollabAccess` + `assertRoomAccess`), and DSA/Contest execution (`userMiddleware` + contest registration) enforce server-side ownership/membership. `hiddenTestCases` and expected outputs are stripped from public responses (`toPublicProblem`, `submitCode`, `submitContestCode`).
+- **Bounds, Rate Limits & Fail-Closed Defaults:** `MAX_CODE_BYTES = 64 KB`, `MAX_STDIN_BYTES = 64 KB`, `MAX_BATCH_SIZE = 25`, `MAX_OUTPUT_CHARS = 64 KB`, `rateLimiter` on all 5 execution routes, `EXECUTION_POLL_TIMEOUT_MS = 30000`, `EXECUTION_HTTP_TIMEOUT_MS = 15000`, and no blind `POST` retry on failure. `infra/judge0/judge0.conf.example` disables `ENABLE_NETWORK`, `ALLOW_ENABLE_NETWORK`, `ENABLE_CALLBACKS`, `ENABLE_COMPILER_OPTIONS`, `ENABLE_COMMAND_LINE_ARGUMENTS`, and `ENABLE_ADDITIONAL_FILES`.
+- **Local Dev Caveat:** Local Docker Desktop `workers` uses `privileged: true` + `cgroup: private` on `judge0-internal` (`internal: true`, no Docker socket) for Windows 11/WSL2 cgroup v2 compatibility; **local dev/testing only, not production-safe**. Production requires official Judge0 CE on a dedicated Linux VM/VPS.
 
 ## Incident response
 Document credential revocation, disabling execution/AI, abuse investigation, restoration, required notifications, and service recovery.

@@ -25,6 +25,16 @@ GOOGLE_CLIENT_ID=...apps.googleusercontent.com
 VITE_GOOGLE_CLIENT_ID=...apps.googleusercontent.com
 ```
 
+## Env for local Judge0 execution
+
+```
+# Backend/.env (token must match AUTHN_TOKEN in gitignored infra/judge0/judge0.conf)
+EXECUTION_PROVIDER=auto
+JUDGE0_URL=http://127.0.0.1:2358
+JUDGE0_AUTH_HEADER=X-Auth-Token
+JUDGE0_AUTH_TOKEN=<from infra/judge0/judge0.conf>
+```
+
 ## Commands
 
 ```bash

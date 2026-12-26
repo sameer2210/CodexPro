@@ -83,9 +83,36 @@ Target student workflow (Proposed):
 
 Identity, Learning, Problems, Submissions/judge, Progress, Competition, Collaboration, Communication, AI mentor, Community, Billing, Platform infra — **logical**, not a mandate to microservice or rename folders.
 
-## 5. Safe execution boundary (Proposed / security)
+## 5. Safe execution boundary (Implemented — Judge0 Primary)
 
-Do not execute hostile user code in the Express process. Prefer isolated judge workers/providers.
+CodeX executes all untrusted user code through an isolated Judge0 execution pipeline (`Backend/src/services/execution/`). In-process `eval`, `new Function`, `node:vm`, and unsandboxed `child_process` execution are prohibited; `project.service.js`'s former `executeLocalJavaScript` stub has been replaced by `executeProjectCode`.
+
+```mermaid
+flowchart LR
+  FE["Frontend (CodeEditor / CollabRoom / Study / Contest)"] -->|"JWT Bearer / Cookie"| RT["Express Route + rateLimiter"]
+  RT -->|"AuthZ Middleware"| CTRL["Controller (project / collab / userSubmission / contest / problem)"]
+  CTRL -->|"Single or Batch"| EXEC["execution.service.js (validate + orchestrate)"]
+  EXEC -->|"Resolve ID"| LANG["languageRegistry.js (11 keys + /languages cache)"]
+  EXEC -->|"Submit + Poll"| PROV["judge0.provider.js (JUDGE0_URL + X-Auth-Token / RapidAPI)"]
+  PROV -->|"POST /submissions/batch?base64_encoded=true"| J0API["Judge0 Server (:2358)"]
+  J0API -->|"Enqueue (noeviction)"| REDIS["Redis (:6379)"]
+  J0API -->|"Persist"| PG["PostgreSQL (:5432)"]
+  REDIS -->|"COUNT=1 Resque"| WORKER["Judge0 Worker (Isolate 2.2.1, cgroup: private)"]
+  PROV -->|"GET /submissions/batch?tokens=..."| J0API
+  PROV -->|"Decode base64"| SER["resultSerializer.js"]
+  SER -->|"Normalized Result"| FE
+```
+
+- **Unified Backend Pipeline (`Backend/src/services/execution/`):**
+  - `execution.service.js`: `validateExecutionPayload`, `executeSingle`, `executeBatch`, `getSupportedLanguages`, `getExecutionHealth`. Enforces 64 KB `code`/`stdin` caps and 25-item batch limit, and logs sanitized diagnostics (`upstreamStatus`, `errCode`) without secrets.
+  - `judge0.provider.js`: `resolveJudge0Config`, `isJudge0Configured`, `fetchJudge0Languages`, `checkJudge0Health`, `submitJudge0Batch` (no blind `POST` retry), `pollJudge0Tokens` (bounded 30s polling, `429` backoff). Uses `base64_encoded=true` in `self_hosted` mode (`proxy: false` for loopback URLs).
+  - `languageRegistry.js`: Normalizes aliases (`c++` → `cpp`, `js` → `javascript`, `c#` → `csharp`), caches `GET /languages` for 5 min, and maps 11 verified languages: `javascript` (`63`), `python` (`71`), `java` (`62`), `cpp` (`54`), `c` (`50`), `csharp` (`51`), `typescript` (`74`), `go` (`60`), `rust` (`73`), `php` (`68`), `ruby` (`72`).
+  - `resultSerializer.js`: Safely decodes base64 fields (`stdout`, `stderr`, `compile_output`, `message`), truncates at 64 KB, and returns `{ stdout, stderr, compileOutput, message, statusId, status, exitCode, time, memory, provider }`.
+  - `problemUtility.js`: Thin compatibility facade delegating `isJudge0Configured`, `getLanguageById`, `SubmitBatch`, and `submitToken` to `Backend/src/services/execution/`.
+- **Feature Execution Flows:**
+  - **Project IDE:** `CodeEditor.jsx` → `projectSlice.js:executeProjectCode` → `POST /api/projects/:id/execute` (`authenticateProjectAccess` + `rateLimiter`) → `project.controllers.js:executeProjectCodeController` → `project.service.js:executeProjectCode` → `executionService.executeSingle`.
+  - **Collab Room:** `CollabRoom.jsx` → `collabApi.executeCode` → `POST /api/collab/rooms/:roomId/execute` (`authenticateCollabAccess` + `rateLimiter`) → `collab.service.js:executeRoomCode` (`assertRoomAccess`) → `executionService.executeSingle`. Execution results are returned via HTTP to the caller (not broadcast over Socket.IO).
+  - **Arena / DSA & Contests:** `userSubmission.js` (`runCode`/`submitCode`), `contestSubmissionController.js` (`runContestCode`/`submitContestCode`), and `userProblems.js` (`createProblem`/`updateProblem`) all call `problemUtility.js` (`SubmitBatch`/`submitToken`), which delegates to `execution/` with hidden test cases stripped from public responses.
 
 ## 6. Verified Module Ownership, Conventions & Future Feature Rules
 
