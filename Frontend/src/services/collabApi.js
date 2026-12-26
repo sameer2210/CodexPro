@@ -3,6 +3,8 @@ import api from "../api/config";
 export const collabApi = {
   listRooms: () => api.get("/collab/rooms").then((r) => r.data),
   createRoom: (payload) => api.post("/collab/rooms", payload).then((r) => r.data),
+  ensureProjectRoom: (projectId) =>
+    api.post(`/collab/projects/${projectId}/room`).then((r) => r.data),
   getRoom: (roomId) => api.get(`/collab/rooms/${roomId}`).then((r) => r.data),
   joinRoom: (roomId) => api.post(`/collab/rooms/${roomId}/join`).then((r) => r.data),
   leaveRoom: (roomId) => api.post(`/collab/rooms/${roomId}/leave`).then((r) => r.data),
@@ -29,6 +31,10 @@ export const collabApi = {
     api.get(`/collab/invitations/${token}`).then((r) => r.data),
   acceptInvitation: (token) =>
     api.post(`/collab/invitations/${token}/accept`).then((r) => r.data),
+  acceptInvitationById: (invitationId) =>
+    api.post(`/collab/invitations/id/${invitationId}/accept`).then((r) => r.data),
+  rejectInvitationById: (invitationId) =>
+    api.post(`/collab/invitations/id/${invitationId}/reject`).then((r) => r.data),
 
   // Individual Friendships
   listFriends: () => api.get("/friends").then((r) => r.data),

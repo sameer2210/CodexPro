@@ -38,6 +38,9 @@ vi.mock("../views/Collab/CollabLobby", () => ({
 vi.mock("../views/Collab/CollabRoom", () => ({
   default: () => <div data-testid="collab-room">CollabRoom</div>,
 }));
+vi.mock("../views/Collab/CollabRouteEntry", () => ({
+  default: () => <div data-testid="collab-room">CollabRoom</div>,
+}));
 vi.mock("../views/Collab/CollabInviteAccept", () => ({
   default: () => <div data-testid="collab-invite">CollabInviteAccept</div>,
 }));

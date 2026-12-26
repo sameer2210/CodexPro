@@ -36,7 +36,7 @@ const DoubtAi = lazy(() => import("../components/Ai/DoubtAi"));
 const CreateProject = lazy(() => import("../components/project/CreateProject"));
 const Project = lazy(() => import("../components/project/Project"));
 const CollabLobby = lazy(() => import("../views/Collab/CollabLobby"));
-const CollabRoom = lazy(() => import("../views/Collab/CollabRoom"));
+const CollabRoom = lazy(() => import("../views/Collab/CollabRouteEntry"));
 const CollabInviteAccept = lazy(() => import("../views/Collab/CollabInviteAccept"));
 const ChatPage = lazy(() => import("../views/Chat/ChatPage"));
 

@@ -66,7 +66,7 @@ const collabInvitationSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "accepted", "revoked", "expired"],
+      enum: ["pending", "accepted", "rejected", "revoked", "expired"],
       default: "pending",
       index: true,
     },

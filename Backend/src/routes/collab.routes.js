@@ -8,6 +8,16 @@ const collabRouter = express.Router();
 collabRouter.use(authenticateCollabAccess);
 
 collabRouter.get("/invitations/pending", collabController.listPendingInvitations);
+collabRouter.post(
+  "/invitations/id/:invitationId/accept",
+  rateLimiter,
+  collabController.acceptInvitationById,
+);
+collabRouter.post(
+  "/invitations/id/:invitationId/reject",
+  rateLimiter,
+  collabController.rejectInvitationById,
+);
 collabRouter.get("/invitations/:token", collabController.previewInvitation);
 collabRouter.post(
   "/invitations/:token/accept",
@@ -17,6 +27,11 @@ collabRouter.post(
 
 collabRouter.get("/rooms", collabController.listRooms);
 collabRouter.post("/rooms", rateLimiter, collabController.createRoom);
+collabRouter.post(
+  "/projects/:projectId/room",
+  rateLimiter,
+  collabController.ensureProjectRoom,
+);
 collabRouter.get("/rooms/:roomId", collabController.getRoom);
 collabRouter.post("/rooms/:roomId/join", collabController.joinRoom);
 collabRouter.post("/rooms/:roomId/leave", collabController.leaveRoom);

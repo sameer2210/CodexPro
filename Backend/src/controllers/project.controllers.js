@@ -2,7 +2,7 @@ import {
   createProject,
   executeLocalJavaScript,
   getAllProjects,
-  getProjectById,
+  getProjectWithAccess,
   reviewProject,
   updateProject,
 } from "../services/project.service.js";
@@ -61,16 +61,28 @@ export async function getAllProjectsController(req, res) {
 export async function getProjectController(req, res) {
   try {
     const { id } = req.params;
-    const project = await getProjectById(id, buildProjectScope(req.user));
+    const { project, accessRole, canEditProject } = await getProjectWithAccess(
+      id,
+      req.user,
+    );
     if (!project) {
       return res.status(404).json({
         success: false,
         message: "Project not found",
       });
     }
+    const projectObj = project.toObject ? project.toObject() : { ...project };
     return res.status(200).json({
       success: true,
-      data: project,
+      data: {
+        ...projectObj,
+        accessRole,
+        permissions: {
+          canEditProject,
+          canReviewProject: canEditProject,
+          canCollaborate: true,
+        },
+      },
     });
   } catch (error) {
     return res.status(500).json({
@@ -85,13 +97,23 @@ export async function updateProjectController(req, res) {
   try {
     const { id } = req.params;
     const { code } = req.body; // Assume updating code
-    const project = await updateProject(id, { code }, buildProjectScope(req.user));
-    if (!project) {
+    const { project: existing, canEditProject } = await getProjectWithAccess(
+      id,
+      req.user,
+    );
+    if (!existing) {
       return res.status(404).json({
         success: false,
         message: "Project not found",
       });
     }
+    if (!canEditProject) {
+      return res.status(403).json({
+        success: false,
+        message: "Only the project owner can update this project",
+      });
+    }
+    const project = await updateProject(id, { code }, buildProjectScope(req.user));
     return res.status(200).json({
       success: true,
       message: "Project updated successfully",
@@ -109,6 +131,22 @@ export async function updateProjectController(req, res) {
 export async function reviewProjectController(req, res) {
   try {
     const { id } = req.params;
+    const { project: existing, canEditProject } = await getProjectWithAccess(
+      id,
+      req.user,
+    );
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found",
+      });
+    }
+    if (!canEditProject) {
+      return res.status(403).json({
+        success: false,
+        message: "Only the project owner can review this project",
+      });
+    }
     const { review } = await reviewProject(id, buildProjectScope(req.user));
     return res.status(200).json({
       success: true,
@@ -127,6 +165,14 @@ export async function executeProjectCodeController(req, res) {
   try {
     const { id } = req.params;
     const { code, language } = req.body;
+
+    const { project } = await getProjectWithAccess(id, req.user);
+    if (!project) {
+      return res.status(404).json({
+        success: false,
+        message: "Project not found",
+      });
+    }
 
     if (language !== "javascript") {
       return res.status(400).json({

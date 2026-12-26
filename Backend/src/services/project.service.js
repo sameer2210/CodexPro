@@ -1,3 +1,5 @@
+import mongoose from "mongoose";
+import CollabRoom from "../models/collabRoom.model.js";
 import projectModel from "../models/project.model.js";
 import aiService from "./ai.service.js";
 
@@ -19,11 +21,68 @@ export async function getAllProjects(scopeOrTeamName) {
 }
 
 export async function getProjectById(id, scopeOrTeamName) {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return null;
+  }
   const project = await projectModel.findOne({
     _id: id,
     ...normalizeScope(scopeOrTeamName),
   });
   return project;
+}
+
+export async function getProjectWithAccess(id, user) {
+  if (!mongoose.Types.ObjectId.isValid(id) || !user) {
+    return { project: null, accessRole: null, canEditProject: false };
+  }
+
+  if (user.authType === "individual" && user._id) {
+    const owned = await projectModel.findOne({
+      _id: id,
+      ownerId: user._id,
+      ownerType: "individual",
+    });
+    if (owned) {
+      return { project: owned, accessRole: "owner", canEditProject: true };
+    }
+
+    const collabProject = await projectModel.findOne({
+      _id: id,
+      ownerType: "individual",
+      "collaborators.userId": user._id,
+    });
+    if (!collabProject) {
+      return { project: null, accessRole: null, canEditProject: false };
+    }
+
+    // Verify active membership in a linked CollabRoom so removed/closed/revoked users cannot retain access
+    const activeLinkedRoom = await CollabRoom.exists({
+      linkedProjectId: collabProject._id,
+      status: "active",
+      participants: {
+        $elemMatch: {
+          actorKey: `user:${user._id}`,
+          status: "active",
+        },
+      },
+    });
+    if (!activeLinkedRoom) {
+      return { project: null, accessRole: null, canEditProject: false };
+    }
+
+    return {
+      project: collabProject,
+      accessRole: "collaborator",
+      canEditProject: false,
+    };
+  }
+
+  const teamName = String(user.teamName || "").toLowerCase();
+  const teamProject = await getProjectById(id, teamName);
+  if (!teamProject) {
+    return { project: null, accessRole: null, canEditProject: false };
+  }
+  return { project: teamProject, accessRole: "team", canEditProject: true };
 }
 
 export async function updateProject(id, updateData, scopeOrTeamName) {

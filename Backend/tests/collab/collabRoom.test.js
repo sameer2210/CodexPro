@@ -524,4 +524,356 @@ describe("Collab Room & Friendship Security, RBAC, and OT Sync", () => {
     expect(noProvider.status).toBe(503);
     expect(noProvider.body.code).toBe("EXECUTION_UNAVAILABLE");
   });
+
+  test("POST /api/collab/projects/:projectId/room links or reuses canonical CollabRoom and enforces project access", async () => {
+    const proj = await Project.create({
+      name: "Unified Workspace Project",
+      teamName: "alpha-collab",
+      createdBy: "lead",
+      code: "// starter project code",
+    });
+
+    const first = await request(app)
+      .post(`/api/collab/projects/${proj._id}/room`)
+      .set("Authorization", `Bearer ${alphaMemberToken}`);
+    expect(first.status).toBe(200);
+    expect(first.body.room.linkedProjectId).toBe(proj._id.toString());
+
+    const second = await request(app)
+      .post(`/api/collab/projects/${proj._id}/room`)
+      .set("Authorization", `Bearer ${alphaAdminToken}`);
+    expect(second.status).toBe(200);
+    expect(second.body.room._id).toBe(first.body.room._id);
+
+    const crossTeam = await request(app)
+      .post(`/api/collab/projects/${proj._id}/room`)
+      .set("Authorization", `Bearer ${betaAdminToken}`);
+    expect(crossTeam.status).toBe(403);
+
+    const missing = await request(app)
+      .post(`/api/collab/projects/${new mongoose.Types.ObjectId()}/room`)
+      .set("Authorization", `Bearer ${alphaAdminToken}`);
+    expect(missing.status).toBe(404);
+  });
+
+  test("Full Collab invitation lifecycle: pending 403 -> accept by ID -> idempotent join -> reject/revoke/expire/remove 403", async () => {
+    // User A creates room and invites User B
+    const createRes = await request(app)
+      .post("/api/collab/rooms")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ name: "Two-Browser Invite Room", language: "javascript" });
+    expect(createRes.status).toBe(201);
+    const roomId = createRes.body.room._id;
+
+    // Establish accepted friendship A <-> B
+    await Friendship.create({
+      requesterId: userA._id,
+      recipientId: userB._id,
+      pairKey: [userA._id.toString(), userB._id.toString()].sort().join("_"),
+      status: "accepted",
+      respondedAt: new Date(),
+    });
+
+    const invRes = await request(app)
+      .post(`/api/collab/rooms/${roomId}/invitations`)
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ inviteeUserId: userB._id.toString() });
+    expect(invRes.status).toBe(201);
+    const invitationId = invRes.body.invitation._id;
+
+    // User B sees pending invitation
+    const pendingRes = await request(app)
+      .get("/api/collab/invitations/pending")
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(pendingRes.status).toBe(200);
+    expect(
+      pendingRes.body.invitations.some((i) => i._id === invitationId),
+    ).toBe(true);
+
+    // Pending invitation alone does NOT grant room details, join, or messages (403)
+    const preGet = await request(app)
+      .get(`/api/collab/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(preGet.status).toBe(403);
+
+    const preJoin = await request(app)
+      .post(`/api/collab/rooms/${roomId}/join`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(preJoin.status).toBe(403);
+
+    // Uninvited User C denied (403)
+    const uninvitedGet = await request(app)
+      .get(`/api/collab/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${tokenC}`);
+    expect(uninvitedGet.status).toBe(403);
+
+    // User B accepts invitation by ID
+    const acceptRes = await request(app)
+      .post(`/api/collab/invitations/id/${invitationId}/accept`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(acceptRes.status).toBe(200);
+    expect(acceptRes.body.room._id).toBe(roomId);
+
+    // Repeated acceptance is idempotent and does not duplicate participants
+    const repeatAccept = await request(app)
+      .post(`/api/collab/invitations/id/${invitationId}/accept`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(repeatAccept.status).toBe(200);
+    const bCount = repeatAccept.body.room.participants.filter(
+      (p) => p.actorKey === `user:${userB._id}`,
+    ).length;
+    expect(bCount).toBe(1);
+
+    // User B can now GET room details, join, and fetch messages
+    const postGet = await request(app)
+      .get(`/api/collab/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(postGet.status).toBe(200);
+
+    const postMsgs = await request(app)
+      .get(`/api/collab/rooms/${roomId}/messages`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(postMsgs.status).toBe(200);
+
+    // User C still denied
+    const stillUninvited = await request(app)
+      .get(`/api/collab/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${tokenC}`);
+    expect(stillUninvited.status).toBe(403);
+
+    // Rejected invitation does not grant access
+    await Friendship.create({
+      requesterId: userA._id,
+      recipientId: userC._id,
+      pairKey: [userA._id.toString(), userC._id.toString()].sort().join("_"),
+      status: "accepted",
+      respondedAt: new Date(),
+    });
+    const invC = await request(app)
+      .post(`/api/collab/rooms/${roomId}/invitations`)
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ inviteeUserId: userC._id.toString() });
+    const rejectRes = await request(app)
+      .post(`/api/collab/invitations/id/${invC.body.invitation._id}/reject`)
+      .set("Authorization", `Bearer ${tokenC}`);
+    expect(rejectRes.status).toBe(200);
+    expect(rejectRes.body.invitation.status).toBe("rejected");
+
+    const postRejectAccept = await request(app)
+      .post(`/api/collab/invitations/id/${invC.body.invitation._id}/accept`)
+      .set("Authorization", `Bearer ${tokenC}`);
+    expect(postRejectAccept.status).toBe(410);
+
+    const postRejectGet = await request(app)
+      .get(`/api/collab/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${tokenC}`);
+    expect(postRejectGet.status).toBe(403);
+
+    // Owner removes User B -> User B loses access immediately
+    const removeB = await request(app)
+      .post(`/api/collab/rooms/${roomId}/participants/${encodeURIComponent(`user:${userB._id}`)}/remove`)
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(removeB.status).toBe(200);
+
+    const removedBGet = await request(app)
+      .get(`/api/collab/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(removedBGet.status).toBe(403);
+  });
+
+  test("Project Live Collaboration: invitee gets project access only after acceptance, cannot mutate/cross-access, and loses access on removal", async () => {
+    // User A creates two projects
+    const proj1Res = await request(app)
+      .post("/api/projects/create")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ projectName: "Shared Live Project" });
+    expect(proj1Res.status).toBe(201);
+    const project1Id = proj1Res.body.data._id;
+
+    const proj2Res = await request(app)
+      .post("/api/projects/create")
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ projectName: "Private Other Project" });
+    expect(proj2Res.status).toBe(201);
+    const project2Id = proj2Res.body.data._id;
+
+    // User A starts Live Collaboration on Project 1
+    const ensureRes = await request(app)
+      .post(`/api/collab/projects/${project1Id}/room`)
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(ensureRes.status).toBe(200);
+    const roomId = ensureRes.body.room._id;
+    expect(ensureRes.body.room.linkedProjectId).toBe(project1Id);
+
+    // Establish accepted friendship A <-> B
+    await Friendship.create({
+      requesterId: userA._id,
+      recipientId: userB._id,
+      pairKey: [userA._id.toString(), userB._id.toString()].sort().join("_"),
+      status: "accepted",
+      respondedAt: new Date(),
+    });
+
+    // Owner invites User B to the linked room
+    const invRes = await request(app)
+      .post(`/api/collab/rooms/${roomId}/invitations`)
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ inviteeUserId: userB._id.toString() });
+    expect(invRes.status).toBe(201);
+    const invitationId = invRes.body.invitation._id;
+
+    // Pending invitee sees invitation but CANNOT load Project 1 yet (404)
+    const pendingRes = await request(app)
+      .get("/api/collab/invitations/pending")
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(pendingRes.status).toBe(200);
+    expect(pendingRes.body.invitations.some((i) => i._id === invitationId)).toBe(true);
+
+    const preProjGet = await request(app)
+      .get(`/api/projects/${project1Id}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(preProjGet.status).toBe(404);
+
+    // User B accepts the invitation
+    const acceptRes = await request(app)
+      .post(`/api/collab/invitations/id/${invitationId}/accept`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(acceptRes.status).toBe(200);
+    expect(acceptRes.body.room.linkedProjectId).toBe(project1Id);
+
+    // Repeated acceptance is idempotent and does not duplicate Project.collaborators
+    const repeatAccept = await request(app)
+      .post(`/api/collab/invitations/id/${invitationId}/accept`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(repeatAccept.status).toBe(200);
+    const updatedProj1 = await Project.findById(project1Id).lean();
+    expect(
+      updatedProj1.collaborators.filter((c) => String(c.userId) === String(userB._id)),
+    ).toHaveLength(1);
+
+    // User B can now load Project 1 (200) with collaborator role
+    const postProjGet = await request(app)
+      .get(`/api/projects/${project1Id}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(postProjGet.status).toBe(200);
+    expect(postProjGet.body.data._id).toBe(project1Id);
+    expect(postProjGet.body.data.accessRole).toBe("collaborator");
+    expect(postProjGet.body.data.permissions.canEditProject).toBe(false);
+
+    // User B can open the linked Collab Room and send a message
+    const roomGet = await request(app)
+      .get(`/api/collab/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(roomGet.status).toBe(200);
+
+    const ensureCollab = await request(app)
+      .post(`/api/collab/projects/${project1Id}/room`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(ensureCollab.status).toBe(200);
+    expect(ensureCollab.body.room._id).toBe(roomId);
+
+    // User B can fetch room messages and apply OT edits in the linked Collab Room
+    const msgRes = await request(app)
+      .get(`/api/collab/rooms/${roomId}/messages`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(msgRes.status).toBe(200);
+
+    const otEdit = await collabDocumentManager.applyClientOp(roomId, {
+      opId: "collab-edit-proj1-1",
+      baseVersion: 0,
+      rangeOffset: 0,
+      rangeLength: 0,
+      text: "// Collaborator edit\n",
+      actorKey: `user:${userB._id}`,
+    });
+    expect(otEdit.docVersion).toBe(1);
+    const otState = await collabDocumentManager.getOrLoad(roomId);
+    expect(otState.code).toContain("// Collaborator edit");
+
+    // Collaborator cannot overwrite owner's project code or trigger AI review (403)
+    const putProj = await request(app)
+      .put(`/api/projects/${project1Id}`)
+      .set("Authorization", `Bearer ${tokenB}`)
+      .send({ code: "hacked()" });
+    expect(putProj.status).toBe(403);
+
+    const reviewProj = await request(app)
+      .post(`/api/projects/${project1Id}/review`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(reviewProj.status).toBe(403);
+
+    // User B cannot access Project 2 (404)
+    const otherProjGet = await request(app)
+      .get(`/api/projects/${project2Id}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(otherProjGet.status).toBe(404);
+
+    // Unrelated User C cannot access Project 1 or the room
+    const thirdProjGet = await request(app)
+      .get(`/api/projects/${project1Id}`)
+      .set("Authorization", `Bearer ${tokenC}`);
+    expect(thirdProjGet.status).toBe(404);
+
+    const thirdRoomGet = await request(app)
+      .get(`/api/collab/rooms/${roomId}`)
+      .set("Authorization", `Bearer ${tokenC}`);
+    expect(thirdRoomGet.status).toBe(403);
+
+    // Invalid / missing project IDs return 404 safely
+    const invalidProjGet = await request(app)
+      .get("/api/projects/not-a-valid-object-id")
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(invalidProjGet.status).toBe(404);
+
+    const missingProjGet = await request(app)
+      .get(`/api/projects/${new mongoose.Types.ObjectId()}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(missingProjGet.status).toBe(404);
+
+    // Rejected invitation for User C does not grant Project 1 access
+    await Friendship.create({
+      requesterId: userA._id,
+      recipientId: userC._id,
+      pairKey: [userA._id.toString(), userC._id.toString()].sort().join("_"),
+      status: "accepted",
+      respondedAt: new Date(),
+    });
+    const invC = await request(app)
+      .post(`/api/collab/rooms/${roomId}/invitations`)
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ inviteeUserId: userC._id.toString() });
+    expect(invC.status).toBe(201);
+    await request(app)
+      .post(`/api/collab/invitations/id/${invC.body.invitation._id}/reject`)
+      .set("Authorization", `Bearer ${tokenC}`);
+
+    const rejectedProjGet = await request(app)
+      .get(`/api/projects/${project1Id}`)
+      .set("Authorization", `Bearer ${tokenC}`);
+    expect(rejectedProjGet.status).toBe(404);
+
+    // Owner removes User B from room -> User B loses Project 1 access immediately
+    const removeB = await request(app)
+      .post(`/api/collab/rooms/${roomId}/participants/${encodeURIComponent(`user:${userB._id}`)}/remove`)
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(removeB.status).toBe(200);
+
+    const removedProjGet = await request(app)
+      .get(`/api/projects/${project1Id}`)
+      .set("Authorization", `Bearer ${tokenB}`);
+    expect(removedProjGet.status).toBe(404);
+
+    // Owner retains full access
+    const ownerGet = await request(app)
+      .get(`/api/projects/${project1Id}`)
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(ownerGet.status).toBe(200);
+    expect(ownerGet.body.data.accessRole).toBe("owner");
+
+    const ownerPut = await request(app)
+      .put(`/api/projects/${project1Id}`)
+      .set("Authorization", `Bearer ${tokenA}`)
+      .send({ code: "console.log('owner');" });
+    expect(ownerPut.status).toBe(200);
+  });
 });

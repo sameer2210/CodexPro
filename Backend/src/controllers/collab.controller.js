@@ -41,6 +41,18 @@ export const createRoom = async (req, res, next) => {
   }
 };
 
+export const ensureProjectRoom = async (req, res, next) => {
+  try {
+    const room = await collabService.ensureProjectCollabRoom(
+      req.params.projectId,
+      req.actor,
+    );
+    return res.json({ success: true, room });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 export const getRoom = async (req, res, next) => {
   try {
     const data = await collabService.getRoomDetails(
@@ -193,6 +205,30 @@ export const acceptInvitation = async (req, res, next) => {
       req.actor,
     );
     return res.json({ success: true, ...data });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const acceptInvitationById = async (req, res, next) => {
+  try {
+    const data = await collabService.acceptRoomInvitationById(
+      req.params.invitationId,
+      req.actor,
+    );
+    return res.json({ success: true, ...data });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+export const rejectInvitationById = async (req, res, next) => {
+  try {
+    const invitation = await collabService.rejectRoomInvitationById(
+      req.params.invitationId,
+      req.actor,
+    );
+    return res.json({ success: true, invitation });
   } catch (err) {
     return next(err);
   }

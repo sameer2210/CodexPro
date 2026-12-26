@@ -5,9 +5,11 @@ import {
   CpuChipIcon,
 } from "@heroicons/react/24/outline";
 import { motion, AnimatePresence } from "framer-motion";
-import { Phone, PhoneOff, Video } from "lucide-react";
+import { Phone, PhoneOff, Users, Video } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import collabApi from "../../services/collabApi";
+import CollabRoom from "../../views/Collab/CollabRoom";
 import { AudioCallPage, VideoCallPage } from "../connections/CallingPage";
 import Sidebar from "../../components/layout/Sidebar";
 import ResizableContainer from "../../components/ui/ResizableContainer";
@@ -56,6 +58,22 @@ const Project = () => {
   const [activeTab, setActiveTab] = useState("code"); // For mobile
   const [activeBottomTab, setActiveBottomTab] = useState("output"); // For output/review toggle
   const [isChatOpen, setIsChatOpen] = useState(true); // For tablet chat collapsible
+  const [workspaceMode, setWorkspaceMode] = useState(() =>
+    new URLSearchParams(location.search).get("mode") === "collab"
+      ? "collab"
+      : "workspace",
+  );
+  const [collabRoomId, setCollabRoomId] = useState(
+    () => new URLSearchParams(location.search).get("roomId") || null,
+  );
+  const [collabLoading, setCollabLoading] = useState(false);
+  const [collabError, setCollabError] = useState(null);
+  const collabModeActiveRef = useRef(
+    new URLSearchParams(location.search).get("mode") === "collab" &&
+      Boolean(new URLSearchParams(location.search).get("roomId")),
+  );
+  collabModeActiveRef.current =
+    workspaceMode === "collab" && Boolean(collabRoomId);
   const call = useAppSelector((state) => state.call);
   const splitRef = useRef(null);
   const [editorSplit, setEditorSplit] = useState(DEFAULT_EDITOR_SPLIT); // percent
@@ -121,6 +139,15 @@ const Project = () => {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
+    const mode = params.get("mode");
+    const rId = params.get("roomId");
+    if (mode === "collab") {
+      setWorkspaceMode("collab");
+      if (rId) setCollabRoomId(rId);
+    } else if (mode === "workspace") {
+      setWorkspaceMode("workspace");
+    }
+
     const tab = params.get("tab");
     if (!tab) return;
 
@@ -138,6 +165,55 @@ const Project = () => {
 
     navigate(location.pathname, { replace: true });
   }, [location.pathname, location.search, navigate]);
+
+  const switchWorkspaceMode = useCallback(
+    (nextMode) => {
+      setWorkspaceMode(nextMode);
+      const params = new URLSearchParams(location.search);
+      params.set("mode", nextMode);
+      if (nextMode === "collab" && collabRoomId) {
+        params.set("roomId", collabRoomId);
+      } else if (nextMode !== "collab") {
+        params.delete("roomId");
+      }
+      navigate(`${location.pathname}?${params.toString()}`, { replace: false });
+    },
+    [collabRoomId, location.pathname, location.search, navigate],
+  );
+
+  useEffect(() => {
+    if (workspaceMode !== "collab" || !currentProject?._id || collabRoomId) {
+      return;
+    }
+    let cancelled = false;
+    setCollabLoading(true);
+    setCollabError(null);
+    collabApi
+      .ensureProjectRoom(currentProject._id)
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.room?._id) {
+          setCollabRoomId(res.room._id);
+        } else {
+          setCollabError("Unable to initialize Live Collaboration room");
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setCollabError(
+            err?.response?.data?.message ||
+              "Unable to open Live Collaboration room",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCollabLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceMode, currentProject?._id, collabRoomId]);
 
   useEffect(() => {
     ringtoneRef.current = createRingtoneLoop();
@@ -197,7 +273,9 @@ const Project = () => {
           message: error || "Failed to load project",
           type: "error",
         });
-        navigate("/");
+        if (!collabModeActiveRef.current) {
+          navigate("/");
+        }
       });
 
     // Cleanup on unmount
@@ -413,6 +491,72 @@ const Project = () => {
           animate="visible"
           className="flex flex-col min-h-0 h-full"
         >
+          {/* Unified Workspace Mode Bar */}
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-white/10 bg-[#0E0E10]/90">
+            <div className="flex items-center gap-2 min-w-0">
+              <CodeBracketIcon className="w-4 h-4 text-[#17E1FF] shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold truncate text-[#F4F4F5]">
+                {currentProject?.name || "Project Workspace"}
+              </span>
+            </div>
+            <div
+              role="tablist"
+              aria-label="Workspace mode"
+              className="flex items-center gap-1 rounded-lg bg-[#141416] p-1 border border-[#232326]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={workspaceMode === "workspace"}
+                onClick={() => switchWorkspaceMode("workspace")}
+                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  workspaceMode === "workspace"
+                    ? "bg-[#2563EB] text-white"
+                    : "text-[#A1A1AA] hover:text-[#F4F4F5]"
+                }`}
+              >
+                Workspace
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={workspaceMode === "collab"}
+                onClick={() => switchWorkspaceMode("collab")}
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                  workspaceMode === "collab"
+                    ? "bg-[#2563EB] text-white"
+                    : "text-[#A1A1AA] hover:text-[#F4F4F5]"
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Live Collaboration</span>
+              </button>
+            </div>
+          </div>
+
+          {workspaceMode === "collab" ? (
+            <div className="flex-1 min-h-0">
+              {collabLoading ? (
+                <div className="h-full min-h-[400px] rounded-xl border border-[#232326] bg-[#0E0E10] flex items-center justify-center text-xs text-[#A1A1AA]">
+                  Initializing Live Collaboration...
+                </div>
+              ) : collabError ? (
+                <div className="h-full min-h-[400px] rounded-xl border border-[#232326] bg-[#0E0E10] flex flex-col items-center justify-center gap-3 p-6">
+                  <p className="text-xs text-rose-400">{collabError}</p>
+                  <button
+                    type="button"
+                    onClick={() => setCollabRoomId(null)}
+                    className="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : collabRoomId ? (
+                <CollabRoom roomId={collabRoomId} embedded={true} />
+              ) : null}
+            </div>
+          ) : (
+            <>
           {/* Desktop Layout: ≥1024px - Split View */}
           {layoutMode === "desktop" && (
             <motion.div
@@ -675,6 +819,8 @@ const Project = () => {
               </div>
             </motion.div>
           )}
+            </>
+          )}
         </motion.div>
       </motion.main>
 
@@ -727,7 +873,7 @@ const Project = () => {
       </AnimatePresence>
 
       {/* Mobile Bottom Navigation */}
-      {layoutMode === "mobile" && (
+      {layoutMode === "mobile" && workspaceMode === "workspace" && (
         <div className="fixed inset-x-0 bottom-0 z-40 md:hidden">
           <div className="mx-auto w-full max-w-md px-2">
             <div

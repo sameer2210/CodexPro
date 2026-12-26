@@ -58,8 +58,9 @@ const RemoteVideoTile = ({ peer }) => {
   );
 };
 
-const CollabRoom = () => {
-  const { roomId } = useParams();
+const CollabRoom = ({ roomId: roomIdProp = null, embedded = false } = {}) => {
+  const { roomId: routeRoomId } = useParams();
+  const roomId = roomIdProp || routeRoomId;
   const navigate = useNavigate();
 
   const [room, setRoom] = useState(null);
@@ -637,7 +638,11 @@ const CollabRoom = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0A0A0B] text-[#F4F4F5] flex items-center justify-center text-sm">
+      <div
+        className={`${
+          embedded ? "h-full min-h-[420px]" : "min-h-screen"
+        } bg-[#0A0A0B] text-[#F4F4F5] flex items-center justify-center text-sm`}
+      >
         Loading Collab Room...
       </div>
     );
@@ -645,17 +650,23 @@ const CollabRoom = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-[#0A0A0B] text-[#F4F4F5] flex items-center justify-center p-6">
+      <div
+        className={`${
+          embedded ? "h-full min-h-[420px]" : "min-h-screen"
+        } bg-[#0A0A0B] text-[#F4F4F5] flex items-center justify-center p-6`}
+      >
         <div className="max-w-md rounded-xl border border-[#232326] bg-[#141416] p-6 space-y-4">
           <h1 className="text-base font-bold text-rose-400">Access Error</h1>
           <p className="text-xs text-[#A1A1AA]">{error}</p>
-          <button
-            type="button"
-            onClick={() => navigate("/collab")}
-            className="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-semibold cursor-pointer"
-          >
-            Back to Collab Lobby
-          </button>
+          {!embedded && (
+            <button
+              type="button"
+              onClick={() => navigate("/collab")}
+              className="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-semibold cursor-pointer"
+            >
+              Back to Collab Lobby
+            </button>
+          )}
         </div>
       </div>
     );
@@ -664,18 +675,24 @@ const CollabRoom = () => {
   const onlineMap = new Map(presence.map((p) => [p.actorKey, p]));
 
   return (
-    <div className="h-screen bg-[#0A0A0B] text-[#F4F4F5] flex flex-col overflow-hidden">
+    <div
+      className={`${
+        embedded ? "h-full rounded-xl border border-[#232326]" : "h-screen"
+      } bg-[#0A0A0B] text-[#F4F4F5] flex flex-col overflow-hidden`}
+    >
       {/* Topbar */}
       <header className="h-14 px-3 sm:px-4 border-b border-[#232326] bg-[#0E0E10] flex items-center justify-between gap-2 flex-shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate("/collab")}
-            className="p-1.5 rounded-lg bg-[#141416] border border-[#232326] text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
-            aria-label="Back to Collab Lobby"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
+          {!embedded && (
+            <button
+              type="button"
+              onClick={() => navigate("/collab")}
+              className="p-1.5 rounded-lg bg-[#141416] border border-[#232326] text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
+              aria-label="Back to Collab Lobby"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-sm font-semibold truncate">{room?.name}</h1>

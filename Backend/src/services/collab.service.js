@@ -17,6 +17,52 @@ import collabDocumentManager from "./collabOt.service.js";
 
 const ALLOWED_LANGUAGES = ["javascript", "typescript", "python", "cpp", "java"];
 
+const isReplicaSetConnected = () => {
+  const topologyType =
+    mongoose.connection?.client?.topology?.description?.type || "";
+  return topologyType.includes("ReplicaSet") || topologyType === "Sharded";
+};
+
+const runWithOptionalTransaction = async (fn) => {
+  if (!isReplicaSetConnected()) {
+    return fn(null);
+  }
+  const session = await mongoose.startSession();
+  try {
+    let result;
+    await session.withTransaction(async () => {
+      result = await fn(session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+};
+
+const syncProjectCollaborator = async (projectId, actor, session = null) => {
+  if (!projectId || !actor || actor.actorType !== "individual" || !actor.userId) {
+    return;
+  }
+  await Project.updateOne(
+    {
+      _id: projectId,
+      ownerType: "individual",
+      ownerId: { $ne: actor.userId },
+      "collaborators.userId": { $ne: actor.userId },
+    },
+    {
+      $push: {
+        collaborators: {
+          userId: actor.userId,
+          role: "editor",
+          addedAt: new Date(),
+        },
+      },
+    },
+    session ? { session } : undefined,
+  );
+};
+
 const hashToken = (rawToken) =>
   crypto.createHash("sha256").update(String(rawToken)).digest("hex");
 
@@ -51,6 +97,92 @@ export const hasRoomAccess = (room, actor) => {
 
   if (room.ownerActorKey === actor.actorKey) return true;
   return participant?.status === "active";
+};
+
+export const ensureProjectCollabRoom = async (projectId, actor) => {
+  if (!mongoose.Types.ObjectId.isValid(projectId)) {
+    throw new AppError("Invalid project ID", 400, "VALIDATION_ERROR");
+  }
+
+  const project =
+    actor.actorType === "team"
+      ? await getProjectById(projectId, actor.teamName)
+      : await Project.findOne({
+          _id: projectId,
+          ownerId: actor.userId,
+          ownerType: "individual",
+        }).lean();
+
+  if (!project) {
+    if (actor.actorType === "individual" && actor.userId) {
+      const existingRoom = await CollabRoom.findOne({
+        linkedProjectId: projectId,
+        status: "active",
+      }).lean();
+      if (existingRoom && hasRoomAccess(existingRoom, actor)) {
+        const isCollaborator = await Project.exists({
+          _id: projectId,
+          ownerType: "individual",
+          "collaborators.userId": actor.userId,
+        });
+        if (isCollaborator) {
+          return existingRoom;
+        }
+      }
+    }
+    const exists = await Project.exists({ _id: projectId });
+    if (exists) {
+      throw new AppError("Access denied to this project", 403, "FORBIDDEN");
+    }
+    throw new AppError("Project not found", 404, "PROJECT_NOT_FOUND");
+  }
+
+  let room = await CollabRoom.findOne({
+    linkedProjectId: project._id,
+    status: "active",
+  }).lean();
+
+  if (room) {
+    if (!hasRoomAccess(room, actor)) {
+      throw new AppError(
+        "Access denied to project collaboration room",
+        403,
+        "FORBIDDEN",
+      );
+    }
+    return room;
+  }
+
+  const initialParticipant = {
+    actorKey: actor.actorKey,
+    actorType: actor.actorType,
+    userId: actor.userId || null,
+    memberId: actor.memberId || null,
+    teamName: actor.teamName || null,
+    displayName: actor.displayName,
+    role: "owner",
+    status: "active",
+    joinedAt: new Date(),
+  };
+
+  const created = await CollabRoom.create({
+    name: `${project.name} · Live Collab`.slice(0, 120),
+    description: `Live collaboration room for ${project.name}`,
+    roomType: actor.actorType,
+    status: "active",
+    ownerActorKey: actor.actorKey,
+    ownerUserId: actor.actorType === "individual" ? actor.userId : null,
+    teamId: actor.actorType === "team" ? actor.teamId : null,
+    teamName: actor.actorType === "team" ? actor.teamName : null,
+    createdByMemberId: actor.memberId || null,
+    linkedProjectId: project._id,
+    language: "javascript",
+    code: project.code || "// Welcome to CodeX Live Collaboration\n",
+    docVersion: 0,
+    participants: [initialParticipant],
+  });
+
+  return created.toObject();
 };
 
 export const assertRoomAccess = async (
@@ -282,6 +414,12 @@ export const leaveRoom = async (roomId, actor) => {
     participant.status = "left";
     participant.leftAt = new Date();
     await room.save();
+    if (room.linkedProjectId && actor.actorType === "individual" && actor.userId) {
+      await Project.updateOne(
+        { _id: room.linkedProjectId },
+        { $pull: { collaborators: { userId: actor.userId } } },
+      );
+    }
   }
   return { left: true };
 };
@@ -311,6 +449,15 @@ export const removeParticipant = async (roomId, targetActorKey, actor) => {
     });
   }
   await room.save();
+  if (room.linkedProjectId && targetActorKey.startsWith("user:")) {
+    const targetUserId = targetActorKey.slice(5);
+    if (mongoose.Types.ObjectId.isValid(targetUserId)) {
+      await Project.updateOne(
+        { _id: room.linkedProjectId },
+        { $pull: { collaborators: { userId: targetUserId } } },
+      );
+    }
+  }
   return { removed: true, targetActorKey };
 };
 
@@ -327,6 +474,12 @@ export const closeCollabRoom = async (roomId, actor) => {
     { roomId: room._id, status: "pending" },
     { $set: { status: "revoked" } },
   );
+  if (room.linkedProjectId) {
+    await Project.updateOne(
+      { _id: room.linkedProjectId },
+      { $set: { collaborators: [] } },
+    );
+  }
   return { closed: true, roomId: String(room._id) };
 };
 
@@ -514,16 +667,16 @@ export const getInvitationPreview = async (rawToken, actor) => {
   return inv;
 };
 
-export const acceptRoomInvitation = async (rawToken, actor) => {
-  const tokenHash = hashToken(rawToken);
+const acceptInvitationDocument = async (inv, actor) => {
   const now = new Date();
-  const inv = await CollabInvitation.findOne({ tokenHash });
-
   if (!inv) {
     throw new AppError("Invitation not found", 404, "INVITATION_NOT_FOUND");
   }
   if (inv.status === "revoked") {
     throw new AppError("Invitation has been revoked", 410, "INVITATION_REVOKED");
+  }
+  if (inv.status === "rejected") {
+    throw new AppError("Invitation was declined", 410, "INVITATION_REJECTED");
   }
   if (inv.expiresAt <= now || inv.status === "expired") {
     throw new AppError("Invitation has expired", 410, "INVITATION_EXPIRED");
@@ -548,10 +701,14 @@ export const acceptRoomInvitation = async (rawToken, actor) => {
         "ACCOUNT_TYPE_MISMATCH",
       );
     }
-    if (
-      inv.inviteeUserId &&
-      String(inv.inviteeUserId) !== String(actor.userId)
-    ) {
+    const matchesUserId =
+      inv.inviteeUserId && String(inv.inviteeUserId) === String(actor.userId);
+    const matchesEmail =
+      !inv.inviteeUserId &&
+      inv.inviteeEmail &&
+      actor.emailId &&
+      inv.inviteeEmail.toLowerCase() === actor.emailId.toLowerCase();
+    if ((inv.inviteeUserId || inv.inviteeEmail) && !matchesUserId && !matchesEmail) {
       throw new AppError(
         "This invitation was issued to a different user",
         403,
@@ -578,62 +735,154 @@ export const acceptRoomInvitation = async (rawToken, actor) => {
 
   // Idempotent accept if already accepted by same actor
   if (inv.acceptedByActorKeys.includes(actor.actorKey)) {
+    await runWithOptionalTransaction(async (session) => {
+      if (!existingParticipant) {
+        await CollabRoom.updateOne(
+          { _id: room._id, "participants.actorKey": { $ne: actor.actorKey } },
+          {
+            $push: {
+              participants: {
+                actorKey: actor.actorKey,
+                actorType: actor.actorType,
+                userId: actor.userId || null,
+                memberId: actor.memberId || null,
+                teamName: actor.teamName || null,
+                displayName: actor.displayName,
+                role: "editor",
+                status: "active",
+                joinedAt: new Date(),
+              },
+            },
+          },
+          session ? { session } : undefined,
+        );
+      }
+      await syncProjectCollaborator(room.linkedProjectId, actor, session);
+    });
     return joinRoom(room._id, actor);
   }
 
-  // Atomic consumption check
-  const consumed = await CollabInvitation.findOneAndUpdate(
-    {
-      _id: inv._id,
-      status: "pending",
-      expiresAt: { $gt: now },
-      $expr: { $lt: ["$useCount", "$maxUses"] },
-    },
-    {
-      $inc: { useCount: 1 },
-      $addToSet: { acceptedByActorKeys: actor.actorKey },
-      $set: { acceptedAt: now },
-    },
-    { new: true },
-  );
-
-  if (!consumed) {
-    throw new AppError(
-      "Invitation has already been used or expired",
-      410,
-      "INVITATION_EXHAUSTED",
+  // Atomic consumption + room/project membership update
+  await runWithOptionalTransaction(async (session) => {
+    const sessionOpts = session ? { session } : {};
+    const consumed = await CollabInvitation.findOneAndUpdate(
+      {
+        _id: inv._id,
+        status: "pending",
+        expiresAt: { $gt: now },
+        $expr: { $lt: ["$useCount", "$maxUses"] },
+      },
+      {
+        $inc: { useCount: 1 },
+        $addToSet: { acceptedByActorKeys: actor.actorKey },
+        $set: { acceptedAt: now },
+      },
+      { new: true, ...sessionOpts },
     );
-  }
 
-  if (consumed.useCount >= consumed.maxUses) {
-    await CollabInvitation.updateOne(
-      { _id: consumed._id },
-      { $set: { status: "accepted" } },
-    );
-  }
-
-  if (!existingParticipant) {
-    const activeCount = room.participants.filter(
-      (p) => p.status === "active",
-    ).length;
-    if (activeCount >= room.maxParticipants) {
-      throw new AppError("Room is at maximum capacity", 409, "ROOM_FULL");
+    if (!consumed) {
+      throw new AppError(
+        "Invitation has already been used or expired",
+        410,
+        "INVITATION_EXHAUSTED",
+      );
     }
-    room.participants.push({
-      actorKey: actor.actorKey,
-      actorType: actor.actorType,
-      userId: actor.userId || null,
-      memberId: actor.memberId || null,
-      teamName: actor.teamName || null,
-      displayName: actor.displayName,
-      role: "editor",
-      status: "active",
-      joinedAt: new Date(),
-    });
-    await room.save();
-  }
+
+    if (consumed.useCount >= consumed.maxUses) {
+      await CollabInvitation.updateOne(
+        { _id: consumed._id },
+        { $set: { status: "accepted" } },
+        sessionOpts,
+      );
+    }
+
+    if (!existingParticipant) {
+      const activeCount = room.participants.filter(
+        (p) => p.status === "active",
+      ).length;
+      if (activeCount >= room.maxParticipants) {
+        throw new AppError("Room is at maximum capacity", 409, "ROOM_FULL");
+      }
+      await CollabRoom.updateOne(
+        { _id: room._id, "participants.actorKey": { $ne: actor.actorKey } },
+        {
+          $push: {
+            participants: {
+              actorKey: actor.actorKey,
+              actorType: actor.actorType,
+              userId: actor.userId || null,
+              memberId: actor.memberId || null,
+              teamName: actor.teamName || null,
+              displayName: actor.displayName,
+              role: "editor",
+              status: "active",
+              joinedAt: new Date(),
+            },
+          },
+        },
+        sessionOpts,
+      );
+    }
+
+    await syncProjectCollaborator(room.linkedProjectId, actor, session);
+  });
 
   return joinRoom(room._id, actor);
+};
+
+export const acceptRoomInvitation = async (rawToken, actor) => {
+  const tokenHash = hashToken(rawToken);
+  const inv = await CollabInvitation.findOne({ tokenHash });
+  return acceptInvitationDocument(inv, actor);
+};
+
+export const acceptRoomInvitationById = async (invitationId, actor) => {
+  if (!mongoose.Types.ObjectId.isValid(invitationId)) {
+    throw new AppError("Invalid invitation ID", 400, "VALIDATION_ERROR");
+  }
+  const inv = await CollabInvitation.findById(invitationId);
+  return acceptInvitationDocument(inv, actor);
+};
+
+export const rejectRoomInvitationById = async (invitationId, actor) => {
+  if (!mongoose.Types.ObjectId.isValid(invitationId)) {
+    throw new AppError("Invalid invitation ID", 400, "VALIDATION_ERROR");
+  }
+  const inv = await CollabInvitation.findById(invitationId);
+  if (!inv) {
+    throw new AppError("Invitation not found", 404, "INVITATION_NOT_FOUND");
+  }
+  if (inv.roomType === "team") {
+    if (actor.actorType !== "team" || String(actor.teamId) !== String(inv.teamId)) {
+      throw new AppError("Forbidden", 403, "CROSS_TEAM_FORBIDDEN");
+    }
+  } else {
+    if (actor.actorType !== "individual") {
+      throw new AppError("Individual account required", 403, "ACCOUNT_TYPE_MISMATCH");
+    }
+    const matchesUserId =
+      inv.inviteeUserId && String(inv.inviteeUserId) === String(actor.userId);
+    const matchesEmail =
+      !inv.inviteeUserId &&
+      inv.inviteeEmail &&
+      actor.emailId &&
+      inv.inviteeEmail.toLowerCase() === actor.emailId.toLowerCase();
+    if (!matchesUserId && !matchesEmail) {
+      throw new AppError("This invitation was issued to a different user", 403, "INVITEE_MISMATCH");
+    }
+  }
+
+  const updated = await CollabInvitation.findOneAndUpdate(
+    { _id: inv._id, status: "pending" },
+    { $set: { status: "rejected" } },
+    { new: true },
+  )
+    .select("-tokenHash")
+    .lean();
+  if (!updated) {
+    throw new AppError("Pending invitation not found", 409, "INVALID_STATE");
+  }
+  return updated;
 };
 
 export const getRoomMessages = async (roomId, actor, { limit = 50, before } = {}) => {

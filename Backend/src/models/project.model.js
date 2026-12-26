@@ -25,6 +25,25 @@ const projectSchema = new mongoose.Schema(
       enum: ["team", "individual"],
       default: "team",
     },
+    collaborators: [
+      {
+        _id: false,
+        userId: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "user",
+          required: true,
+        },
+        role: {
+          type: String,
+          enum: ["editor", "viewer"],
+          default: "editor",
+        },
+        addedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
     code: {
       type: String,
       default: "",
@@ -38,6 +57,8 @@ const projectSchema = new mongoose.Schema(
     timestamps: true,
   },
 );
+
+projectSchema.index({ "collaborators.userId": 1 });
 
 const projectModel = mongoose.model("Project", projectSchema);
 export default projectModel;

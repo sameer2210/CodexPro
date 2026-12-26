@@ -179,6 +179,30 @@ const MainDashboard = () => {
     }
   };
 
+  const handleRespondRoomInvite = async (invitationId, accept) => {
+    try {
+      if (accept) {
+        const res = await collabApi.acceptInvitationById(invitationId);
+        setPendingInvites((prev) => prev.filter((i) => i._id !== invitationId));
+        notify("Joined Collab Room", "success");
+        if (res?.room?._id) {
+          navigate(`/collab/${res.room._id}`);
+          return;
+        }
+      } else {
+        await collabApi.rejectInvitationById(invitationId);
+        setPendingInvites((prev) => prev.filter((i) => i._id !== invitationId));
+        notify("Invitation declined", "info");
+      }
+      await loadDashboard();
+    } catch (err) {
+      notify(
+        err?.response?.data?.message || "Unable to respond to invitation",
+        "error",
+      );
+    }
+  };
+
   const surfaceClass = isDarkMode
     ? "bg-[#141416] border-[#232326] text-[#F4F4F5]"
     : "bg-white border-black/10 text-[#0B0E11]";
@@ -507,13 +531,22 @@ const MainDashboard = () => {
                         Room invite:{" "}
                         <strong>{inv.roomId?.name || "Collab Room"}</strong>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/collab/${inv.roomId?._id || inv.roomId}`)}
-                        className="px-2 py-1 rounded bg-[#1C1C1F] text-[#F4F4F5] text-[11px] cursor-pointer"
-                      >
-                        View
-                      </button>
+                      <div className="flex gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleRespondRoomInvite(inv._id, true)}
+                          className="px-2 py-1 rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-medium cursor-pointer"
+                        >
+                          Accept & View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRespondRoomInvite(inv._id, false)}
+                          className="px-2 py-1 rounded bg-[#1C1C1F] text-[#A1A1AA] hover:text-[#F4F4F5] text-[11px] cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
