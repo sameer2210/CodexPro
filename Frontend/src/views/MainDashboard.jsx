@@ -1,23 +1,25 @@
 import {
   AcademicCapIcon,
   ArrowRightIcon,
-  Bars3Icon,
   CodeBracketSquareIcon,
-  MoonIcon,
   PlusIcon,
-  SunIcon,
   TrophyIcon,
   UserGroupIcon,
   VideoCameraIcon,
 } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import Sidebar from "../components/layout/Sidebar";
-import api, { getAcademyToken, getTeamToken } from "../api/config";
-import collabApi from "../services/collabApi";
+import { getAcademyToken, getTeamToken } from "../api/authTokens";
+import api from "../api/config";
+import AppShell from "../components/layout/AppShell";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import TeamInvitationsModal from "../components/project/TeamInvitationsModal";
 import { useTheme } from "../context/ThemeContext";
-import { useAppSelector } from "../store/hooks";
 import { notify } from "../lib/notify";
+import collabApi from "../services/collabApi";
+import { useAppSelector } from "../store/hooks";
 
 const SHORTCUT_CONTAINERS = [
   {
@@ -30,6 +32,7 @@ const SHORTCUT_CONTAINERS = [
     cta: "Open Study",
     icon: AcademicCapIcon,
     badge: "DSA · System Design",
+    accentTone: "var(--cx-accent-sky)",
   },
   {
     key: "arena",
@@ -41,6 +44,7 @@ const SHORTCUT_CONTAINERS = [
     cta: "Enter Arena",
     icon: TrophyIcon,
     badge: "Contests · POTD",
+    accentTone: "var(--cx-accent-lime)",
   },
 ];
 
@@ -50,14 +54,10 @@ const MainDashboard = () => {
   );
   const hasTeamSession = Boolean(getTeamToken() || reduxIsAuth);
   const hasAcademySession = Boolean(getAcademyToken());
-  const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [isLargeScreen, setIsLargeScreen] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 1024 : true,
-  );
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(isLargeScreen);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const { isDarkMode } = useTheme();
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -71,19 +71,6 @@ const MainDashboard = () => {
   const [teamMembers, setTeamMembers] = useState([]);
   const [actorInfo, setActorInfo] = useState(null);
 
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 1024px)");
-    const listener = () => setIsLargeScreen(media.matches);
-    media.addListener(listener);
-    return () => media.removeListener(listener);
-  }, []);
-
-  useEffect(() => {
-    if (isLargeScreen && isMobileSidebarOpen) {
-      setIsMobileSidebarOpen(false);
-    }
-  }, [isLargeScreen, isMobileSidebarOpen]);
-
   const displayName = useMemo(() => {
     if (hasTeamSession && user?.username) return user.username;
     try {
@@ -96,7 +83,7 @@ const MainDashboard = () => {
   }, [hasTeamSession, user]);
 
   const isTeamAdmin = useMemo(() => {
-    if (!hasTeamSession) return true; // Individual users can always create individual rooms
+    if (!hasTeamSession) return true;
     return Boolean(actorInfo?.isAdmin ?? user?.isAdmin);
   }, [hasTeamSession, actorInfo, user]);
 
@@ -203,139 +190,84 @@ const MainDashboard = () => {
     }
   };
 
-  const surfaceClass = isDarkMode
-    ? "bg-[#141416] border-[#232326] text-[#F4F4F5]"
-    : "bg-white border-black/10 text-[#0B0E11]";
-  const subTextClass = isDarkMode ? "text-[#A1A1AA]" : "text-black/65";
+  const workspaceEyebrow = hasTeamSession
+    ? `Team Workspace${user?.teamName ? ` · ${user.teamName}` : ""}`
+    : "Individual Workspace";
 
   return (
-    <div
-      className={`min-h-screen relative overflow-hidden transition-colors duration-300 ${
-        isDarkMode ? "bg-[#0A0A0B] text-[#F4F4F5]" : "bg-[#F4F4F5] text-[#0B0E11]"
-      }`}
+    <AppShell
+      eyebrow={workspaceEyebrow}
+      title={`Welcome back, ${displayName}`}
+      subtitle="Manage your collaborative rooms, projects, invitations, and learning tracks."
+      actions={
+        <>
+          {hasTeamSession && user?.teamName && isTeamAdmin && (
+            <button
+              type="button"
+              onClick={() => setInviteModalOpen(true)}
+              className="h-9 px-4 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-primary)] hover:border-[var(--cx-border-strong)] text-xs font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <UserGroupIcon className="w-3.5 h-3.5" />
+              Share & Invite
+            </button>
+          )}
+          {isTeamAdmin && (
+            <button
+              type="button"
+              onClick={() => navigate("/collab/create")}
+              className="h-9 px-4 rounded-full bg-[var(--cx-accent-lime)] text-black hover:brightness-95 text-xs font-medium transition-all cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <PlusIcon className="w-3.5 h-3.5" />
+              Create Collab Room
+            </button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/chat")}
+          >
+            Messages
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/create-project")}
+          >
+            <CodeBracketSquareIcon className="w-3.5 h-3.5 mr-1.5" />
+            New Project
+          </Button>
+        </>
+      }
     >
-      {isMobileSidebarOpen && !isLargeScreen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
-          onClick={() => setIsMobileSidebarOpen(false)}
-        />
-      )}
-
-      {!isLargeScreen && (
-        <div className="fixed inset-y-0 left-0 z-50 lg:hidden">
-          <Sidebar
-            isCollapsed={false}
-            isMobile={true}
-            isOpen={isMobileSidebarOpen}
-            onClose={() => setIsMobileSidebarOpen(false)}
-          />
-        </div>
-      )}
-
-      <div className="hidden lg:block fixed inset-y-0 left-0 z-40">
-        <Sidebar
-          isCollapsed={isSidebarCollapsed}
-          onHoverExpand={() => setIsSidebarCollapsed(false)}
-          onHoverCollapse={() => setIsSidebarCollapsed(true)}
-        />
-      </div>
-
-      <main
-        style={{ marginLeft: isLargeScreen ? 80 : 0 }}
-        className="relative z-10 p-4 sm:p-6 lg:p-10 min-h-screen min-w-0 max-w-7xl mx-auto space-y-6"
-      >
-        {/* Welcome / Profile Header */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setIsMobileSidebarOpen(true)}
-              className={`lg:hidden p-2.5 rounded-xl border ${
-                isDarkMode ? "border-[#232326] bg-[#141416]" : "border-black/10 bg-white"
-              }`}
-              aria-label="Open sidebar"
-            >
-              <Bars3Icon className="w-5 h-5" />
-            </button>
-            <div>
-              <p className="text-xs font-mono uppercase tracking-widest text-[#2563EB]">
-                {hasTeamSession
-                  ? `Team Workspace${user?.teamName ? ` · ${user.teamName}` : ""}`
-                  : "Individual Workspace"}
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">
-                Welcome back, {displayName}
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {isTeamAdmin && (
-              <button
-                type="button"
-                onClick={() => navigate("/collab/create")}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <PlusIcon className="w-4 h-4" />
-                <span>Create Collab Room</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => navigate("/chat")}
-              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${surfaceClass}`}
-            >
-              <span>Messages</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate("/create-project")}
-              className={`inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${surfaceClass}`}
-            >
-              <CodeBracketSquareIcon className="w-4 h-4" />
-              <span>New Project</span>
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className={`p-2.5 rounded-lg border transition-colors cursor-pointer ${surfaceClass}`}
-              aria-label="Toggle theme"
-            >
-              {isDarkMode ? (
-                <SunIcon className="w-4 h-4 text-amber-400" />
-              ) : (
-                <MoonIcon className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-        </header>
-
+      <div className="space-y-6">
         {error && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 flex items-center justify-between gap-4">
-            <p className="text-xs text-rose-300">{error}</p>
+          <div
+            role="alert"
+            className="rounded-[15px] border border-[#EF4444]/30 bg-[#EF4444]/10 p-4 flex items-center justify-between gap-4"
+          >
+            <p className="text-xs text-[var(--cx-status-error)]">{error}</p>
             <button
               type="button"
               onClick={loadDashboard}
-              className="px-3 py-1.5 rounded-lg bg-rose-500/20 text-rose-200 text-xs font-semibold cursor-pointer"
+              className="px-3 py-1.5 rounded-full bg-[#EF4444]/15 text-[var(--cx-status-error)] text-xs font-semibold cursor-pointer"
             >
               Retry
             </button>
           </div>
         )}
 
-        {/* Primary Grid: Collab Rooms + Recent Projects */}
+        {/* Primary Grid: Collab Rooms + Social / Invitations */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Collab Rooms */}
-          <section className={`lg:col-span-7 rounded-xl border p-5 ${surfaceClass}`}>
+          <Card className="lg:col-span-7">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <VideoCameraIcon className="w-4 h-4 text-[#2563EB]" />
-                <h2 className="text-sm font-semibold">Collab Rooms</h2>
+                <VideoCameraIcon className="w-4 h-4 text-[var(--cx-text-primary)]" />
+                <h2 className="text-sm font-semibold tracking-tight">Collab Rooms</h2>
               </div>
               <button
                 type="button"
                 onClick={() => navigate("/collab")}
-                className="text-xs text-[#2563EB] hover:underline font-medium cursor-pointer"
+                className="text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] underline underline-offset-4 cursor-pointer"
               >
                 Open Lobby →
               </button>
@@ -346,25 +278,24 @@ const MainDashboard = () => {
                 {[1, 2].map((n) => (
                   <div
                     key={n}
-                    className="h-14 rounded-lg bg-[#1C1C1F]/60 animate-pulse"
+                    className="h-14 rounded-[12px] bg-[var(--cx-bg-muted)] animate-pulse"
                   />
                 ))}
               </div>
             ) : rooms.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-[#232326] p-6 text-center space-y-2">
-                <p className={`text-xs ${subTextClass}`}>
+              <div className="rounded-[12px] border border-dashed border-[var(--cx-border-default)] p-6 text-center space-y-2.5">
+                <p className="text-xs text-[var(--cx-text-secondary)]">
                   {hasTeamSession && !isTeamAdmin
                     ? "No active Team Collab Rooms yet. Ask your Team Admin to create one."
                     : "No Collab Rooms yet. Start a real-time coding session with friends or teammates."}
                 </p>
                 {isTeamAdmin && (
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
                     onClick={() => navigate("/collab/create")}
-                    className="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold cursor-pointer"
                   >
                     Create Room
-                  </button>
+                  </Button>
                 )}
               </div>
             ) : (
@@ -372,24 +303,18 @@ const MainDashboard = () => {
                 {rooms.slice(0, 4).map((room) => (
                   <div
                     key={room._id}
-                    className="p-3 rounded-lg border border-[#232326] bg-[#0E0E10]/70 flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-[12px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium truncate">
                           {room.name}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            room.status === "active"
-                              ? "bg-emerald-500/15 text-emerald-400"
-                              : "bg-zinc-500/15 text-zinc-400"
-                          }`}
-                        >
+                        <Badge tone={room.status === "active" ? "lime" : "subtle"}>
                           {room.status}
-                        </span>
+                        </Badge>
                       </div>
-                      <p className={`text-[11px] ${subTextClass}`}>
+                      <p className="text-[11px] text-[var(--cx-text-muted)] mt-0.5">
                         {room.language} ·{" "}
                         {(room.participants || []).filter((p) => p.status === "active")
                           .length}{" "}
@@ -399,7 +324,7 @@ const MainDashboard = () => {
                     <button
                       type="button"
                       onClick={() => navigate(`/collab/${room._id}`)}
-                      className="px-3 py-1.5 rounded-lg bg-[#1C1C1F] hover:bg-[#2563EB] text-xs font-medium transition-colors cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] text-xs font-medium hover:bg-[var(--cx-cta-hover-bg)] transition-colors cursor-pointer"
                     >
                       Open
                     </button>
@@ -407,15 +332,14 @@ const MainDashboard = () => {
                 ))}
               </div>
             )}
-          </section>
+          </Card>
 
-          {/* Friends / Team Presence + Pending Invitations */}
-          <section className={`lg:col-span-5 rounded-xl border p-5 space-y-5 ${surfaceClass}`}>
+          <Card className="lg:col-span-5 space-y-5">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <UserGroupIcon className="w-4 h-4 text-[#2563EB]" />
-                  <h2 className="text-sm font-semibold">
+                  <UserGroupIcon className="w-4 h-4 text-[var(--cx-text-primary)]" />
+                  <h2 className="text-sm font-semibold tracking-tight">
                     {hasTeamSession ? "Team Activity" : "Friends & Connections"}
                   </h2>
                 </div>
@@ -423,7 +347,7 @@ const MainDashboard = () => {
                   <button
                     type="button"
                     onClick={() => navigate("/collab")}
-                    className="text-xs text-[#2563EB] hover:underline font-medium cursor-pointer"
+                    className="text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] underline underline-offset-4 cursor-pointer"
                   >
                     Manage Friends
                   </button>
@@ -432,20 +356,22 @@ const MainDashboard = () => {
 
               {hasTeamSession ? (
                 teamMembers.length === 0 ? (
-                  <p className={`text-xs ${subTextClass}`}>
+                  <p className="text-xs text-[var(--cx-text-secondary)]">
                     No team members loaded.
                   </p>
                 ) : (
-                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                  <div className="divide-y divide-[var(--cx-border-subtle)] max-h-40 overflow-y-auto">
                     {teamMembers.slice(0, 6).map((m) => (
                       <div
                         key={m._id || m.username}
-                        className="flex items-center justify-between text-xs py-1.5 border-b border-[#232326]/60 last:border-0"
+                        className="flex items-center justify-between text-xs py-2"
                       >
                         <span className="font-medium truncate">{m.username}</span>
                         <span
                           className={`text-[11px] ${
-                            m.isActive ? "text-emerald-400" : subTextClass
+                            m.isActive
+                              ? "text-[var(--cx-status-success)] font-medium"
+                              : "text-[var(--cx-text-muted)]"
                           }`}
                         >
                           {m.isActive ? "Active" : "Offline"}
@@ -455,36 +381,35 @@ const MainDashboard = () => {
                   </div>
                 )
               ) : friendsData.accepted.length === 0 ? (
-                <p className={`text-xs ${subTextClass}`}>
+                <p className="text-xs text-[var(--cx-text-secondary)]">
                   No accepted friends yet. Search and add friends in Collab Lobby.
                 </p>
               ) : (
-                <div className="space-y-2 max-h-40 overflow-y-auto">
+                <div className="divide-y divide-[var(--cx-border-subtle)] max-h-40 overflow-y-auto">
                   {friendsData.accepted.slice(0, 5).map((f) => (
                     <div
                       key={f.friendshipId}
-                      className="flex items-center justify-between text-xs py-1.5 border-b border-[#232326]/60 last:border-0"
+                      className="flex items-center justify-between text-xs py-2"
                     >
                       <span className="font-medium truncate">
                         {[f.peer?.firstName, f.peer?.lastName]
                           .filter(Boolean)
                           .join(" ") || f.peer?.emailId}
                       </span>
-                      <span className="text-[11px] text-emerald-400">Friend</span>
+                      <Badge tone="sage">Friend</Badge>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Pending Invitations & Friend Requests */}
-            <div className="pt-3 border-t border-[#232326]">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#71717A] mb-2.5">
+            <div className="pt-4 border-t border-[var(--cx-border-subtle)]">
+              <h3 className="text-[11px] font-mono uppercase tracking-wider text-[var(--cx-text-muted)] mb-2.5">
                 Pending Invitations
               </h3>
               {pendingInvites.length === 0 &&
               friendsData.incomingPending.length === 0 ? (
-                <p className={`text-xs ${subTextClass}`}>
+                <p className="text-xs text-[var(--cx-text-secondary)]">
                   No pending invitations.
                 </p>
               ) : (
@@ -492,7 +417,7 @@ const MainDashboard = () => {
                   {friendsData.incomingPending.map((req) => (
                     <div
                       key={req.friendshipId}
-                      className="p-2.5 rounded-lg bg-[#0E0E10] border border-[#232326] flex items-center justify-between gap-2 text-xs"
+                      className="p-2.5 rounded-[12px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] flex items-center justify-between gap-2 text-xs"
                     >
                       <span className="truncate">
                         Friend request from{" "}
@@ -506,7 +431,7 @@ const MainDashboard = () => {
                           onClick={() =>
                             handleRespondFriend(req.friendshipId, true)
                           }
-                          className="px-2 py-1 rounded bg-[#2563EB] text-white text-[11px] cursor-pointer"
+                          className="px-2.5 py-1 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] text-[11px] font-medium cursor-pointer"
                         >
                           Accept
                         </button>
@@ -515,7 +440,7 @@ const MainDashboard = () => {
                           onClick={() =>
                             handleRespondFriend(req.friendshipId, false)
                           }
-                          className="px-2 py-1 rounded bg-[#1C1C1F] text-[#A1A1AA] text-[11px] cursor-pointer"
+                          className="px-2.5 py-1 rounded-full border border-[var(--cx-border-default)] text-[var(--cx-text-secondary)] text-[11px] cursor-pointer"
                         >
                           Decline
                         </button>
@@ -525,7 +450,7 @@ const MainDashboard = () => {
                   {pendingInvites.map((inv) => (
                     <div
                       key={inv._id}
-                      className="p-2.5 rounded-lg bg-[#0E0E10] border border-[#232326] flex items-center justify-between gap-2 text-xs"
+                      className="p-2.5 rounded-[12px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] flex items-center justify-between gap-2 text-xs"
                     >
                       <span className="truncate">
                         Room invite:{" "}
@@ -535,14 +460,14 @@ const MainDashboard = () => {
                         <button
                           type="button"
                           onClick={() => handleRespondRoomInvite(inv._id, true)}
-                          className="px-2 py-1 rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-medium cursor-pointer"
+                          className="px-2.5 py-1 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] text-[11px] font-medium cursor-pointer"
                         >
                           Accept & View
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRespondRoomInvite(inv._id, false)}
-                          className="px-2 py-1 rounded bg-[#1C1C1F] text-[#A1A1AA] hover:text-[#F4F4F5] text-[11px] cursor-pointer"
+                          className="px-2.5 py-1 rounded-full border border-[var(--cx-border-default)] text-[var(--cx-text-secondary)] text-[11px] cursor-pointer"
                         >
                           Decline
                         </button>
@@ -552,23 +477,23 @@ const MainDashboard = () => {
                 </div>
               )}
             </div>
-          </section>
+          </Card>
         </div>
 
         {/* Recent Projects */}
-        <section className={`rounded-xl border p-5 ${surfaceClass}`}>
+        <Card>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold">Recent Projects</h2>
+            <h2 className="text-sm font-semibold tracking-tight">Recent Projects</h2>
             <button
               type="button"
               onClick={() => navigate("/create-project")}
-              className="text-xs text-[#2563EB] hover:underline font-medium cursor-pointer"
+              className="text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] underline underline-offset-4 cursor-pointer"
             >
               Create Project →
             </button>
           </div>
           {projects.length === 0 ? (
-            <p className={`text-xs ${subTextClass}`}>
+            <p className="text-xs text-[var(--cx-text-secondary)]">
               No persistent projects yet. Create a project to save code and AI reviews.
             </p>
           ) : (
@@ -578,61 +503,96 @@ const MainDashboard = () => {
                   key={proj._id}
                   type="button"
                   onClick={() => navigate(`/project/${proj._id}`)}
-                  className="text-left p-3.5 rounded-lg border border-[#232326] bg-[#0E0E10]/70 hover:border-[#323236] transition-colors cursor-pointer"
+                  className="text-left p-3.5 rounded-[12px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] hover:border-[var(--cx-border-strong)] transition-colors cursor-pointer"
                 >
                   <div className="text-sm font-medium truncate">{proj.name}</div>
-                  <div className={`text-[11px] mt-1 ${subTextClass}`}>
+                  <div className="text-[11px] mt-1 text-[var(--cx-text-muted)]">
                     {proj.ownerType === "individual" ? "Personal" : proj.teamName}
                   </div>
                 </button>
               ))}
             </div>
           )}
-        </section>
+        </Card>
 
-        {/* Learning & Competition Shortcuts (Study, Arena) */}
-        <section aria-label="Workspace Shortcuts">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {SHORTCUT_CONTAINERS.map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.key}
-                  className={`rounded-xl border p-5 flex flex-col justify-between transition-colors ${surfaceClass} hover:border-[#323236]`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-lg bg-[#1C1C1F] border border-[#232326] flex items-center justify-center">
-                        <Icon className="w-5 h-5 text-[#2563EB]" />
+        {/* Learning & Competition Shortcuts (Loopsii Quick-Start Strip) */}
+        <section
+          aria-label="Workspace Shortcuts"
+          className="rounded-[16px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] p-5"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div className="lg:col-span-3 flex flex-col justify-between p-2">
+              <div className="space-y-1">
+                <h2 className="text-lg font-semibold tracking-tight">
+                  Welcome to CodeX
+                </h2>
+                <p className="text-xs text-[var(--cx-text-secondary)]">
+                  Jump into structured DSA practice or live Arena contests.
+                </p>
+              </div>
+              <span className="text-[11px] font-mono text-[var(--cx-text-muted)] mt-4">
+                Workspaces · 2/2
+              </span>
+            </div>
+
+            <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {SHORTCUT_CONTAINERS.map((card) => {
+                const Icon = card.icon;
+                return (
+                  <div
+                    key={card.key}
+                    className="rounded-[14px] p-4 border border-[var(--cx-border-subtle)] flex flex-col justify-between gap-4 text-black transition-transform duration-200 hover:-translate-y-0.5"
+                    style={{
+                      backgroundColor:
+                        card.key === "study"
+                          ? "var(--cx-accent-sky-soft)"
+                          : "var(--cx-bg-elevated)",
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className={card.key === "study" ? "text-black" : "text-[var(--cx-text-primary)]"}>
+                        <h3 className="text-base font-medium tracking-[-0.02em]">
+                          {card.title}
+                        </h3>
+                        <p className={`text-xs mt-1 ${card.key === "study" ? "text-black/70" : "text-[var(--cx-text-secondary)]"}`}>
+                          {card.description}
+                        </p>
                       </div>
-                      <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full border border-[#232326] text-[#A1A1AA]">
+                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/85 text-black border border-black/10 flex-shrink-0">
                         {card.badge}
                       </span>
                     </div>
-                    <h3 className="text-base font-semibold tracking-tight">
-                      {card.title}
-                    </h3>
-                    <p className="text-xs text-[#2563EB] mt-0.5">{card.subtitle}</p>
-                    <p className={`text-xs leading-relaxed mt-2 ${subTextClass}`}>
-                      {card.description}
-                    </p>
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => navigate(card.route)}
-                    className="mt-5 w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#1C1C1F] hover:bg-[#2563EB] text-[#F4F4F5] text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    <span>{card.cta}</span>
-                    <ArrowRightIcon className="w-4 h-4" />
-                  </button>
-                </div>
-              );
-            })}
+                    <div className="flex items-center justify-between pt-2">
+                      <div className="w-8 h-8 rounded-full bg-white/80 flex items-center justify-center text-black">
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate(card.route)}
+                        className="px-4 py-1.5 rounded-full bg-[var(--cx-accent-lime)] text-black hover:brightness-95 text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <span>{card.cta}</span>
+                        <ArrowRightIcon className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+
+      {hasTeamSession && user?.teamName && (
+        <TeamInvitationsModal
+          teamName={user.teamName}
+          isOpen={inviteModalOpen}
+          onClose={() => setInviteModalOpen(false)}
+          isDarkMode={isDarkMode}
+        />
+      )}
+    </AppShell>
   );
 };
 

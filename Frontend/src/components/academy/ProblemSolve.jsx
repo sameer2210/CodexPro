@@ -296,7 +296,7 @@ const ProblemPage = () => {
           <NavLink to="/" className="hover:opacity-80 transition-opacity">
             <div className="flex items-center space-x-2">
               <img src="/logo.png" alt="CodeX" className="h-8 object-contain" />
-              <h1 className="text-xl font-bold text-white bg-gradient-to-r from-orange-400 to-orange-600 bg-clip-text text-transparent">
+              <h1 className="text-xl font-bold text-white tracking-tight">
                 CodeX
               </h1>
             </div>
@@ -336,7 +336,7 @@ const ProblemPage = () => {
             onClick={() => setShowSettings(!showSettings)}
             className={`p-2 rounded-lg transition-colors duration-200 ${
               showSettings
-                ? "bg-orange-500/20 text-orange-400"
+                ? "bg-[var(--cx-accent-lime)] text-[#0E0E10]"
                 : "text-gray-400 hover:text-white hover:bg-gray-800"
             }`}
             aria-label="Settings"

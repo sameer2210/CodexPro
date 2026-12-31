@@ -20,6 +20,10 @@ import axiosClient from "../../utils/axiosClient";
 import { useNavigate } from "react-router-dom";
 import { NavLink } from "react-router-dom";
 import Success from "../contest/Success";
+import AppShell from "../layout/AppShell";
+import Badge from "../ui/Badge";
+import Button from "../ui/Button";
+import Card from "../ui/Card";
 
 const Premium = () => {
   const [isLoading, setIsLoading] = useState(null);
@@ -347,145 +351,168 @@ const Premium = () => {
     );
   }
 
-  // Original Premium Plans UI
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
-      <div className="container mx-auto px-4 py-16">
-        <NavLink to="/">
-          <button className="absolute top-6 left-6 hover:text-orange-400 flex items-center text-gray-400 htransition-colors">
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Home
-          </button>
-        </NavLink>
-        <div className="text-center mb-16">
-          <h1 className="text-5xl md:text-7xl font-bold mb-6 text-white">
-            Choose Your Plan
-          </h1>
-          <p className="text-xl text-slate-300 max-w-2xl mx-auto">
-            Unlock AI-powered coding, interview prep, and mentorship.
-          </p>
-        </div>
+  const planSurfaceByIndex = [
+    {
+      iconBg: "bg-[var(--cx-accent-sky-soft)] text-[#0E0E10]",
+      badgeVariant: "sky",
+    },
+    {
+      iconBg: "bg-[var(--cx-accent-lime)] text-[#0E0E10]",
+      badgeVariant: "lime",
+    },
+    {
+      iconBg: "bg-[var(--cx-accent-amber)] text-[#0E0E10]",
+      badgeVariant: "amber",
+    },
+  ];
 
+  return (
+    <AppShell
+      eyebrow="Membership"
+      title="Choose Your Plan"
+      subtitle="Unlock AI-powered coding, interview prep, and mentorship."
+      maxWidthClass="max-w-6xl"
+      actions={
+        <NavLink to="/">
+          <Button variant="secondary" size="sm">
+            <ArrowLeft className="w-4 h-4 mr-1.5" />
+            Back to Home
+          </Button>
+        </NavLink>
+      }
+    >
+      <div className="space-y-8">
         {user?.isPremium && (
-          <div className="mb-12">
-            <div className="max-w-2xl mx-auto bg-slate-800/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-8 text-center">
-              <h2 className="text-3xl font-bold mb-4">
-                You are a Premium User!
-              </h2>
-              <p className="text-slate-300 mb-6">
-                You can now purchase more tokens to continue using our AI
-                features.
-              </p>
-              <button
-                onClick={handleBuyTokens}
-                disabled={isLoading === "buy_tokens" || !razorpayLoaded}
-                className={`w-full py-4 rounded-xl font-semibold transition-all duration-300 flex items-center justify-center gap-2 group/btn bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white shadow-lg shadow-green-500/25 ${
-                  isLoading === "buy_tokens" || !razorpayLoaded
-                    ? "opacity-50 cursor-not-allowed"
-                    : ""
-                }`}
-              >
-                {isLoading === "buy_tokens" ? (
-                  <>
-                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  <>
-                    Buy More Tokens
-                    <ArrowRight className="w-5 h-5 transform group-hover/btn:translate-x-1 transition-transform" />
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
+          <Card variant="sky" className="max-w-2xl mx-auto p-6 sm:p-8 text-center">
+            <Badge variant="lime" className="mb-3">
+              Active Premium Member
+            </Badge>
+            <h2 className="text-2xl font-bold text-[var(--cx-text-primary)] mb-2">
+              You are a Premium User!
+            </h2>
+            <p className="text-sm text-[var(--cx-text-secondary)] mb-6">
+              You can now purchase more tokens to continue using our AI
+              features.
+            </p>
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={handleBuyTokens}
+              disabled={isLoading === "buy_tokens" || !razorpayLoaded}
+              className="w-full"
+            >
+              {isLoading === "buy_tokens" ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin mr-2" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  Buy More Tokens
+                  <ArrowRight className="w-4 h-4 ml-2" />
+                </>
+              )}
+            </Button>
+          </Card>
         )}
 
-        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {plans.map((plan) => (
-            <div
-              key={plan.id}
-              className={`relative group transition-all duration-500 transform hover:scale-105 ${
-                plan.popular ? "md:-translate-y-4" : ""
-              }`}
-              onMouseEnter={() => setHoveredPlan(plan.id)}
-              onMouseLeave={() => setHoveredPlan(null)}
-            >
-              {plan.popular && (
-                <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 z-10">
-                  <div className="bg-gradient-to-r from-orange-500 to-red-500 text-white px-4 py-2 rounded-full text-sm font-semibold flex items-center gap-2">
-                    <Star className="w-4 h-4" />
-                    Most Popular
-                  </div>
-                </div>
-              )}
+        <div className="grid md:grid-cols-3 gap-6">
+          {plans.map((plan, index) => {
+            const tone = planSurfaceByIndex[index % planSurfaceByIndex.length];
+            const isHovered = hoveredPlan === plan.id;
+            return (
               <div
-                className={`relative bg-slate-800/50 backdrop-blur-xl border border-slate-700/50 rounded-2xl p-8 h-full transition-all duration-500 ${
-                  hoveredPlan === plan.id
-                    ? "border-orange-500/50 shadow-2xl shadow-orange-500/20"
-                    : ""
-                }`}
+                key={plan.id}
+                className="relative"
+                onMouseEnter={() => setHoveredPlan(plan.id)}
+                onMouseLeave={() => setHoveredPlan(null)}
               >
-                <div
-                  className={`inline-flex items-center justify-center w-16 h-16 rounded-xl bg-gradient-to-br ${plan.color} mb-6`}
-                >
-                  {plan.icon}
-                </div>
-                <h3 className="text-2xl font-bold mb-2">{plan.name}</h3>
-                <div className="mb-8">
-                  <div className="flex items-end gap-2 mb-2">
-                    <span className="text-4xl font-bold">₹{plan.price}</span>
-                    <span className="text-slate-400 text-lg">/month</span>
+                {plan.popular && (
+                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10">
+                    <Badge variant="lime" className="inline-flex items-center gap-1.5 shadow-sm">
+                      <Star className="w-3.5 h-3.5" />
+                      Most Popular
+                    </Badge>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-slate-400 line-through">
-                      ₹{plan.originalPrice}
-                    </span>
-                    <span className="bg-green-500/20 text-green-400 px-2 py-1 rounded-full text-sm">
-                      Save{" "}
-                      {Math.round((1 - plan.price / plan.originalPrice) * 100)}%
-                    </span>
-                  </div>
-                </div>
-                <ul className="space-y-3 mb-8">
-                  {plan.features.map((feature, idx) => (
-                    <li key={idx} className="flex items-start gap-3">
-                      <Check className="w-5 h-5 text-green-400 mt-0.5 flex-shrink-0" />
-                      <span className="text-slate-300">{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  onClick={() => handlePlanSelect(plan.id)}
-                  disabled={isLoading === plan.id || !razorpayLoaded}
-                  className={`w-full py-4 rounded-xl font-semibold transition-all duration-300 flex items-center justify-center gap-2 group/btn ${
+                )}
+                <Card
+                  className={`p-6 sm:p-8 h-full flex flex-col justify-between transition-all duration-200 ${
                     plan.popular
-                      ? "bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white shadow-lg shadow-orange-500/25"
-                      : "bg-slate-700 hover:bg-slate-600 text-white"
-                  } ${
-                    isLoading === plan.id || !razorpayLoaded
-                      ? "opacity-50 cursor-not-allowed"
+                      ? "border-[var(--cx-border-strong)] bg-[var(--cx-bg-canvas)] shadow-[var(--cx-shadow-md)]"
                       : ""
+                  } ${
+                    isHovered ? "-translate-y-0.5 shadow-[var(--cx-shadow-md)]" : ""
                   }`}
                 >
-                  {isLoading === plan.id ? (
-                    <>
-                      <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      Choose {plan.name}
-                      <ArrowRight className="w-5 h-5 transform group-hover/btn:translate-x-1 transition-transform" />
-                    </>
-                  )}
-                </button>
+                  <div>
+                    <div
+                      className={`inline-flex items-center justify-center w-12 h-12 rounded-[14px] ${tone.iconBg} mb-5`}
+                    >
+                      {plan.icon}
+                    </div>
+                    <h3 className="text-xl font-bold text-[var(--cx-text-primary)] mb-2">
+                      {plan.name}
+                    </h3>
+                    <div className="mb-6">
+                      <div className="flex items-end gap-1.5 mb-2">
+                        <span className="text-3xl sm:text-4xl font-bold text-[var(--cx-text-primary)] tabular-nums">
+                          ₹{plan.price}
+                        </span>
+                        <span className="text-[var(--cx-text-muted)] text-sm pb-1">
+                          /month
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm text-[var(--cx-text-muted)] line-through tabular-nums">
+                          ₹{plan.originalPrice}
+                        </span>
+                        <Badge variant={tone.badgeVariant}>
+                          Save{" "}
+                          {Math.round(
+                            (1 - plan.price / plan.originalPrice) * 100,
+                          )}
+                          %
+                        </Badge>
+                      </div>
+                    </div>
+                    <ul className="space-y-2.5 mb-8">
+                      {plan.features.map((feature, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5 text-sm">
+                          <Check className="w-4 h-4 text-[var(--cx-status-success)] mt-0.5 flex-shrink-0" />
+                          <span className="text-[var(--cx-text-secondary)]">
+                            {feature}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Button
+                    variant={plan.popular ? "primary" : "secondary"}
+                    size="lg"
+                    onClick={() => handlePlanSelect(plan.id)}
+                    disabled={isLoading === plan.id || !razorpayLoaded}
+                    className="w-full"
+                  >
+                    {isLoading === plan.id ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin mr-2" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        Choose {plan.name}
+                        <ArrowRight className="w-4 h-4 ml-2" />
+                      </>
+                    )}
+                  </Button>
+                </Card>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 };
 

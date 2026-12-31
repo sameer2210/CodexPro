@@ -1,0 +1,472 @@
+{
+  "entryUrl": "https://codex-pro.loopsii.com/",
+  "title": "Home — Loopsii",
+  "screenshots": [
+    "01_dashboard_1440.png",
+    "02_sidebar_collapsed_1440.png",
+    "route_home_1440.png",
+    "route_activity_1440.png",
+    "route_tasks_1440.png",
+    "route_projects_1440.png",
+    "route_clients_1440.png",
+    "route_recordings_1440.png",
+    "route_documents_1440.png",
+    "route_subscribe_1440.png",
+    "modal_invite.png",
+    "dashboard_1280.png",
+    "dashboard_768.png",
+    "dashboard_390.png"
+  ],
+  "navItems": [],
+  "styles": {
+    "body": {
+      "bg": "rgba(0, 0, 0, 0)",
+      "color": "rgb(0, 0, 0)",
+      "fontFamily": "Saans, ui-sans-serif, system-ui, -apple-system, sans-serif",
+      "fontSize": "16px"
+    },
+    "sidebar": {
+      "width": 210,
+      "bg": "rgb(239, 239, 239)",
+      "borderRight": "0px solid rgb(0, 0, 0)",
+      "position": "relative"
+    },
+    "header": {
+      "height": 66,
+      "bg": "rgba(0, 0, 0, 0)",
+      "borderBottom": "0px solid rgb(0, 0, 0)"
+    },
+    "main": {
+      "bg": "rgba(0, 0, 0, 0)",
+      "padding": "0px 32px 32px"
+    },
+    "h1": {
+      "text": "Winding down, Sameer",
+      "fontSize": "36px",
+      "fontWeight": "600",
+      "letterSpacing": "normal",
+      "lineHeight": "40px"
+    },
+    "navLinks": [
+      {
+        "tag": "A",
+        "text": "Loopsii — home",
+        "href": "/",
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "borderRadius": "6px",
+        "padding": "0px",
+        "height": 25
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Collapse sidebar",
+        "href": null,
+        "ariaLabel": "Collapse sidebar",
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px",
+        "height": 34
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Search ⌘K",
+        "href": null,
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 7px",
+        "height": 34
+      },
+      {
+        "tag": "A",
+        "text": "Home",
+        "href": "/",
+        "ariaLabel": null,
+        "bg": "rgb(226, 226, 226)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 8px",
+        "height": 34
+      },
+      {
+        "tag": "A",
+        "text": "Activity",
+        "href": "/activity",
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 8px",
+        "height": 34
+      },
+      {
+        "tag": "A",
+        "text": "Tasks",
+        "href": "/tasks",
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 8px",
+        "height": 34
+      },
+      {
+        "tag": "A",
+        "text": "Projects",
+        "href": "/projects",
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 8px",
+        "height": 34
+      },
+      {
+        "tag": "A",
+        "text": "Clients",
+        "href": "/clients",
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 8px",
+        "height": 34
+      },
+      {
+        "tag": "A",
+        "text": "Recordings",
+        "href": "/recordings",
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 8px",
+        "height": 34
+      },
+      {
+        "tag": "A",
+        "text": "Documents",
+        "href": "/documents",
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "14px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 8px",
+        "height": 34
+      },
+      {
+        "tag": "A",
+        "text": "Subscribe",
+        "href": "/subscribe",
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(61, 61, 61)",
+        "fontSize": "14px",
+        "fontWeight": "500",
+        "borderRadius": "2.44032e+07px",
+        "padding": "0px 16px",
+        "height": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Invite your team Invite people to your workspace a",
+        "href": null,
+        "ariaLabel": null,
+        "bg": "rgb(255, 255, 255)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "12px",
+        "height": 118
+      },
+      {
+        "tag": "BUTTON",
+        "text": "",
+        "href": null,
+        "ariaLabel": "Dismiss",
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "borderRadius": "2.44032e+07px",
+        "padding": "0px",
+        "height": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "SK  New updates available Sameer Khan",
+        "href": null,
+        "ariaLabel": null,
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px 8px",
+        "height": 34
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Notifications",
+        "href": null,
+        "ariaLabel": "Notifications",
+        "bg": "rgba(0, 0, 0, 0)",
+        "color": "rgb(0, 0, 0)",
+        "fontSize": "16px",
+        "fontWeight": "400",
+        "borderRadius": "8px",
+        "padding": "0px",
+        "height": 34
+      }
+    ],
+    "cards": [
+      {
+        "className": "sidebar-logo relative block shrink-0 rounded-md text-label-primary focus-visible:outline-none focus-",
+        "w": 81,
+        "h": 25,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "6px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "nav-link absolute right-8 top-12 flex h-34 w-32 items-center justify-center rounded-lg max-md:hidden",
+        "w": 32,
+        "h": 34,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "search-trigger relative flex h-34 w-full items-center justify-between rounded-lg border border-hairl",
+        "w": 194,
+        "h": 34,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0.727273px solid rgb(231, 231, 231)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "nav-link relative flex h-34 items-center rounded-lg px-8 text-note font-normal active",
+        "w": 194,
+        "h": 34,
+        "bg": "rgb(226, 226, 226)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "nav-link relative flex h-34 items-center rounded-lg px-8 text-note font-normal",
+        "w": 194,
+        "h": 34,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "nav-link relative flex h-34 items-center rounded-lg px-8 text-note font-normal",
+        "w": 194,
+        "h": 34,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "nav-link relative flex h-34 items-center rounded-lg px-8 text-note font-normal",
+        "w": 194,
+        "h": 34,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "nav-link relative flex h-34 items-center rounded-lg px-8 text-note font-normal",
+        "w": 194,
+        "h": 34,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "nav-link relative flex h-34 items-center rounded-lg px-8 text-note font-normal",
+        "w": 194,
+        "h": 34,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "nav-link relative flex h-34 items-center rounded-lg px-8 text-note font-normal",
+        "w": 194,
+        "h": 34,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "flex w-194 flex-col gap-8 rounded-lg bg-surface p-12",
+        "w": 194,
+        "h": 98,
+        "bg": "rgb(255, 255, 255)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "inline-flex cursor-pointer items-center justify-center transition-colors focus-visible:outline-none ",
+        "w": 170,
+        "h": 28,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0.727273px solid rgb(231, 231, 231)",
+        "borderRadius": "2.44032e+07px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "flex w-full cursor-pointer flex-col gap-8 rounded-lg bg-surface p-12 text-left transition-colors hov",
+        "w": 194,
+        "h": 118,
+        "bg": "rgb(255, 255, 255)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "8px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "group/badge flex size-28 cursor-pointer items-center justify-center rounded-full focus-visible:outli",
+        "w": 28,
+        "h": 28,
+        "bg": "rgba(0, 0, 0, 0)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "2.44032e+07px",
+        "boxShadow": "none"
+      },
+      {
+        "className": "flex size-20 items-center justify-center rounded-full border border-hairline bg-surface text-label-t",
+        "w": 20,
+        "h": 20,
+        "bg": "rgb(255, 255, 255)",
+        "border": "0.727273px solid rgb(231, 231, 231)",
+        "borderRadius": "2.44032e+07px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.25) 0px 0px 19px 0px"
+      }
+    ],
+    "collapsedSidebarWidth": 48
+  },
+  "modalsTested": [
+    {
+      "trigger": "Invite",
+      "screenshot": "modal_invite.png",
+      "dialog": {
+        "w": 980,
+        "h": 698,
+        "bg": "rgb(239, 239, 239)",
+        "border": "0px solid rgb(0, 0, 0)",
+        "borderRadius": "16px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 4px 10px 0px",
+        "padding": "0px",
+        "transition": "all"
+      },
+      "overlays": []
+    }
+  ],
+  "routesVisited": [
+    {
+      "route": "/",
+      "url": "https://codex-pro.loopsii.com/",
+      "title": "Home — Loopsii",
+      "screenshot": "route_home_1440.png"
+    },
+    {
+      "route": "/activity",
+      "url": "https://codex-pro.loopsii.com/activity",
+      "title": "Activity — Loopsii",
+      "screenshot": "route_activity_1440.png"
+    },
+    {
+      "route": "/tasks",
+      "url": "https://codex-pro.loopsii.com/tasks",
+      "title": "Tasks — Loopsii",
+      "screenshot": "route_tasks_1440.png"
+    },
+    {
+      "route": "/projects",
+      "url": "https://codex-pro.loopsii.com/projects",
+      "title": "Projects — Loopsii",
+      "screenshot": "route_projects_1440.png"
+    },
+    {
+      "route": "/clients",
+      "url": "https://codex-pro.loopsii.com/clients",
+      "title": "Clients — Loopsii",
+      "screenshot": "route_clients_1440.png"
+    },
+    {
+      "route": "/recordings",
+      "url": "https://codex-pro.loopsii.com/recordings",
+      "title": "Recordings — Loopsii",
+      "screenshot": "route_recordings_1440.png"
+    },
+    {
+      "route": "/documents",
+      "url": "https://codex-pro.loopsii.com/documents",
+      "title": "Documents — Loopsii",
+      "screenshot": "route_documents_1440.png"
+    },
+    {
+      "route": "/subscribe",
+      "url": "https://app.loopsii.com/subscribe",
+      "title": "Subscription — Loopsii",
+      "screenshot": "route_subscribe_1440.png"
+    }
+  ],
+  "errors": [],
+  "actionButtons": [
+    {
+      "text": "Invite your team Invite people to your workspace and collabo",
+      "aria": ""
+    },
+    {
+      "text": "SK  New updates available Sameer Khan",
+      "aria": ""
+    },
+    {
+      "text": "Notifications",
+      "aria": "Notifications"
+    },
+    {
+      "text": "New",
+      "aria": ""
+    }
+  ]
+}

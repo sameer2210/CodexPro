@@ -124,30 +124,7 @@ const Settings = () => {
     : `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name || "User")}&background=random`;
 
   return (
-    <div
-      className={`min-h-screen font-sans transition-colors duration-500 relative flex ${
-        isDarkMode
-          ? "bg-[#0B0E11] text-[#E6E8E5]"
-          : "bg-[#E6E8E5] text-[#0B0E11]"
-      }`}
-    >
-      {/* Background Effects (Matching Dashboard) */}
-      <div
-        className="fixed inset-0 pointer-events-none opacity-[0.03] z-[1]"
-        style={{
-          backgroundImage:
-            'url("/noise.svg")',
-        }}
-      />
-      <div
-        className={`fixed inset-0 pointer-events-none z-[1] ${isDarkMode ? "opacity-[0.02]" : "opacity-[0.01]"}`}
-        style={{
-          backgroundImage: isDarkMode
-            ? "linear-gradient(#E6E8E5 1px, transparent 1px), linear-gradient(90deg, #E6E8E5 1px, transparent 1px)"
-            : "linear-gradient(#0B0E11 1px, transparent 1px), linear-gradient(90deg, #0B0E11 1px, transparent 1px)",
-          backgroundSize: "100px 100px",
-        }}
-      />
+    <div className="min-h-screen font-sans bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] transition-colors duration-200 relative flex">
 
       {/* Mobile Sidebar */}
       <div
@@ -236,26 +213,14 @@ const Settings = () => {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-4 px-5 py-4 rounded-2xl transition-all whitespace-nowrap text-sm font-bold tracking-wide relative overflow-hidden group flex-shrink-0 min-w-max ${
+                    className={`flex items-center gap-3 px-4 py-3 rounded-full transition-colors whitespace-nowrap text-sm font-medium relative flex-shrink-0 min-w-max cursor-pointer ${
                       isActive
-                        ? isDarkMode
-                          ? "bg-white/10 text-[#17E1FF]"
-                          : "bg-white/95 text-[#17E1FF] shadow-lg"
-                        : isDarkMode
-                          ? "text-[#E6E8E5]/40 hover:text-[#E6E8E5] hover:bg-white/5"
-                          : "text-[#0B0E11]/80 hover:text-[#0B0E11] hover:bg-white/40"
+                        ? "bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)]"
+                        : "text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-bg-muted)]"
                     }`}
                   >
-                    <tab.icon
-                      className={`w-5 h-5 ${isActive ? "text-[#17E1FF]" : ""}`}
-                    />
+                    <tab.icon className="w-5 h-5" />
                     {tab.label}
-                    {isActive && (
-                      <motion.div
-                        layoutId="activeSettingTab"
-                        className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-[#17E1FF] rounded-r-full"
-                      />
-                    )}
                   </button>
                 );
               })}

@@ -173,7 +173,7 @@ const ArenaDashboard = () => {
   const serverNow = nowTick + serverOffsetMs;
 
   return (
-    <div className="min-h-screen flex bg-[#1A1A1A] text-white">
+    <div className="min-h-screen flex bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] transition-colors">
       <div className="hidden lg:block fixed inset-y-0 left-0 z-40">
         <Sidebar isCollapsed={true} />
       </div>
@@ -181,16 +181,16 @@ const ArenaDashboard = () => {
       <main className="flex-1 lg:ml-20 p-4 sm:p-6 lg:p-8 min-w-0">
         <div className="max-w-[1440px] mx-auto space-y-6">
           {/* Compact Arena Header */}
-          <header className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-white/10">
+          <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--cx-border-subtle)]">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[#FFA116]/15 border border-[#FFA116]/30 flex items-center justify-center text-[#FFA116]">
+              <div className="w-9 h-9 rounded-full bg-[var(--cx-accent-amber)] text-black flex items-center justify-center">
                 <Trophy className="w-4 h-4" />
               </div>
               <div>
-                <h1 className="text-xl font-bold tracking-tight text-white">
+                <h1 className="text-xl font-medium tracking-tight text-[var(--cx-text-primary)]">
                   Arena
                 </h1>
-                <p className="text-xs text-white/55">
+                <p className="text-xs text-[var(--cx-text-secondary)]">
                   {hasTeamSession
                     ? "Team Arena · Contests & Practice"
                     : "Individual Arena · Contests & Practice"}
@@ -198,7 +198,7 @@ const ArenaDashboard = () => {
               </div>
             </div>
 
-            <span className="px-3 py-1 rounded-full bg-[#262626] border border-white/10 text-xs font-medium text-white/80">
+            <span className="px-3 py-1 rounded-full bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs font-medium text-[var(--cx-text-primary)]">
               {hasTeamSession ? "Team Mode" : "Individual Mode"}
             </span>
           </header>

@@ -62,7 +62,9 @@ const Button = ({
       className={`group relative inline-flex items-center justify-center rounded-full font-medium tracking-tight transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cx-border-strong)] ${sizeClasses} ${variantClasses} ${className}`}
       {...props}
     >
-      <span>{isLoading ? "Processing..." : children || "Confirm Access"}</span>
+      <span className="inline-flex items-center">
+        {isLoading ? "Processing..." : children || "Confirm Access"}
+      </span>
       {!isLoading && (
         <ChevronRight
           size={16}

@@ -741,7 +741,7 @@ const CollabRoom = ({ roomId: roomIdProp = null, embedded = false } = {}) => {
             <button
               type="button"
               onClick={handleOpenInvite}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--cx-accent-lime)] hover:brightness-95 text-[#0E0E10] text-xs font-semibold cursor-pointer transition-all"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Invite</span>

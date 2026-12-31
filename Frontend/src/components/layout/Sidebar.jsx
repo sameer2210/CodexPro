@@ -1,6 +1,7 @@
 import {
   ArrowRightOnRectangleIcon,
   AcademicCapIcon,
+  BellIcon,
   BoltIcon,
   ChatBubbleLeftRightIcon,
   CodeBracketIcon,
@@ -14,6 +15,7 @@ import {
   TrophyIcon,
   UserGroupIcon,
   UserIcon,
+  VideoCameraIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { motion } from "framer-motion";
@@ -88,6 +90,7 @@ const Sidebar = ({
         { name: "Dashboard", path: "/dashboard", icon: Squares2X2Icon },
         { name: "Chat", path: "/chat", icon: ChatBubbleLeftRightIcon },
         { name: "Collab", path: "/collab", icon: UserGroupIcon },
+        { name: "Meetings", path: "/meeting", icon: VideoCameraIcon },
         { name: "Create Project", path: "/create-project", icon: PlusCircleIcon },
         { name: "Team", path: "/team", icon: UserGroupIcon },
         { name: "Activity", path: "/activity", icon: BoltIcon },
@@ -112,6 +115,7 @@ const Sidebar = ({
     {
       label: "Account",
       items: [
+        { name: "Notifications", path: "/notifications", icon: BellIcon },
         { name: "Premium", path: "/premium", icon: SparklesIcon },
         { name: "Profile", path: "/profile", icon: UserIcon },
         { name: "Admin", path: "/admin", icon: ShieldCheckIcon },
@@ -127,16 +131,16 @@ const Sidebar = ({
   const isCollapsedView = !isMobile && isCollapsed;
   const navLinkClass = (isActive) => {
     const base =
-      "group/item relative flex items-center rounded-full transition-colors duration-200";
-    const layout = isCollapsedView ? "justify-center p-1" : "gap-3 px-4 py-3";
+      "group/item relative flex items-center rounded-[8px] transition-colors duration-150";
+    const layout = isCollapsedView ? "justify-center p-1.5" : "gap-2.5 px-2.5 py-2";
     const state = isActive
-      ? "bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] font-semibold"
-      : "text-[var(--cx-text-secondary)] hover:bg-[var(--cx-bg-muted)] hover:text-[var(--cx-text-primary)]";
+      ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)] font-medium"
+      : "text-[var(--cx-text-secondary)] hover:bg-[var(--cx-hover-bg)] hover:text-[var(--cx-text-primary)]";
     return `${base} ${layout} ${state}`;
   };
 
   const iconShellClass = isCollapsedView
-    ? "flex items-center justify-center w-10 h-9.5 p-2 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] group-hover/item:border-[var(--cx-border-default)]"
+    ? "flex items-center justify-center w-8 h-8 rounded-[8px]"
     : "flex items-center justify-center";
 
   return (
@@ -146,11 +150,11 @@ const Sidebar = ({
         width: sidebarWidth,
         x: isMobile ? (isOpen ? 0 : -expandedWidth - 32) : 0,
       }}
-      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       onMouseEnter={handleHoverExpand}
       onMouseLeave={handleHoverCollapse}
       aria-hidden={isMobile && !isOpen}
-      className={`fixed left-0 top-0 h-screen z-50 group flex flex-col overflow-hidden bg-[var(--cx-bg-surface)] border-r border-[var(--cx-border-subtle)] ${!isMobile && !isCollapsed ? "shadow-[var(--cx-shadow-float)]" : ""} ${isMobile && !isOpen ? "pointer-events-none" : ""}`}
+      className={`fixed left-0 top-0 h-screen z-50 group flex flex-col overflow-hidden bg-[var(--cx-bg-shell)] ${isMobile && !isOpen ? "pointer-events-none" : ""}`}
     >
 
       <div
@@ -290,12 +294,8 @@ const Sidebar = ({
           <button
             type="button"
             onClick={() => handleLogout("/")}
-            className={`group/item relative w-full flex items-center rounded-full transition-all ${
-              isCollapsedView ? "justify-center p-1" : "gap-3 px-4 py-3.5"
-            } ${
-              isDarkMode
-                ? "text-[#E6E8E5]/50 hover:bg-red-500/10 hover:text-red-400"
-                : "text-[#0B0E11]/70 hover:bg-red-500/10 hover:text-red-500"
+            className={`group/item relative w-full flex items-center rounded-full transition-colors cursor-pointer text-[var(--cx-text-secondary)] hover:bg-red-500/10 hover:text-[var(--cx-status-error)] ${
+              isCollapsedView ? "justify-center p-1" : "gap-3 px-4 py-3"
             }`}
             title={isCollapsedView ? "Logout" : undefined}
           >

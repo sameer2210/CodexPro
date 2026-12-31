@@ -46,6 +46,7 @@ vi.mock("../ui/LoadingSpinner", () => ({
 vi.mock("../../utils/socket", () => ({ getSocket: () => null }));
 vi.mock("react-redux", () => ({
   useSelector: (sel) => sel({ auth: { user: { username: "teamuser" } } }),
+  useDispatch: () => vi.fn(),
 }));
 
 import DashboardPage from "./DashboardPage";

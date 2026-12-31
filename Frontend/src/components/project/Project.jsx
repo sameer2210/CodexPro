@@ -432,38 +432,7 @@ const Project = () => {
   };
 
   return (
-    <div
-      className={`min-h-screen font-sans transition-colors duration-500 relative ${
-        isDarkMode
-          ? "bg-[#0B0E11] text-[#E6E8E5]"
-          : "bg-[#E6E8E5] text-[#0B0E11]"
-      }`}
-    >
-      {/* Noise Texture Overlay */}
-      <div
-        className="fixed inset-0 pointer-events-none opacity-[0.03] z-[1]"
-        style={{
-          backgroundImage:
-            'url("/noise.svg")',
-        }}
-      />
-
-      {/* Subtle Grid Background */}
-      <div
-        className={`fixed inset-0 pointer-events-none opacity-[0.02] z-[1] ${
-          isDarkMode ? "opacity-[0.02]" : "opacity-[0.01]"
-        }`}
-        style={{
-          backgroundImage: isDarkMode
-            ? "linear-gradient(#E6E8E5 1px, transparent 1px), linear-gradient(90deg, #E6E8E5 1px, transparent 1px)"
-            : "linear-gradient(#0B0E11 1px, transparent 1px), linear-gradient(90deg, #0B0E11 1px, transparent 1px)",
-          backgroundSize: "100px 100px",
-        }}
-      />
-
-      {/* Ambient Glow */}
-      <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[800px] h-[800px] bg-[#17E1FF]/10 rounded-full blur-[200px] opacity-30 pointer-events-none z-[1]" />
-
+    <div className="min-h-screen font-sans transition-colors duration-300 relative bg-[var(--cx-bg-shell)] text-[var(--cx-text-primary)]">
       {/* Desktop Sidebar */}
       <div className="hidden lg:block fixed inset-y-0 left-0 z-40">
         <Sidebar
@@ -477,7 +446,7 @@ const Project = () => {
       <motion.main
         animate={{ marginLeft: desktopMargin }}
         transition={{ duration: 0.3, ease: EASE }}
-        className={`p-1 sm:p-2 lg:p-4 relative z-10 flex flex-col min-h-0 ${
+        className={`p-1 sm:p-2 lg:p-3 relative z-10 flex flex-col min-h-0 ${
           layoutMode === "desktop"
             ? "h-[100dvh] overflow-hidden"
             : layoutMode === "mobile"
@@ -492,27 +461,27 @@ const Project = () => {
           className="flex flex-col min-h-0 h-full"
         >
           {/* Unified Workspace Mode Bar */}
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-white/10 bg-[#0E0E10]/90">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[14px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-canvas)] shadow-[var(--cx-shadow-xs)]">
             <div className="flex items-center gap-2 min-w-0">
-              <CodeBracketIcon className="w-4 h-4 text-[#17E1FF] shrink-0" />
-              <span className="text-xs sm:text-sm font-semibold truncate text-[#F4F4F5]">
+              <CodeBracketIcon className="w-4 h-4 text-[var(--cx-text-primary)] shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold truncate text-[var(--cx-text-primary)]">
                 {currentProject?.name || "Project Workspace"}
               </span>
             </div>
             <div
               role="tablist"
               aria-label="Workspace mode"
-              className="flex items-center gap-1 rounded-lg bg-[#141416] p-1 border border-[#232326]"
+              className="flex items-center gap-1 rounded-[10px] bg-[var(--cx-bg-canvas-muted)] p-1 border border-[var(--cx-border-subtle)]"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={workspaceMode === "workspace"}
                 onClick={() => switchWorkspaceMode("workspace")}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   workspaceMode === "workspace"
-                    ? "bg-[#2563EB] text-white"
-                    : "text-[#A1A1AA] hover:text-[#F4F4F5]"
+                    ? "bg-[var(--cx-ink-primary)] text-[var(--cx-text-inverse)]"
+                    : "text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)]"
                 }`}
               >
                 Workspace
@@ -522,10 +491,10 @@ const Project = () => {
                 role="tab"
                 aria-selected={workspaceMode === "collab"}
                 onClick={() => switchWorkspaceMode("collab")}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   workspaceMode === "collab"
-                    ? "bg-[#2563EB] text-white"
-                    : "text-[#A1A1AA] hover:text-[#F4F4F5]"
+                    ? "bg-[var(--cx-ink-primary)] text-[var(--cx-text-inverse)]"
+                    : "text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)]"
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />

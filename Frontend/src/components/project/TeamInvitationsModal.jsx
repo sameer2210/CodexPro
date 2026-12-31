@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Mail, MessageSquare, Share2, Trash2, UserPlus, X } from "lucide-react";
+import { Check, Copy, Mail, MessageSquare, Share2, Trash2, UserPlus } from "lucide-react";
 import api from "../../api/config";
 import { notify } from "../../lib/notify";
+import Modal from "../ui/Modal";
 
 const TeamInvitationsModal = ({ teamName, isOpen, onClose, isDarkMode = true }) => {
   const [invitations, setInvitations] = useState([]);
@@ -103,174 +104,149 @@ const TeamInvitationsModal = ({ teamName, isOpen, onClose, isDarkMode = true }) 
   );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Workspace Invitations"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Workspace Invitations"
+      maxWidthClass="max-w-lg"
     >
-      <div
-        className={`w-full max-w-lg rounded-2xl border p-6 shadow-2xl ${
-          isDarkMode
-            ? "bg-[#0F1419] border-white/10 text-white"
-            : "bg-white border-[#0B0E11]/10 text-[#0B0E11]"
-        }`}
-      >
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-[#17E1FF]" />
-            <h3 className="text-lg font-bold">Invite Workspace Members</h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close invitations"
-            className="opacity-60 hover:opacity-100"
-          >
-            <X className="w-5 h-5" />
-          </button>
+      <div className="flex items-center gap-2.5 mb-5 -mt-1">
+        <div className="w-8 h-8 rounded-full bg-[var(--cx-accent-lime)] text-black flex items-center justify-center">
+          <UserPlus className="w-4 h-4" />
         </div>
-
-        <form onSubmit={handleCreateInvitation} className="space-y-4 mb-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="email"
-              value={inviteeEmail}
-              onChange={(e) => setInviteeEmail(e.target.value)}
-              placeholder="Member email (optional)"
-              className={`sm:col-span-2 rounded-xl border bg-transparent px-3 py-2.5 text-sm outline-none focus:border-[#17E1FF] ${
-                isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-              }`}
-            />
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              aria-label="Member role"
-              className={`rounded-xl border px-3 py-2.5 text-sm outline-none focus:border-[#17E1FF] ${
-                isDarkMode
-                  ? "bg-[#0B0E11] border-white/15 text-white"
-                  : "bg-white border-[#0B0E11]/15 text-[#0B0E11]"
-              }`}
-            >
-              <option value="member">Member</option>
-              <option value="moderator">Moderator</option>
-            </select>
-          </div>
-          <button
-            type="submit"
-            disabled={creating}
-            className="w-full py-2.5 rounded-xl bg-[#17E1FF] text-black font-semibold text-sm hover:opacity-90 disabled:opacity-50"
-          >
-            {creating ? "Generating…" : "Generate Shareable Invite Link"}
-          </button>
-        </form>
-
-        {latestInviteUrl && (
-          <div
-            className={`mb-6 rounded-xl border p-4 space-y-3 ${
-              isDarkMode
-                ? "border-[#17E1FF]/30 bg-[#17E1FF]/5"
-                : "border-[#17E1FF]/40 bg-cyan-50"
-            }`}
-          >
-            <p className="text-xs font-mono uppercase tracking-wider opacity-70">
-              Shareable Invitation Link
-            </p>
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                readOnly
-                value={latestInviteUrl}
-                aria-label="Invitation URL"
-                className="flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-1.5 text-xs font-mono outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => handleCopy(latestInviteUrl)}
-                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium flex items-center gap-1"
-              >
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => handleNativeShare(latestInviteUrl)}
-                className="px-3 py-1.5 rounded-lg bg-[#17E1FF] text-black text-xs font-semibold flex items-center gap-1.5"
-              >
-                <Share2 className="w-3.5 h-3.5" />
-                Share
-              </button>
-              <a
-                href={`https://wa.me/?text=${shareText}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-lg bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 text-xs font-medium flex items-center gap-1.5"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                WhatsApp
-              </a>
-              <a
-                href={`sms:?body=${shareText}`}
-                className="px-3 py-1.5 rounded-lg bg-blue-600/20 text-blue-300 border border-blue-500/30 text-xs font-medium"
-              >
-                SMS
-              </a>
-              <a
-                href={`mailto:?subject=${encodeURIComponent(`Join ${teamName} on CodeX`)}&body=${shareText}`}
-                className="px-3 py-1.5 rounded-lg bg-white/10 text-xs font-medium flex items-center gap-1.5"
-              >
-                <Mail className="w-3.5 h-3.5" />
-                Email
-              </a>
-            </div>
-          </div>
-        )}
-
         <div>
-          <h4 className="text-xs font-mono uppercase tracking-wider opacity-60 mb-3">
-            Workspace Invitations
-          </h4>
-          {loading ? (
-            <p className="text-sm opacity-60">Loading invitations…</p>
-          ) : invitations.length === 0 ? (
-            <p className="text-sm opacity-60">No invitations created yet.</p>
-          ) : (
-            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-              {invitations.map((inv) => (
-                <div
-                  key={inv._id}
-                  className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
-                    isDarkMode ? "border-white/10" : "border-[#0B0E11]/10"
-                  }`}
-                >
-                  <div>
-                    <p className="font-medium">
-                      {inv.inviteeEmail || "Open Shareable Link"} ({inv.role})
-                    </p>
-                    <p className="opacity-60">
-                      Status: {inv.status} · Expires{" "}
-                      {new Date(inv.expiresAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                  {inv.status === "pending" && (
-                    <button
-                      type="button"
-                      onClick={() => handleRevoke(inv._id)}
-                      aria-label="Revoke invitation"
-                      className="text-rose-400 hover:text-rose-300 p-1"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+          <h3 className="text-lg font-semibold tracking-tight">Invite Workspace Members</h3>
+          <p className="text-xs text-[var(--cx-text-secondary)]">
+            Generate a shareable link or invite teammates by email.
+          </p>
         </div>
       </div>
-    </div>
+
+      <form onSubmit={handleCreateInvitation} className="space-y-4 mb-6">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input
+            type="email"
+            value={inviteeEmail}
+            onChange={(e) => setInviteeEmail(e.target.value)}
+            placeholder="Member email (optional)"
+            className="sm:col-span-2 rounded-[10px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] px-3.5 py-2.5 text-sm text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] outline-none focus:border-[var(--cx-border-strong)]"
+          />
+          <select
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            aria-label="Member role"
+            className="rounded-[10px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] px-3 py-2.5 text-sm text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
+          >
+            <option value="member">Member</option>
+            <option value="moderator">Moderator</option>
+          </select>
+        </div>
+        <button
+          type="submit"
+          disabled={creating}
+          className="w-full h-10 rounded-full bg-[var(--cx-accent-lime)] text-black hover:brightness-95 font-medium text-sm transition-all disabled:opacity-50 cursor-pointer"
+        >
+          {creating ? "Generating…" : "Generate Shareable Invite Link"}
+        </button>
+      </form>
+
+      {latestInviteUrl && (
+        <div className="mb-6 rounded-[12px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] p-4 space-y-3">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--cx-text-muted)]">
+            Shareable Invitation Link
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              readOnly
+              value={latestInviteUrl}
+              aria-label="Invitation URL"
+              className="flex-1 rounded-[10px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] px-3 py-1.5 text-xs font-mono text-[var(--cx-text-primary)] outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => handleCopy(latestInviteUrl)}
+              className="px-3 py-1.5 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] text-xs font-medium flex items-center gap-1 cursor-pointer"
+            >
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => handleNativeShare(latestInviteUrl)}
+              className="px-3.5 py-1.5 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              Share
+            </button>
+            <a
+              href={`https://wa.me/?text=${shareText}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-full bg-[var(--cx-accent-lime)] text-black text-xs font-medium flex items-center gap-1.5"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              WhatsApp
+            </a>
+            <a
+              href={`sms:?body=${shareText}`}
+              className="px-3 py-1.5 rounded-full bg-[var(--cx-accent-sky)] text-black text-xs font-medium"
+            >
+              SMS
+            </a>
+            <a
+              href={`mailto:?subject=${encodeURIComponent(`Join ${teamName} on CodeX`)}&body=${shareText}`}
+              className="px-3 py-1.5 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] text-xs font-medium flex items-center gap-1.5"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              Email
+            </a>
+          </div>
+        </div>
+      )}
+
+      <div>
+        <h4 className="text-[11px] font-mono uppercase tracking-wider text-[var(--cx-text-muted)] mb-3">
+          Workspace Invitations
+        </h4>
+        {loading ? (
+          <p className="text-sm text-[var(--cx-text-muted)]">Loading invitations…</p>
+        ) : invitations.length === 0 ? (
+          <p className="text-sm text-[var(--cx-text-muted)]">No invitations created yet.</p>
+        ) : (
+          <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+            {invitations.map((inv) => (
+              <div
+                key={inv._id}
+                className="flex items-center justify-between rounded-[12px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] px-3.5 py-2.5 text-xs"
+              >
+                <div>
+                  <p className="font-medium text-[var(--cx-text-primary)]">
+                    {inv.inviteeEmail || "Open Shareable Link"} ({inv.role})
+                  </p>
+                  <p className="text-[var(--cx-text-muted)] mt-0.5">
+                    Status: {inv.status} · Expires{" "}
+                    {new Date(inv.expiresAt).toLocaleDateString()}
+                  </p>
+                </div>
+                {inv.status === "pending" && (
+                  <button
+                    type="button"
+                    onClick={() => handleRevoke(inv._id)}
+                    aria-label="Revoke invitation"
+                    className="text-[var(--cx-status-error)] hover:opacity-80 p-1 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 };
 

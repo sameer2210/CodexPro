@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
   Check,
   Plus,
   Search,
@@ -10,7 +9,10 @@ import {
   Video,
   X,
 } from "lucide-react";
-import Sidebar from "../../components/layout/Sidebar";
+import AppShell from "../../components/layout/AppShell";
+import Badge from "../../components/ui/Badge";
+import Card from "../../components/ui/Card";
+import Modal from "../../components/ui/Modal";
 import api, { getAcademyToken, getTeamToken } from "../../api/config";
 import collabApi from "../../services/collabApi";
 import { useAppSelector } from "../../store/hooks";
@@ -24,12 +26,6 @@ const CollabLobby = () => {
   );
   const hasTeamSession = Boolean(getTeamToken() || reduxIsAuth);
   const hasAcademySession = Boolean(getAcademyToken());
-
-  const [isLargeScreen, setIsLargeScreen] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 1024 : true,
-  );
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(isLargeScreen);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const [rooms, setRooms] = useState([]);
   const [actor, setActor] = useState(null);
@@ -55,13 +51,6 @@ const CollabLobby = () => {
   useEffect(() => {
     setShowCreate(location.pathname === "/collab/create");
   }, [location.pathname]);
-
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 1024px)");
-    const listener = () => setIsLargeScreen(media.matches);
-    media.addListener(listener);
-    return () => media.removeListener(listener);
-  }, []);
 
   const isTeamAdmin = useMemo(() => {
     if (!hasTeamSession) return true;
@@ -164,87 +153,37 @@ const CollabLobby = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0A0B] text-[#F4F4F5] flex">
-      {!isLargeScreen && isMobileSidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
-          onClick={() => setIsMobileSidebarOpen(false)}
-        />
-      )}
-      {!isLargeScreen && (
-        <div className="fixed inset-y-0 left-0 z-50 lg:hidden">
-          <Sidebar
-            isCollapsed={false}
-            isMobile={true}
-            isOpen={isMobileSidebarOpen}
-            onClose={() => setIsMobileSidebarOpen(false)}
-          />
-        </div>
-      )}
-      <div className="hidden lg:block fixed inset-y-0 left-0 z-40">
-        <Sidebar
-          isCollapsed={isSidebarCollapsed}
-          onHoverExpand={() => setIsSidebarCollapsed(false)}
-          onHoverCollapse={() => setIsSidebarCollapsed(true)}
-        />
-      </div>
-
-      <main
-        style={{ marginLeft: isLargeScreen ? 80 : 0 }}
-        className="flex-1 p-4 sm:p-6 lg:p-10 max-w-7xl mx-auto space-y-6"
-      >
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate("/dashboard")}
-              className="p-2 rounded-lg bg-[#141416] border border-[#232326] text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
-              aria-label="Back to Dashboard"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">Collab Rooms</h1>
-              <p className="text-xs text-[#A1A1AA]">
-                Real-time collaborative coding, shared cursors, chat, and WebRTC calls
-              </p>
-            </div>
-          </div>
-
-          {isTeamAdmin ? (
-            <button
-              type="button"
-              onClick={() => setShowCreate((v) => !v)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{showCreate ? "Hide Form" : "New Collab Room"}</span>
-            </button>
-          ) : (
-            <span className="px-3 py-1.5 rounded-lg bg-[#141416] border border-[#232326] text-[11px] text-[#A1A1AA]">
-              Team Admin required to create Team Rooms
-            </span>
-          )}
-        </header>
-
-        {showCreate && isTeamAdmin && (
-          <form
-            onSubmit={handleCreateRoom}
-            className="rounded-xl border border-[#232326] bg-[#141416] p-5 space-y-4"
+    <AppShell
+      eyebrow="Collaboration"
+      title="Collab Rooms"
+      subtitle="Real-time collaborative coding, shared cursors, chat, and WebRTC calls."
+      actions={
+        isTeamAdmin ? (
+          <button
+            type="button"
+            onClick={() => setShowCreate((v) => !v)}
+            className="h-9 px-4 rounded-full bg-[var(--cx-accent-lime)] text-black hover:brightness-95 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Create Collab Room</h2>
-              <button
-                type="button"
-                onClick={() => setShowCreate(false)}
-                className="text-[#71717A] hover:text-[#F4F4F5] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <Plus className="w-3.5 h-3.5" />
+            <span>{showCreate ? "Hide Form" : "New Collab Room"}</span>
+          </button>
+        ) : (
+          <Badge tone="subtle">Team Admin required to create Team Rooms</Badge>
+        )
+      }
+    >
+      <div className="space-y-6">
+        <Modal
+          isOpen={showCreate && isTeamAdmin}
+          onClose={() => setShowCreate(false)}
+          title="Create Collab Room"
+          subtitle="Start a real-time collaborative coding session."
+          maxWidthClass="max-w-2xl"
+        >
+          <form onSubmit={handleCreateRoom} className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs text-[#A1A1AA] mb-1">
+                <label className="block text-xs font-medium text-[var(--cx-text-secondary)] mb-1">
                   Room Name
                 </label>
                 <input
@@ -252,18 +191,18 @@ const CollabLobby = () => {
                   value={roomName}
                   onChange={(e) => setRoomName(e.target.value)}
                   placeholder="e.g. Graph Algorithms Pairing"
-                  className="w-full px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] text-xs text-[#F4F4F5]"
+                  className="w-full px-3.5 py-2 rounded-[10px] bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs text-[#A1A1AA] mb-1">
+                <label className="block text-xs font-medium text-[var(--cx-text-secondary)] mb-1">
                   Language
                 </label>
                 <select
                   value={roomLang}
                   onChange={(e) => setRoomLang(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] text-xs text-[#F4F4F5]"
+                  className="w-full px-3.5 py-2 rounded-[10px] bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
                 >
                   <option value="javascript">JavaScript</option>
                   <option value="typescript">TypeScript</option>
@@ -273,13 +212,13 @@ const CollabLobby = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-[#A1A1AA] mb-1">
+                <label className="block text-xs font-medium text-[var(--cx-text-secondary)] mb-1">
                   Seed from Project (Optional)
                 </label>
                 <select
                   value={linkedProjectId}
                   onChange={(e) => setLinkedProjectId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] text-xs text-[#F4F4F5]"
+                  className="w-full px-3.5 py-2 rounded-[10px] bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
                 >
                   <option value="">Blank Workspace</option>
                   {projects.map((p) => (
@@ -291,7 +230,7 @@ const CollabLobby = () => {
               </div>
             </div>
             <div>
-              <label className="block text-xs text-[#A1A1AA] mb-1">
+              <label className="block text-xs font-medium text-[var(--cx-text-secondary)] mb-1">
                 Description
               </label>
               <input
@@ -299,32 +238,39 @@ const CollabLobby = () => {
                 value={roomDesc}
                 onChange={(e) => setRoomDesc(e.target.value)}
                 placeholder="Optional session notes"
-                className="w-full px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] text-xs text-[#F4F4F5]"
+                className="w-full px-3.5 py-2 rounded-[10px] bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
               />
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="px-4 py-2 rounded-full border border-[var(--cx-border-default)] text-xs font-medium cursor-pointer"
+              >
+                Cancel
+              </button>
               <button
                 type="submit"
                 disabled={creating}
-                className="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                className="px-5 py-2 rounded-full bg-[var(--cx-accent-lime)] text-black hover:brightness-95 text-xs font-medium cursor-pointer disabled:opacity-50"
               >
                 {creating ? "Creating..." : "Create & Enter Room"}
               </button>
             </div>
           </form>
-        )}
+        </Modal>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Rooms List */}
-          <section className="lg:col-span-7 rounded-xl border border-[#232326] bg-[#141416] p-5 space-y-4">
+          <Card className="lg:col-span-7 space-y-4">
             <div className="flex items-center gap-2">
-              <Video className="w-4 h-4 text-[#2563EB]" />
-              <h2 className="text-sm font-semibold">Authorized Rooms</h2>
+              <Video className="w-4 h-4 text-[var(--cx-text-primary)]" />
+              <h2 className="text-sm font-semibold tracking-tight">Authorized Rooms</h2>
             </div>
             {loading ? (
-              <p className="text-xs text-[#71717A]">Loading rooms...</p>
+              <p className="text-xs text-[var(--cx-text-muted)]">Loading rooms...</p>
             ) : rooms.length === 0 ? (
-              <p className="text-xs text-[#71717A]">
+              <p className="text-xs text-[var(--cx-text-muted)]">
                 No Collab Rooms available yet.
               </p>
             ) : (
@@ -332,24 +278,18 @@ const CollabLobby = () => {
                 {rooms.map((room) => (
                   <div
                     key={room._id}
-                    className="p-3.5 rounded-lg border border-[#232326] bg-[#0E0E10] flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-[12px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold truncate">
+                        <span className="text-sm font-medium truncate">
                           {room.name}
                         </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            room.status === "active"
-                              ? "bg-emerald-500/15 text-emerald-400"
-                              : "bg-zinc-500/15 text-zinc-400"
-                          }`}
-                        >
+                        <Badge tone={room.status === "active" ? "lime" : "subtle"}>
                           {room.status}
-                        </span>
+                        </Badge>
                       </div>
-                      <p className="text-[11px] text-[#A1A1AA] mt-0.5">
+                      <p className="text-[11px] text-[var(--cx-text-muted)] mt-0.5">
                         {room.language} ·{" "}
                         {room.roomType === "team"
                           ? `Team: ${room.teamName}`
@@ -359,7 +299,7 @@ const CollabLobby = () => {
                     <button
                       type="button"
                       onClick={() => navigate(`/collab/${room._id}`)}
-                      className="px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] hover:bg-[var(--cx-cta-hover-bg)] text-xs font-medium cursor-pointer"
                     >
                       Join Room
                     </button>
@@ -367,19 +307,19 @@ const CollabLobby = () => {
                 ))}
               </div>
             )}
-          </section>
+          </Card>
 
           {/* Friends Panel (Individual) or Team Context */}
-          <section className="lg:col-span-5 rounded-xl border border-[#232326] bg-[#141416] p-5 space-y-4">
+          <Card className="lg:col-span-5 space-y-4">
             <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-[#2563EB]" />
-              <h2 className="text-sm font-semibold">
+              <Users className="w-4 h-4 text-[var(--cx-text-primary)]" />
+              <h2 className="text-sm font-semibold tracking-tight">
                 {hasTeamSession ? "Team Collaboration" : "Friends"}
               </h2>
             </div>
 
             {hasTeamSession ? (
-              <p className="text-xs text-[#A1A1AA]">
+              <p className="text-xs text-[var(--cx-text-secondary)]">
                 You are in Team Workspace mode ({user?.teamName}).{" "}
                 {isTeamAdmin
                   ? "As Team Admin, you can create Team Collab Rooms and invite teammates."
@@ -389,36 +329,36 @@ const CollabLobby = () => {
               <>
                 <form onSubmit={handleSearchUsers} className="flex gap-2">
                   <div className="relative flex-1">
-                    <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-3 top-2.5" />
+                    <Search className="w-3.5 h-3.5 text-[var(--cx-text-muted)] absolute left-3 top-2.5" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Find friends by name or email..."
-                      className="w-full pl-8 pr-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] text-xs text-[#F4F4F5]"
+                      className="w-full pl-8 pr-3 py-2 rounded-[10px] bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="px-3 py-2 rounded-lg bg-[#1C1C1F] hover:bg-[#232326] text-xs font-semibold cursor-pointer"
+                    className="px-3.5 py-2 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] text-xs font-medium cursor-pointer"
                   >
                     Search
                   </button>
                 </form>
 
                 {searchResults.length > 0 && (
-                  <div className="space-y-2 border-t border-[#232326] pt-3">
+                  <div className="space-y-2 border-t border-[var(--cx-border-subtle)] pt-3">
                     {searchResults.map((u) => (
                       <div
                         key={u._id}
-                        className="flex items-center justify-between text-xs p-2 rounded-lg bg-[#0E0E10] border border-[#232326]"
+                        className="flex items-center justify-between text-xs p-2.5 rounded-[10px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)]"
                       >
                         <div className="min-w-0">
                           <div className="font-medium truncate">
                             {[u.firstName, u.lastName].filter(Boolean).join(" ") ||
                               u.emailId}
                           </div>
-                          <div className="text-[11px] text-[#71717A] truncate">
+                          <div className="text-[11px] text-[var(--cx-text-muted)] truncate">
                             {u.emailId}
                           </div>
                         </div>
@@ -426,13 +366,13 @@ const CollabLobby = () => {
                           <button
                             type="button"
                             onClick={() => handleSendFriendRequest(u._id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#2563EB] text-white text-[11px] cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] text-[11px] cursor-pointer"
                           >
                             <UserPlus className="w-3 h-3" />
                             <span>Add</span>
                           </button>
                         ) : (
-                          <span className="text-[11px] text-[#A1A1AA] capitalize">
+                          <span className="text-[11px] text-[var(--cx-text-muted)] capitalize">
                             {u.relation.status}
                           </span>
                         )}
@@ -442,14 +382,14 @@ const CollabLobby = () => {
                 )}
 
                 {friends.incomingPending.length > 0 && (
-                  <div className="space-y-2 border-t border-[#232326] pt-3">
-                    <h3 className="text-[11px] font-semibold uppercase text-[#71717A]">
+                  <div className="space-y-2 border-t border-[var(--cx-border-subtle)] pt-3">
+                    <h3 className="text-[11px] font-mono uppercase text-[var(--cx-text-muted)]">
                       Incoming Requests
                     </h3>
                     {friends.incomingPending.map((req) => (
                       <div
                         key={req.friendshipId}
-                        className="flex items-center justify-between text-xs p-2 rounded-lg bg-[#0E0E10] border border-[#232326]"
+                        className="flex items-center justify-between text-xs p-2.5 rounded-[10px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)]"
                       >
                         <span className="truncate">
                           {req.peer?.firstName || req.peer?.emailId}
@@ -460,7 +400,7 @@ const CollabLobby = () => {
                             onClick={() =>
                               handleRespondFriend(req.friendshipId, true)
                             }
-                            className="p-1.5 rounded bg-[#2563EB] text-white cursor-pointer"
+                            className="p-1.5 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] cursor-pointer"
                             aria-label="Accept friend"
                           >
                             <Check className="w-3 h-3" />
@@ -470,7 +410,7 @@ const CollabLobby = () => {
                             onClick={() =>
                               handleRespondFriend(req.friendshipId, false)
                             }
-                            className="p-1.5 rounded bg-[#1C1C1F] text-[#A1A1AA] cursor-pointer"
+                            className="p-1.5 rounded-full border border-[var(--cx-border-default)] text-[var(--cx-text-secondary)] cursor-pointer"
                             aria-label="Reject friend"
                           >
                             <X className="w-3 h-3" />
@@ -481,12 +421,12 @@ const CollabLobby = () => {
                   </div>
                 )}
 
-                <div className="space-y-2 border-t border-[#232326] pt-3">
-                  <h3 className="text-[11px] font-semibold uppercase text-[#71717A]">
+                <div className="space-y-2 border-t border-[var(--cx-border-subtle)] pt-3">
+                  <h3 className="text-[11px] font-mono uppercase text-[var(--cx-text-muted)]">
                     Accepted Friends ({friends.accepted.length})
                   </h3>
                   {friends.accepted.length === 0 ? (
-                    <p className="text-xs text-[#71717A]">
+                    <p className="text-xs text-[var(--cx-text-muted)]">
                       No accepted friends yet.
                     </p>
                   ) : (
@@ -500,19 +440,17 @@ const CollabLobby = () => {
                             .filter(Boolean)
                             .join(" ") || f.peer?.emailId}
                         </span>
-                        <span className="text-[11px] text-emerald-400">
-                          Connected
-                        </span>
+                        <Badge tone="sage">Connected</Badge>
                       </div>
                     ))
                   )}
                 </div>
               </>
             )}
-          </section>
+          </Card>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 };
 

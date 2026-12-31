@@ -12,6 +12,10 @@ import DiscussHeader from "../../components/discuss/DiscussHeader";
 import DiscussionCard from "../../components/discuss/DiscussionCard";
 import DiscussSidebar from "../../components/discuss/DiscussSidebar";
 import CreateDiscussionModal from "../../components/discuss/CreateDiscussionModal";
+import AppShell from "../layout/AppShell";
+import Button from "../ui/Button";
+import Card from "../ui/Card";
+import EmptyState from "../ui/EmptyState";
 import LoadingSpinner from "../ui/LoadingSpinner";
 
 const DiscussPage = () => {
@@ -341,67 +345,75 @@ const DiscussPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex flex-col md:flex-row gap-6">
-          {/* Sidebar */}
-          <div className="md:w-1/4 lg:w-1/5">
-            <DiscussSidebar
-              selectedCommunity={selectedCommunity}
-              onCommunityChange={handleCommunityChange}
-              sortBy={sortBy}
-              onSortChange={setSortBy}
-            />
-          </div>
+    <AppShell
+      eyebrow="Community"
+      title="Discussions & Live Chat"
+      subtitle="Share problem-solving approaches, interview experiences, and collaborate with peers."
+      maxWidthClass="max-w-7xl"
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => navigate("/")}
+        >
+          Back to Home
+        </Button>
+      }
+    >
+      <div className="flex flex-col md:flex-row gap-6">
+        {/* Sidebar */}
+        <div className="md:w-1/4 lg:w-1/5">
+          <DiscussSidebar
+            selectedCommunity={selectedCommunity}
+            onCommunityChange={handleCommunityChange}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+          />
+        </div>
 
-          {/* Main content */}
-          <div className="md:w-3/4 lg:w-4/5">
-            <button
-              onClick={() => navigate("/")}
-              className="mb-4 px-4 py-2 bg-gray-700 hover:bg-gray-600 rounded-md text-white"
-            >
-              Back to Home
-            </button>
-            <DiscussHeader
-              searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
-              sortBy={sortBy}
-              setSortBy={setSortBy}
-              selectedCommunity={selectedCommunity}
-              onCreateClick={() => {
-                if (!isAuthenticated) {
-                  showToast("Please log in to create a discussion", "warning");
-                  navigate("/login");
-                  return;
-                }
-                setIsCreateModalOpen(true);
-              }}
-            />
+        {/* Main content */}
+        <div className="md:w-3/4 lg:w-4/5 space-y-4">
+          <DiscussHeader
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            sortBy={sortBy}
+            setSortBy={setSortBy}
+            selectedCommunity={selectedCommunity}
+            onCreateClick={() => {
+              if (!isAuthenticated) {
+                showToast("Please log in to create a discussion", "warning");
+                navigate("/login");
+                return;
+              }
+              setIsCreateModalOpen(true);
+            }}
+          />
 
-            {/* Discussions list */}
-            {selectedCommunity !== "Live Chat" && (
-              <>
-                {loading ? (
-                  <div className="flex justify-center items-center h-64">
-                    <LoadingSpinner />
-                  </div>
-                ) : error ? (
-                  <div className="bg-red-500/20 border border-red-500/50 text-red-300 p-4 rounded-md">
-                    {error}
-                  </div>
-                ) : discussions.length === 0 ? (
-                  <div className="bg-gray-800/50 border border-gray-700/50 rounded-xl p-8 text-center">
-                    <h3 className="text-xl font-semibold mb-2">
-                      No discussions found
-                    </h3>
-                    <p className="text-gray-400 mb-4">
-                      {searchQuery
-                        ? "No discussions match your search criteria."
-                        : selectedCommunity !== "all"
-                          ? `Be the first to start a discussion in the ${selectedCommunity} community!`
-                          : "Be the first to start a discussion!"}
-                    </p>
-                    <button
+          {/* Discussions list */}
+          {selectedCommunity !== "Live Chat" && (
+            <>
+              {loading ? (
+                <div className="flex justify-center items-center h-64">
+                  <LoadingSpinner />
+                </div>
+              ) : error ? (
+                <Card className="p-4 border-[var(--cx-status-error)]/40 bg-red-500/10 text-[var(--cx-status-error)] text-sm">
+                  {error}
+                </Card>
+              ) : discussions.length === 0 ? (
+                <EmptyState
+                  title="No discussions found"
+                  description={
+                    searchQuery
+                      ? "No discussions match your search criteria."
+                      : selectedCommunity !== "all"
+                        ? `Be the first to start a discussion in the ${selectedCommunity} community!`
+                        : "Be the first to start a discussion!"
+                  }
+                  action={
+                    <Button
+                      variant="primary"
+                      size="md"
                       onClick={() => {
                         if (!isAuthenticated) {
                           showToast(
@@ -413,39 +425,38 @@ const DiscussPage = () => {
                         }
                         setIsCreateModalOpen(true);
                       }}
-                      className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-md transition-colors"
                     >
                       Start a Discussion
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {discussions.map((discussion) => (
-                      <DiscussionCard
-                        key={discussion._id}
-                        discussion={discussion}
-                        currentUserId={user?._id}
-                        onDelete={handleDeleteDiscussion}
-                        onSelect={() => navigate(`/discuss/${discussion._id}`)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-            {/* Real-time Chat Section */}
-            {selectedCommunity === "Live Chat" && (
-              <div className="mt-8">
-                <h2 className="text-xl font-semibold mb-4 text-white">
-                  Real-time Chat
-                </h2>
-                <Chat
-                  discussionId={selectedCommunity}
-                  socketConnected={socketConnected}
+                    </Button>
+                  }
                 />
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="space-y-4">
+                  {discussions.map((discussion) => (
+                    <DiscussionCard
+                      key={discussion._id}
+                      discussion={discussion}
+                      currentUserId={user?._id}
+                      onDelete={handleDeleteDiscussion}
+                      onSelect={() => navigate(`/discuss/${discussion._id}`)}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          {/* Real-time Chat Section */}
+          {selectedCommunity === "Live Chat" && (
+            <Card className="p-5 mt-4">
+              <h2 className="text-lg font-semibold mb-4 text-[var(--cx-text-primary)]">
+                Real-time Chat
+              </h2>
+              <Chat
+                discussionId={selectedCommunity}
+                socketConnected={socketConnected}
+              />
+            </Card>
+          )}
         </div>
       </div>
 
@@ -455,7 +466,7 @@ const DiscussPage = () => {
         onClose={() => setIsCreateModalOpen(false)}
         onDiscussionCreated={handleDiscussionCreated}
       />
-    </div>
+    </AppShell>
   );
 };
 

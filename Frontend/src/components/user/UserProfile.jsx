@@ -4,6 +4,9 @@ import { toast } from "sonner";
 import { ArrowLeft, ShieldAlert } from "lucide-react";
 import EmailVerification from "../auth/EmailVerification";
 import axiosClient from "../../utils/axiosClient";
+import AppShell from "../layout/AppShell";
+import Button from "../ui/Button";
+import ConfirmModal from "../ui/ConfirmModal";
 
 const UserProfile = () => {
   const [profile, setProfile] = useState(null);
@@ -346,40 +349,38 @@ const UserProfile = () => {
 
   if (profileLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-900 to-black flex items-center justify-center">
-        <div className="bg-gray-800 rounded-2xl p-8 border border-gray-700 shadow-2xl">
-          <div className="flex items-center space-x-4">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500"></div>
-            <span className="text-gray-300 text-lg">
-              Loading your profile...
-            </span>
-          </div>
+      <AppShell
+        eyebrow="Account"
+        title="Profile Settings"
+        subtitle="Manage your account settings and preferences"
+        maxWidthClass="max-w-5xl"
+      >
+        <div className="bg-[var(--cx-bg-canvas-muted)] rounded-[20px] p-8 border border-[var(--cx-border-subtle)] flex items-center justify-center gap-3">
+          <div className="animate-spin rounded-full h-6 w-6 border-2 border-[var(--cx-border-default)] border-t-[var(--cx-ink-primary)]" />
+          <span className="text-[var(--cx-text-secondary)] text-sm font-medium">
+            Loading your profile...
+          </span>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-900 to-black py-8 px-4">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-
-        <NavLink
-          to="/"
-          className="mb-6 inline-block text-gray-400 hover:text-orange-400 transition-colors "
-        >
-          <ArrowLeft className="inline-block mr-2" />
-          Back
+    <AppShell
+      eyebrow="Account"
+      title="Profile Settings"
+      subtitle="Manage your account settings and preferences"
+      maxWidthClass="max-w-5xl"
+      actions={
+        <NavLink to="/">
+          <Button variant="secondary" size="sm">
+            <ArrowLeft className="w-4 h-4 mr-1.5" />
+            Back
+          </Button>
         </NavLink>
-
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-white mb-2">
-            Profile Settings
-          </h1>
-          <p className="text-gray-400">
-            Manage your account settings and preferences
-          </p>
-        </div>
+      }
+    >
+      <div className="codex-profile-surface">
 
         {/* Success Message */}
         {successMessage && (
@@ -399,8 +400,8 @@ const UserProfile = () => {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Left Column - Profile Image */}
             <div className="lg:col-span-1">
-              <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 border border-gray-700 shadow-2xl sticky top-8">
-                <h3 className="text-xl font-semibold text-orange-400 mb-6 flex items-center">
+              <div className="bg-[var(--cx-bg-canvas-muted)] rounded-[20px] p-6 border border-[var(--cx-border-subtle)] sticky top-8">
+                <h3 className="text-xl font-semibold text-[var(--cx-text-primary)] mb-6 flex items-center">
                   <span className="mr-2">📸</span>
                   Profile Photo
                 </h3>
@@ -417,7 +418,7 @@ const UserProfile = () => {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <span className="text-4xl text-orange-400">
+                          <span className="text-4xl text-[var(--cx-text-primary)]">
                             {formData.firstName
                               ? formData.firstName.charAt(0).toUpperCase()
                               : "👤"}
@@ -436,14 +437,14 @@ const UserProfile = () => {
                   className={`border-2 border-dashed rounded-xl p-6 text-center transition-all duration-300 ${
                     dragActive
                       ? "border-orange-400 bg-orange-400/10"
-                      : "border-gray-600 hover:border-orange-400/50 hover:bg-orange-400/5"
+                      : "border-[var(--cx-border-default)] hover:border-orange-400/50 hover:bg-orange-400/5"
                   }`}
                   onDragEnter={handleDrag}
                   onDragLeave={handleDrag}
                   onDragOver={handleDrag}
                   onDrop={handleDrop}
                 >
-                  <div className="text-gray-400 mb-4">
+                  <div className="text-[var(--cx-text-muted)] mb-4">
                     <span className="text-3xl block mb-2">📤</span>
                     <p className="text-sm">Drag & drop your photo here</p>
                     <p className="text-xs text-gray-500 mt-1">or</p>
@@ -472,8 +473,8 @@ const UserProfile = () => {
 
                 {/* Current Image Info */}
                 {profile?.profileImage && (
-                  <div className="mt-4 p-3 bg-gray-700/50 rounded-lg">
-                    <p className="text-xs text-gray-400 text-center">
+                  <div className="mt-4 p-3 bg-[var(--cx-bg-canvas)] rounded-lg">
+                    <p className="text-xs text-[var(--cx-text-muted)] text-center">
                       Current image will be replaced if you upload a new one
                     </p>
                   </div>
@@ -485,8 +486,8 @@ const UserProfile = () => {
             <div className="lg:col-span-2">
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Personal Information Section */}
-                <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 border border-gray-700 shadow-2xl">
-                  <h3 className="text-xl font-semibold text-orange-400 mb-6 flex items-center">
+                <div className="bg-[var(--cx-bg-canvas-muted)] rounded-[20px] p-6 border border-[var(--cx-border-subtle)]">
+                  <h3 className="text-xl font-semibold text-[var(--cx-text-primary)] mb-6 flex items-center">
                     <span className="mr-2">👤</span>
                     Personal Information
                   </h3>
@@ -494,7 +495,7 @@ const UserProfile = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* First Name */}
                     <div>
-                      <label className="block text-gray-300 text-sm font-medium mb-2">
+                      <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2">
                         First Name *
                       </label>
                       <input
@@ -502,10 +503,10 @@ const UserProfile = () => {
                         name="firstName"
                         value={formData.firstName}
                         onChange={handleChange}
-                        className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                        className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                           validationErrors.firstName
                             ? "border-red-500 focus:ring-red-500/30"
-                            : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                            : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                         }`}
                         placeholder="Enter your first name"
                       />
@@ -518,7 +519,7 @@ const UserProfile = () => {
 
                     {/* Last Name */}
                     <div>
-                      <label className="block text-gray-300 text-sm font-medium mb-2">
+                      <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2">
                         Last Name
                       </label>
                       <input
@@ -526,14 +527,14 @@ const UserProfile = () => {
                         name="lastName"
                         value={formData.lastName}
                         onChange={handleChange}
-                        className="w-full px-4 py-3 bg-gray-700/50 border border-gray-600 rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 transition-all duration-200"
+                        className="w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-default)] rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)] transition-all duration-200"
                         placeholder="Enter your last name"
                       />
                     </div>
 
                     {/* Age */}
                     <div className="md:col-span-2">
-                      <label className="block text-gray-300 text-sm font-medium mb-2">
+                      <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2">
                         Age
                       </label>
                       <input
@@ -543,10 +544,10 @@ const UserProfile = () => {
                         onChange={handleChange}
                         min="6"
                         max="80"
-                        className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                        className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                           validationErrors.age
                             ? "border-red-500 focus:ring-red-500/30"
-                            : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                            : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                         }`}
                         placeholder="Enter your age (6-80)"
                       />
@@ -560,8 +561,8 @@ const UserProfile = () => {
                 </div>
 
                 {/* Social Links Section */}
-                <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 border border-gray-700 shadow-2xl">
-                  <h3 className="text-xl font-semibold text-orange-400 mb-6 flex items-center">
+                <div className="bg-[var(--cx-bg-canvas-muted)] rounded-[20px] p-6 border border-[var(--cx-border-subtle)]">
+                  <h3 className="text-xl font-semibold text-[var(--cx-text-primary)] mb-6 flex items-center">
                     <span className="mr-2">🌐</span>
                     Social Links
                   </h3>
@@ -569,7 +570,7 @@ const UserProfile = () => {
                   <div className="space-y-4">
                     {/* LinkedIn */}
                     <div>
-                      <label className="block text-gray-300 text-sm font-medium mb-2 flex items-center">
+                      <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2 flex items-center">
                         <span className="mr-2">💼</span>
                         LinkedIn
                       </label>
@@ -578,10 +579,10 @@ const UserProfile = () => {
                         name="linkedin"
                         value={formData.linkedin}
                         onChange={handleChange}
-                        className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                        className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                           validationErrors.linkedin
                             ? "border-red-500 focus:ring-red-500/30"
-                            : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                            : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                         }`}
                         placeholder="https://linkedin.com/in/yourprofile"
                       />
@@ -594,7 +595,7 @@ const UserProfile = () => {
 
                     {/* GitHub */}
                     <div>
-                      <label className="block text-gray-300 text-sm font-medium mb-2 flex items-center">
+                      <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2 flex items-center">
                         <span className="mr-2">🐙</span>
                         GitHub
                       </label>
@@ -603,10 +604,10 @@ const UserProfile = () => {
                         name="github"
                         value={formData.github}
                         onChange={handleChange}
-                        className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                        className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                           validationErrors.github
                             ? "border-red-500 focus:ring-red-500/30"
-                            : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                            : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                         }`}
                         placeholder="https://github.com/yourusername"
                       />
@@ -619,7 +620,7 @@ const UserProfile = () => {
 
                     {/* Twitter */}
                     <div>
-                      <label className="block text-gray-300 text-sm font-medium mb-2 flex items-center">
+                      <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2 flex items-center">
                         <span className="mr-2">🐦</span>
                         Twitter
                       </label>
@@ -628,10 +629,10 @@ const UserProfile = () => {
                         name="twitter"
                         value={formData.twitter}
                         onChange={handleChange}
-                        className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                        className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                           validationErrors.twitter
                             ? "border-red-500 focus:ring-red-500/30"
-                            : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                            : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                         }`}
                         placeholder="https://twitter.com/yourusername"
                       />
@@ -644,7 +645,7 @@ const UserProfile = () => {
 
                     {/* Website */}
                     <div>
-                      <label className="block text-gray-300 text-sm font-medium mb-2 flex items-center">
+                      <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2 flex items-center">
                         <span className="mr-2">🌐</span>
                         Website
                       </label>
@@ -653,10 +654,10 @@ const UserProfile = () => {
                         name="website"
                         value={formData.website}
                         onChange={handleChange}
-                        className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                        className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                           validationErrors.website
                             ? "border-red-500 focus:ring-red-500/30"
-                            : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                            : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                         }`}
                         placeholder="https://yourwebsite.com"
                       />
@@ -705,9 +706,9 @@ const UserProfile = () => {
           </div>
 
           {/* Email Verification Section */}
-          <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 border border-gray-700 shadow-2xl">
+          <div className="bg-[var(--cx-bg-canvas-muted)] rounded-[20px] p-6 border border-[var(--cx-border-subtle)]">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-semibold text-orange-400 flex items-center">
+              <h3 className="text-xl font-semibold text-[var(--cx-text-primary)] flex items-center">
                 <span className="mr-2">✉️</span>
                 Email Verification
               </h3>
@@ -720,7 +721,7 @@ const UserProfile = () => {
                   onClick={() =>
                     setShowEmailVerification(!showEmailVerification)
                   }
-                  className="px-3 py-1 bg-orange-500/20 text-orange-400 text-sm rounded-full hover:bg-orange-500/30 transition-colors"
+                  className="px-3 py-1 bg-orange-500/20 text-[var(--cx-text-primary)] text-sm rounded-full hover:bg-orange-500/30 transition-colors"
                 >
                   {showEmailVerification ? "Hide" : "Verify Email"}
                 </button>
@@ -736,15 +737,15 @@ const UserProfile = () => {
           </div>
 
           {/* Change Password Section */}
-          <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 border border-gray-700 shadow-2xl">
+          <div className="bg-[var(--cx-bg-canvas-muted)] rounded-[20px] p-6 border border-[var(--cx-border-subtle)]">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-xl font-semibold text-orange-400 flex items-center">
+              <h3 className="text-xl font-semibold text-[var(--cx-text-primary)] flex items-center">
                 <span className="mr-2">🔒</span>
                 Change Password
               </h3>
               <button
                 onClick={() => setShowChangePassword(!showChangePassword)}
-                className="px-3 py-1 bg-orange-500/20 text-orange-400 text-sm rounded-full hover:bg-orange-500/30 transition-colors"
+                className="px-3 py-1 bg-orange-500/20 text-[var(--cx-text-primary)] text-sm rounded-full hover:bg-orange-500/30 transition-colors"
               >
                 {showChangePassword ? "Hide" : "Change Password"}
               </button>
@@ -759,7 +760,7 @@ const UserProfile = () => {
                 )}
 
                 <div>
-                  <label className="block text-gray-300 text-sm font-medium mb-2">
+                  <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2">
                     Current Password
                   </label>
                   <input
@@ -767,10 +768,10 @@ const UserProfile = () => {
                     name="oldPassword"
                     value={passwordData.oldPassword}
                     onChange={handlePasswordChange}
-                    className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                    className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                       passwordErrors.oldPassword
                         ? "border-red-500 focus:ring-red-500/30"
-                        : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                        : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                     }`}
                     placeholder="Enter your current password"
                   />
@@ -782,7 +783,7 @@ const UserProfile = () => {
                 </div>
 
                 <div>
-                  <label className="block text-gray-300 text-sm font-medium mb-2">
+                  <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2">
                     New Password
                   </label>
                   <input
@@ -790,10 +791,10 @@ const UserProfile = () => {
                     name="newPassword"
                     value={passwordData.newPassword}
                     onChange={handlePasswordChange}
-                    className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                    className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                       passwordErrors.newPassword
                         ? "border-red-500 focus:ring-red-500/30"
-                        : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                        : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                     }`}
                     placeholder="Enter new password (min 6 characters)"
                   />
@@ -805,7 +806,7 @@ const UserProfile = () => {
                 </div>
 
                 <div>
-                  <label className="block text-gray-300 text-sm font-medium mb-2">
+                  <label className="block text-[var(--cx-text-secondary)] text-sm font-medium mb-2">
                     Confirm New Password
                   </label>
                   <input
@@ -813,10 +814,10 @@ const UserProfile = () => {
                     name="confirmPassword"
                     value={passwordData.confirmPassword}
                     onChange={handlePasswordChange}
-                    className={`w-full px-4 py-3 bg-gray-700/50 border rounded-xl text-white placeholder-gray-400 focus:outline-none focus:ring-2 transition-all duration-200 ${
+                    className={`w-full px-4 py-3 bg-[var(--cx-bg-canvas)] border rounded-xl text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] focus:outline-none focus:ring-2 transition-all duration-200 ${
                       passwordErrors.confirmPassword
                         ? "border-red-500 focus:ring-red-500/30"
-                        : "border-gray-600 focus:ring-orange-500/30 focus:border-orange-500"
+                        : "border-[var(--cx-border-default)] focus:ring-[var(--cx-border-strong)]/25 focus:border-[var(--cx-border-strong)]"
                     }`}
                     placeholder="Confirm your new password"
                   />
@@ -855,7 +856,7 @@ const UserProfile = () => {
               <ShieldAlert className="mr-2" />
               Delete Account
             </h3>
-            <p className="text-gray-400 mb-4">
+            <p className="text-[var(--cx-text-muted)] mb-4">
               Permanently delete your account and all associated data. This
               action cannot be undone.
             </p>
@@ -873,8 +874,8 @@ const UserProfile = () => {
             Object.values(formData).some(
               (val) => typeof val === "string" && val.startsWith("http"),
             )) && (
-            <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 border border-gray-700 shadow-2xl">
-              <h3 className="text-xl font-semibold text-orange-400 mb-6 flex items-center">
+            <div className="bg-[var(--cx-bg-canvas-muted)] rounded-[20px] p-6 border border-[var(--cx-border-subtle)]">
+              <h3 className="text-xl font-semibold text-[var(--cx-text-primary)] mb-6 flex items-center">
                 <span className="mr-2">👁️</span>
                 Profile Preview
               </h3>
@@ -891,7 +892,7 @@ const UserProfile = () => {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <span className="text-2xl text-orange-400">
+                        <span className="text-2xl text-[var(--cx-text-primary)]">
                           {formData.firstName
                             ? formData.firstName.charAt(0).toUpperCase()
                             : "👤"}
@@ -906,7 +907,7 @@ const UserProfile = () => {
                   <h4 className="text-lg font-semibold text-white mb-2">
                     {formData.firstName} {formData.lastName}
                     {formData.age && (
-                      <span className="text-gray-400 text-sm ml-2">
+                      <span className="text-[var(--cx-text-muted)] text-sm ml-2">
                         ({formData.age} years old)
                       </span>
                     )}
@@ -953,7 +954,7 @@ const UserProfile = () => {
                         href={formData.github}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center space-x-1 px-3 py-1 bg-gray-600/20 border border-gray-600/30 rounded-full text-gray-400 text-sm hover:bg-gray-600/30 transition-colors duration-200"
+                        className="flex items-center space-x-1 px-3 py-1 bg-gray-600/20 border border-[var(--cx-border-default)]/30 rounded-full text-[var(--cx-text-muted)] text-sm hover:bg-gray-600/30 transition-colors duration-200"
                       >
                         <span>🐙</span>
                         <span>GitHub</span>
@@ -988,29 +989,29 @@ const UserProfile = () => {
           )}
 
           {/* Contest Stats Section */}
-          <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl p-6 border border-gray-700 shadow-2xl">
-            <h3 className="text-xl font-semibold text-orange-400 mb-6 flex items-center">
+          <div className="bg-[var(--cx-bg-canvas-muted)] rounded-[20px] p-6 border border-[var(--cx-border-subtle)]">
+            <h3 className="text-xl font-semibold text-[var(--cx-text-primary)] mb-6 flex items-center">
               <span className="mr-2">🏆</span>
               Contest Stats
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="bg-gray-700/50 p-4 rounded-xl flex items-center">
+              <div className="bg-[var(--cx-bg-canvas)] p-4 rounded-xl flex items-center">
                 <div className="p-3 bg-orange-500/20 rounded-full mr-4">
                   <span className="text-2xl">🔥</span>
                 </div>
                 <div>
-                  <div className="text-gray-400 text-sm">Contest Streak</div>
+                  <div className="text-[var(--cx-text-muted)] text-sm">Contest Streak</div>
                   <div className="text-white text-2xl font-bold">
                     {profile?.streak || 0}
                   </div>
                 </div>
               </div>
-              <div className="bg-gray-700/50 p-4 rounded-xl flex items-center">
+              <div className="bg-[var(--cx-bg-canvas)] p-4 rounded-xl flex items-center">
                 <div className="p-3 bg-green-500/20 rounded-full mr-4">
                   <span className="text-2xl">🏅</span>
                 </div>
                 <div>
-                  <div className="text-gray-400 text-sm">
+                  <div className="text-[var(--cx-text-muted)] text-sm">
                     Contests Completed
                   </div>
                   <div className="text-white text-2xl font-bold">
@@ -1029,8 +1030,8 @@ const UserProfile = () => {
                 </div>
               ) : contestHistory.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm text-left text-gray-400">
-                    <thead className="text-xs text-gray-400 uppercase bg-gray-700/50">
+                  <table className="w-full text-sm text-left text-[var(--cx-text-muted)]">
+                    <thead className="text-xs text-[var(--cx-text-muted)] uppercase bg-[var(--cx-bg-canvas)]">
                       <tr>
                         <th scope="col" className="px-6 py-3">
                           Contest
@@ -1054,7 +1055,7 @@ const UserProfile = () => {
                         >
                           <th
                             scope="row"
-                            className="px-6 py-4 font-medium text-white whitespace-nowrap"
+                            className="px-6 py-4 font-medium text-[var(--cx-text-primary)] whitespace-nowrap"
                           >
                             {contest.name}
                           </th>
@@ -1075,35 +1076,18 @@ const UserProfile = () => {
           </div>
         </div>
       </div>
-      {showDeleteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
-          <div className="bg-slate-800 rounded-lg p-8 shadow-2xl max-w-md w-full">
-            <h2 className="text-2xl font-bold text-red-400 mb-4">
-              Are you sure?
-            </h2>
-            <p className="text-gray-300 mb-6">
-              This action is irreversible. All your data, including submissions
-              and profile information, will be permanently deleted.
-            </p>
-            <div className="flex justify-end space-x-4">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                className="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white font-semibold rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteAccount}
-                disabled={deleteProfileLoading}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg transition-colors"
-              >
-                {deleteProfileLoading ? "Deleting..." : "Delete Account"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      <ConfirmModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onConfirm={handleDeleteAccount}
+        title="Are you sure?"
+        description="This action is irreversible. All your data, including submissions and profile information, will be permanently deleted."
+        confirmLabel="Delete Account"
+        cancelLabel="Cancel"
+        isLoading={deleteProfileLoading}
+        danger
+      />
+    </AppShell>
   );
 };
 

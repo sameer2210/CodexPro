@@ -13,11 +13,13 @@
    ========================================================================== */
 
 :root {
-  /* Surfaces & Canvas */
-  --cx-bg-canvas: #f0f0f0;
+  /* Surfaces & Canvas (Loopsii Authenticated App Measured) */
+  --cx-bg-shell: #efefef;
+  --cx-bg-canvas: #ffffff;
   --cx-bg-surface: #ffffff;
   --cx-bg-elevated: #fafafa;
-  --cx-bg-muted: #e6e6e6;
+  --cx-bg-muted: #efefef;
+  --cx-bg-nav-active: #e2e2e2;
   --cx-bg-pill: rgba(255, 255, 255, 0.86);
 
   /* Ink & Typography */
@@ -36,9 +38,10 @@
 
   /* Loopsii 5-Tone Pastel Accent System */
   --cx-accent-sky: #bce6fa;
+  --cx-accent-sky-soft: #dcf2fd;
   --cx-accent-sky-muted: #9ec3d5;
   --cx-accent-coral: #fa8e66;
-  --cx-accent-lime: #c4f041;
+  --cx-accent-lime: #d4f35a;
   --cx-accent-lime-soft: #e0f661;
   --cx-accent-amber: #f4bf76;
   --cx-accent-sage: #b2c5ae;
@@ -111,10 +114,12 @@
 
 .dark {
   /* Surfaces & Canvas */
-  --cx-bg-canvas: #0c0d10;
+  --cx-bg-shell: #0c0d10;
+  --cx-bg-canvas: #141519;
   --cx-bg-surface: #141519;
   --cx-bg-elevated: #1c1e24;
   --cx-bg-muted: #22252c;
+  --cx-bg-nav-active: #272a33;
   --cx-bg-pill: rgba(20, 21, 25, 0.86);
 
   /* Ink & Typography */

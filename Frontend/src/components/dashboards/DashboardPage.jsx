@@ -10,12 +10,15 @@ import {
   fetchHeatmapData,
 } from "../../utils/apis/dashboardApi";
 import { getAcademyToken } from "../../api/authTokens";
+import AppShell from "../layout/AppShell";
+import Button from "../ui/Button";
+import Card from "../ui/Card";
+import EmptyState from "../ui/EmptyState";
 import SidebarProfileCard from "../common/SidebarProfileCard";
 import StatsOverview from "../project/StatsOverview";
 import HeatmapCalendar from "../common/HeatmapCalendar";
 import SubmissionsTabs from "../project/SubmissionsTabs";
 import ProblemCard from "../contest/ProblemCard";
-import Navbar from "../layout/Navbar";
 import LoadingSpinner from "../ui/LoadingSpinner";
 import { getSocket } from "../../utils/socket";
 import { useAuth } from "../../context/AuthContext";
@@ -177,7 +180,7 @@ const DashboardPage = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-900 to-black">
+      <div className="min-h-screen flex items-center justify-center bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)]">
         <LoadingSpinner size="xl" />
       </div>
     );
@@ -185,58 +188,60 @@ const DashboardPage = () => {
 
   if (requiresAcademyAuth) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-900 to-black font-poppins text-gray-100">
-        <Navbar />
-        <div className="min-h-[80vh] flex items-center justify-center p-6">
-          <div className="bg-gray-800/80 border border-cyan-500/30 rounded-2xl p-8 max-w-md text-center backdrop-blur-sm">
-            <h2 className="text-2xl font-bold text-white mb-3">
+      <AppShell eyebrow="Statistics" title="Academy Stats">
+        <div className="min-h-[60vh] flex items-center justify-center p-4">
+          <Card className="max-w-md w-full text-center p-8 space-y-4">
+            <h2 className="text-xl font-semibold tracking-tight">
               Academy Account Required
             </h2>
-            <p className="text-gray-300 text-sm mb-6">
+            <p className="text-xs sm:text-sm text-[var(--cx-text-secondary)]">
               You are currently signed in with a Team Collaboration session.
               Sign in with your individual Academy account to view personal
               problem-solving stats, streaks, and submissions.
             </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+            <div className="flex flex-col sm:flex-row gap-2.5 justify-center pt-2">
               <Link
                 to="/login"
-                className="px-6 py-2.5 bg-cyan-500 text-black rounded-lg hover:bg-cyan-400 transition-colors font-semibold text-sm"
+                className="px-5 py-2 rounded-full bg-[var(--cx-accent-lime)] text-black font-medium text-xs"
               >
                 Sign In
               </Link>
               <Link
                 to="/dashboard"
-                className="px-6 py-2.5 bg-gray-700 text-white rounded-lg hover:bg-gray-600 transition-colors font-semibold text-sm"
+                className="px-5 py-2 rounded-full border border-[var(--cx-border-default)] text-[var(--cx-text-primary)] font-medium text-xs"
               >
                 Back to Workspace
               </Link>
             </div>
-          </div>
+          </Card>
         </div>
-      </div>
+      </AppShell>
     );
   }
 
   if (error) return <ErrorDisplay message={error} onRetry={fetchDashboardData} />;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-900 to-black font-poppins text-gray-100">
-      <Navbar />
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-4 gap-8 p-6 md:p-8">
+    <AppShell
+      eyebrow="Statistics"
+      title="Progress & Activity"
+      subtitle="Track your solved problems, streaks, badges, and submission history."
+    >
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {partialErrors.length > 0 && (
-          <div className="lg:col-span-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="lg:col-span-4 rounded-[12px] border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-[var(--cx-status-warning)] flex flex-wrap items-center justify-between gap-3">
             <span>Some widgets could not load: {partialErrors.join(" · ")}</span>
             <button
               type="button"
               onClick={fetchDashboardData}
-              className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 font-medium transition-colors"
+              className="px-3 py-1 rounded-full bg-amber-500/20 font-medium cursor-pointer"
             >
               Retry
             </button>
           </div>
         )}
 
-        <div className="lg:col-span-1 space-y-8">
+        <div className="lg:col-span-1 space-y-6">
           <SidebarProfileCard
             user={displayUser}
             stats={dashboardData.allProblems}
@@ -244,7 +249,7 @@ const DashboardPage = () => {
           />
         </div>
 
-        <div className="lg:col-span-3 space-y-8">
+        <div className="lg:col-span-3 space-y-6">
           <StatsOverview
             stats={dashboardData.allProblems}
             streaks={dashboardData.streaks}
@@ -256,50 +261,44 @@ const DashboardPage = () => {
 
           <HeatmapCalendar activity={dashboardData.activity} />
 
-          <div className="bg-gradient-to-br from-gray-800 to-gray-900 border border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-orange-400 flex items-center">
-                  <span className="mr-2">🎯</span>
-                  Recent Problems
-                </h2>
-                <Link
-                  to="/problems"
-                  className="text-orange-400 hover:text-orange-300 font-semibold text-sm transition-colors duration-200 hover:underline"
-                >
-                  View all →
-                </Link>
-              </div>
-
-              <div className="space-y-4">
-                {dashboardData.allProblems?.problems?.length > 0 ? (
-                  dashboardData.allProblems.problems
-                    .slice(0, 5)
-                    .map((problem) => (
-                      <div
-                        key={problem._id}
-                        className="group p-4 rounded-xl border border-gray-700 hover:border-orange-500/50 bg-gray-800/50 hover:bg-gray-700/50 transition-all duration-300"
-                      >
-                        <ProblemCard problem={problem} compact />
-                      </div>
-                    ))
-                ) : (
-                  <div className="flex flex-col items-center justify-center py-12 text-center">
-                    <div className="text-6xl mb-4 opacity-50">🚀</div>
-                    <div className="text-gray-400 text-lg mb-2">
-                      No problems available yet
-                    </div>
-                    <Link
-                      to="/problems"
-                      className="px-6 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-colors duration-200 font-semibold"
-                    >
-                      Browse Problems
-                    </Link>
-                  </div>
-                )}
-              </div>
+          <Card>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-semibold tracking-tight">
+                Recent Problems
+              </h2>
+              <Link
+                to="/problems"
+                className="text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] underline underline-offset-4"
+              >
+                View all →
+              </Link>
             </div>
-          </div>
+
+            <div className="space-y-3">
+              {dashboardData.allProblems?.problems?.length > 0 ? (
+                dashboardData.allProblems.problems
+                  .slice(0, 5)
+                  .map((problem) => (
+                    <div
+                      key={problem._id}
+                      className="p-3.5 rounded-[12px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)]"
+                    >
+                      <ProblemCard problem={problem} compact />
+                    </div>
+                  ))
+              ) : (
+                <EmptyState
+                  title="No problems available yet"
+                  description="Explore the problem catalog to start building your streak."
+                  action={
+                    <Link to="/problems">
+                      <Button size="sm">Browse Problems</Button>
+                    </Link>
+                  }
+                />
+              )}
+            </div>
+          </Card>
 
           <SubmissionsTabs
             submissions={dashboardData.fullSubmissions}
@@ -307,26 +306,23 @@ const DashboardPage = () => {
           />
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 };
 
 const ErrorDisplay = ({ message, onRetry }) => (
-  <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-900 to-black">
-    <div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-8 max-w-md text-center backdrop-blur-sm">
-      <div className="text-6xl mb-4">⚠️</div>
-      <h3 className="text-2xl font-bold text-red-400 mb-4">
+  <div className="min-h-screen flex items-center justify-center bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] p-4">
+    <Card className="max-w-md w-full text-center p-8 space-y-4">
+      <h3 className="text-xl font-semibold text-[var(--cx-status-error)]">
         Oops! Something went wrong
       </h3>
-      <p className="text-gray-300 mb-6">{message}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="px-6 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors duration-200 font-semibold"
-      >
-        Try Again
-      </button>
-    </div>
+      <p className="text-xs sm:text-sm text-[var(--cx-text-secondary)]">{message}</p>
+      <div>
+        <Button size="sm" onClick={onRetry}>
+          Try Again
+        </Button>
+      </div>
+    </Card>
   </div>
 );
 
