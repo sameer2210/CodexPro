@@ -71,6 +71,11 @@ For meaningful work:
 - Treat schema/API changes as migrations; document rollback and compatibility.
 - Do not commit, push, deploy, delete data, rotate production credentials, or change production configuration without suitable authorization.
 
+## UI & Design System Rules (Frontend)
+- Read `Frontend/docs/CODEX_DESIGN_SYSTEM.md` and `Frontend/AGENTS.md` before creating or modifying any UI.
+- Treat the redesigned Landing, Login, and Register screens as the single visual source of truth.
+- Always consume centralized `--cx-*` tokens in `Frontend/src/index.css`, `Frontend/src/components/ui/*`, and `Frontend/src/lib/motion.js`. Never invent arbitrary color palettes, fonts, gradients, or duplicate UI primitives.
+
 ## Verification labels
 - **Verified:** reproduced by inspection/test/command in the current checkout.
 - **Reported:** stated in supplied report but not reproduced in current checkout.

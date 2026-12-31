@@ -81,7 +81,7 @@ const StudyLayout = ({
   }, [academyProfile, authUser]);
 
   return (
-    <div className="min-h-screen bg-[#0A0A0B] text-[#F4F4F5] flex">
+    <div className="min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] flex transition-colors duration-200">
       {!hideSidebar && (
         <StudySidebar
           collapsed={collapsed}

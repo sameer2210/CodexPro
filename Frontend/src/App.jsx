@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { MotionConfig } from "framer-motion";
 import { Toaster } from "sonner";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
 import Routes from "./routes/Routes";
@@ -129,7 +130,8 @@ const App = () => {
     !!academyUser?.emailId && academyUser?.emailVerified === false;
 
   return (
-    <ErrorBoundary>
+    <MotionConfig reducedMotion="user">
+      <ErrorBoundary>
       <Routes />
       {showEmailVerificationPopup && (
         <EmailVerificationPopup user={academyUser} />
@@ -153,6 +155,7 @@ const App = () => {
         }}
       />
     </ErrorBoundary>
+    </MotionConfig>
   );
 };
 

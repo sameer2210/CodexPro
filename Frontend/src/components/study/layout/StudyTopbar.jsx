@@ -11,7 +11,7 @@ const StudyTopbar = ({
   const navigate = useNavigate();
 
   return (
-    <header className="h-14 px-4 bg-[#0A0A0B] border-b border-[#232326] flex items-center justify-between gap-3 flex-shrink-0">
+    <header className="h-14 px-4 bg-[var(--study-bg-base)] border-b border-[var(--study-border-subtle)] flex items-center justify-between gap-3 flex-shrink-0 transition-colors">
       {/* Left: Mobile / Workspace menu + Optional Brand + POTD Pill */}
       <div className="flex items-center gap-3 min-w-0">
         {onOpenMobileMenu && (
@@ -19,7 +19,7 @@ const StudyTopbar = ({
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open study navigation"
-            className={`p-1.5 rounded-lg bg-[#141416] border border-[#232326] text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer ${
+            className={`p-1.5 rounded-lg bg-[var(--study-bg-card)] border border-[var(--study-border-subtle)] text-[var(--study-text-secondary)] hover:text-[var(--study-text-primary)] cursor-pointer ${
               showBrand ? "" : "lg:hidden"
             }`}
           >
@@ -31,9 +31,9 @@ const StudyTopbar = ({
           <button
             type="button"
             onClick={() => navigate("/study")}
-            className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#141416] border border-[#232326] text-xs font-semibold text-[#F4F4F5] cursor-pointer"
+            className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--study-bg-card)] border border-[var(--study-border-subtle)] text-xs font-semibold text-[var(--study-text-primary)] cursor-pointer"
           >
-            <span className="w-5 h-5 rounded bg-[#2563EB] flex items-center justify-center text-[10px] font-bold">
+            <span className="w-5 h-5 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] flex items-center justify-center text-[10px] font-bold">
               CX
             </span>
             <span className="hidden sm:inline">CodeX Study</span>
@@ -44,7 +44,7 @@ const StudyTopbar = ({
           <button
             type="button"
             onClick={() => navigate(`/study/dsa/${potdProblem._id}`)}
-            className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#141416] border border-[#232326] hover:border-[#323236] text-xs text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors truncate max-w-xs cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--study-bg-card)] border border-[var(--study-border-subtle)] hover:border-[var(--study-border-hover)] text-xs text-[var(--study-text-secondary)] hover:text-[var(--study-text-primary)] transition-colors truncate max-w-xs cursor-pointer"
           >
             <Sparkles className="w-3 h-3 text-[#22C55E] flex-shrink-0" />
             <span className="truncate">POTD: {potdProblem.title}</span>

@@ -8,6 +8,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import Layout from "../components/layout/Layout";
+import AuthLayout from "../components/auth/AuthLayout";
 import { getValidAcademyToken, getValidTeamToken } from "../api/authTokens";
 import { useAppSelector } from "../store/hooks";
 
@@ -161,8 +162,10 @@ const Routes = () => {
             <Route element={<Layout />}>
               <Route path="/" element={<Landing />} />
             </Route>
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+            <Route element={<AuthLayout />}>
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+            </Route>
             <Route path="/invite/:token" element={<AcceptInvite />} />
             <Route
               path="/academy/login"

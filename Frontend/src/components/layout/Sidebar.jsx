@@ -127,24 +127,16 @@ const Sidebar = ({
   const isCollapsedView = !isMobile && isCollapsed;
   const navLinkClass = (isActive) => {
     const base =
-      "group/item relative flex items-center rounded-full transition-all";
-    const layout = isCollapsedView ? "justify-center p-1" : "gap-3 px-4 py-3.5";
+      "group/item relative flex items-center rounded-full transition-colors duration-200";
+    const layout = isCollapsedView ? "justify-center p-1" : "gap-3 px-4 py-3";
     const state = isActive
-      ? isDarkMode
-        ? "bg-[#17E1FF]/10 text-[#17E1FF] font-bold border border-[#17E1FF]/20"
-        : "bg-[#0B0E11] text-[#E6E8E5] font-bold  "
-      : isDarkMode
-        ? "text-[#E6E8E5]/50 hover:bg-white/5 hover:text-[#E6E8E5]"
-        : "text-[#0B0E11]/70 hover:bg-[#0B0E11]/15 hover:text-[#0B0E11]";
+      ? "bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] font-semibold"
+      : "text-[var(--cx-text-secondary)] hover:bg-[var(--cx-bg-muted)] hover:text-[var(--cx-text-primary)]";
     return `${base} ${layout} ${state}`;
   };
 
   const iconShellClass = isCollapsedView
-    ? `flex items-center justify-center w-10 h-9.5 p-2 rounded-full border ${
-        isDarkMode
-          ? "bg-white/5 border-white/10 group-hover/item:bg-white/10"
-          : "bg-white/90 border-[#0B0E11]/10 group-hover/item:bg-white"
-      }`
+    ? "flex items-center justify-center w-10 h-9.5 p-2 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] group-hover/item:border-[var(--cx-border-default)]"
     : "flex items-center justify-center";
 
   return (
@@ -158,14 +150,8 @@ const Sidebar = ({
       onMouseEnter={handleHoverExpand}
       onMouseLeave={handleHoverCollapse}
       aria-hidden={isMobile && !isOpen}
-      className={`fixed left-0 top-0 h-screen z-50 group flex flex-col overflow-hidden ${
-        isDarkMode
-          ? "bg-[#0B0E11] border-r border-white/5"
-          : "bg-[#E6E8E5] border-r border-[#0B0E11]/15"
-      } ${!isMobile && !isCollapsed ? "shadow-2xl" : ""} ${isMobile && !isOpen ? "pointer-events-none" : ""}`}
+      className={`fixed left-0 top-0 h-screen z-50 group flex flex-col overflow-hidden bg-[var(--cx-bg-surface)] border-r border-[var(--cx-border-subtle)] ${!isMobile && !isCollapsed ? "shadow-[var(--cx-shadow-float)]" : ""} ${isMobile && !isOpen ? "pointer-events-none" : ""}`}
     >
-      {/* Subtle glow effect */}
-      <div className="absolute inset-0 bg-gradient-to-b from-[#17E1FF]/5 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
 
       <div
         className={`h-full min-h-0 flex flex-col relative z-10 ${isCollapsedView ? "px-3 py-4" : "p-4"}`}

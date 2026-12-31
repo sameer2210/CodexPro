@@ -1,13 +1,20 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, Eye, EyeOff, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../api/config";
+import {
+  AuthCard,
+  AuthDivider,
+  AuthFooter,
+  AuthHeader,
+  AuthInput,
+  AuthSubmitButton,
+  PasswordInput,
+} from "../../components/auth/AuthPrimitives";
 import GoogleSignInButton from "../../components/auth/GoogleSignInButton";
-import { HUDLabel, LEDIndicator } from "../../components/background/HUD";
 import { useAuth } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
 import { notify } from "../../lib/notify";
+import { MOTION_DURATION, MOTION_EASE } from "../../lib/motion";
 import { useAppDispatch } from "../../store/hooks";
 import { clearError, registerUser, setTeamSession } from "../../store/slices/authSlice";
 import logger from "../../utils/logger";
@@ -15,7 +22,6 @@ import logger from "../../utils/logger";
 const Register = () => {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const { isDarkMode } = useTheme();
   const {
     register: registerIndividual,
     verifyEmailOtp,
@@ -281,462 +287,267 @@ const Register = () => {
   };
 
   return (
-    <div
-      className={`relative min-h-screen w-full overflow-hidden flex flex-col justify-between font-sans selection:bg-[#17E1FF] selection:text-black ${
-        isDarkMode
-          ? "bg-[#0B0E11] text-[#E6E8E5]"
-          : "bg-[#F4F5F3] text-[#0B0E11]"
-      }`}
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: MOTION_DURATION.normal, ease: MOTION_EASE.primary }}
+      className="w-full flex justify-center"
     >
-      <header className="relative z-50 p-6 md:p-8 flex justify-between items-center">
-        <div className="flex items-center gap-4">
-          <LEDIndicator status="online" />
-          <span
-            className={`font-mono text-[10px] tracking-[0.3em] uppercase ${
-              isDarkMode ? "text-white/40" : "text-[#0B0E11]/60"
-            }`}
-          >
-            CodeX Registration
-          </span>
+      <AuthCard>
+        <AuthHeader
+          title="Welcome to CodeX"
+          linkPrompt="Already have an account?"
+          linkText="Log in"
+          linkTo="/login"
+        />
+
+        {/* Mode Switcher */}
+        <div
+          className="mb-5 grid grid-cols-2 rounded-full border border-black/10 bg-[#F4F4F5] p-1"
+          role="tablist"
+          aria-label="Registration mode"
+        >
+          {[
+            { id: "individual", label: "Individual Account" },
+            { id: "team", label: "Team Workspace" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={authMode === tab.id}
+              onClick={() => switchMode(tab.id)}
+              className={`rounded-full py-2 text-xs font-medium transition-all cursor-pointer ${
+                authMode === tab.id
+                  ? "bg-black text-white shadow-sm"
+                  : "text-black/60 hover:text-black"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-        <button
-          type="button"
-          onClick={() => navigate("/")}
-          className={`font-mono text-[10px] tracking-widest uppercase transition-colors ${
-            isDarkMode
-              ? "text-white/40 hover:text-white"
-              : "text-[#0B0E11]/60 hover:text-[#0B0E11]"
-          }`}
-        >
-          Back to Home →
-        </button>
-      </header>
 
-      <main className="relative z-10 flex-1 flex items-center justify-center px-6 py-12">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-xl"
-        >
-          <div className="mb-10 space-y-3">
-            <div
-              className={`inline-flex items-center gap-3 px-4 py-1.5 rounded-full border backdrop-blur-sm ${
-                isDarkMode
-                  ? "border-white/10 bg-white/5"
-                  : "border-[#0B0E11]/10 bg-white/80"
-              }`}
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="mb-4 rounded-[12px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
             >
-              <LEDIndicator />
-              <span
-                className={`text-[12px] font-mono tracking-[0.3em] uppercase ${
-                  isDarkMode ? "text-white/40" : "text-[#0B0E11]/60"
-                }`}
-              >
-                01 / CREATE ACCOUNT
-              </span>
-            </div>
-            <h1 className="text-4xl md:text-5xl font-black tracking-[-0.03em] uppercase leading-none">
-              Join{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-b from-[#17E1FF] to-[#17E1FF]/40">
-                CodeX
-              </span>
-            </h1>
-            <p
-              className={`text-sm md:text-base ${
-                isDarkMode ? "text-white/50" : "text-[#0B0E11]/70"
-              }`}
-            >
-              Create your personal CodeX account or register a collaborative Team Workspace.
-            </p>
-          </div>
-
-          {/* Mode Switcher */}
-          <div
-            className={`mb-8 grid grid-cols-2 rounded-xl border p-1 ${
-              isDarkMode
-                ? "border-white/10 bg-white/[0.03]"
-                : "border-[#0B0E11]/10 bg-white"
-            }`}
-            role="tablist"
-            aria-label="Registration mode"
-          >
-            {[
-              { id: "individual", label: "Individual Account" },
-              { id: "team", label: "Team Workspace" },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={authMode === tab.id}
-                onClick={() => switchMode(tab.id)}
-                className={`rounded-lg py-2.5 text-xs font-mono uppercase tracking-wider transition-all ${
-                  authMode === tab.id
-                    ? "bg-[#17E1FF] text-black font-bold"
-                    : isDarkMode
-                      ? "text-white/60 hover:text-white"
-                      : "text-[#0B0E11]/60 hover:text-[#0B0E11]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <AnimatePresence>
-            {error && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="mb-6 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-300"
-              >
-                <p>{error}</p>
-                {unverifiedExistingEmail && (
-                  <button
-                    type="button"
-                    onClick={() => handleResendOtp(unverifiedExistingEmail)}
-                    disabled={busy}
-                    className="mt-2 underline text-[#17E1FF] font-semibold text-xs"
-                  >
-                    Verify existing account / Resend OTP
-                  </button>
-                )}
-              </motion.div>
-            )}
-            {infoMessage && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="mb-6 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
-              >
-                {infoMessage}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {authMode === "individual" ? (
-            verificationEmail ? (
-              <form onSubmit={handleVerifyOtp} className="space-y-5">
-                <p
-                  className={`text-sm ${
-                    isDarkMode ? "text-white/70" : "text-[#0B0E11]/70"
-                  }`}
-                >
-                  Enter the 6-digit OTP for{" "}
-                  <span className="font-semibold text-[#17E1FF]">
-                    {verificationEmail}
-                  </span>
-                </p>
-                <label className="block">
-                  <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                    Verification OTP
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                    disabled={busy}
-                    placeholder="123456"
-                    className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 tracking-[0.3em] font-mono outline-none focus:border-[#17E1FF] ${
-                      isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                    }`}
-                  />
-                </label>
+              <p>{error}</p>
+              {unverifiedExistingEmail && (
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={() => handleResendOtp(unverifiedExistingEmail)}
                   disabled={busy}
-                  className="w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="mt-1.5 underline font-semibold text-black cursor-pointer"
                 >
-                  {busy ? "Verifying…" : "Verify Email"}
-                  {!busy && <ChevronRight size={16} />}
+                  Verify existing account / Resend OTP
                 </button>
-                <div className="flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    onClick={() => handleResendOtp(verificationEmail)}
-                    disabled={busy || resendCooldown > 0}
-                    className="underline text-[#17E1FF] disabled:opacity-50"
-                  >
-                    {resendCooldown > 0
-                      ? `Resend code (${resendCooldown}s)`
-                      : "Resend verification code"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVerificationEmail(null);
-                      setOtp("");
-                      setError(null);
-                      setInfoMessage(null);
-                    }}
-                    className="opacity-60 hover:opacity-100 underline"
-                  >
-                    Back
-                  </button>
+              )}
+            </motion.div>
+          )}
+          {infoMessage && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="mb-4 rounded-[12px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700"
+            >
+              {infoMessage}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {authMode === "individual" ? (
+          verificationEmail ? (
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <p className="text-xs text-black/70">
+                Enter the 6-digit OTP for{" "}
+                <span className="font-semibold text-black">
+                  {verificationEmail}
+                </span>
+              </p>
+              <AuthInput
+                id="register-verify-otp"
+                label="Verification OTP"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                disabled={busy}
+                placeholder="123456"
+                className="tracking-[0.25em] font-mono text-center"
+              />
+              <AuthSubmitButton isLoading={busy}>
+                {busy ? "Verifying…" : "Verify Email"}
+              </AuthSubmitButton>
+              <div className="flex items-center justify-between text-xs pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleResendOtp(verificationEmail)}
+                  disabled={busy || resendCooldown > 0}
+                  className="underline text-black/70 hover:text-black disabled:opacity-50 cursor-pointer"
+                >
+                  {resendCooldown > 0
+                    ? `Resend code (${resendCooldown}s)`
+                    : "Resend verification code"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVerificationEmail(null);
+                    setOtp("");
+                    setError(null);
+                    setInfoMessage(null);
+                  }}
+                  className="text-black/55 hover:text-black underline cursor-pointer"
+                >
+                  Back
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <form onSubmit={handleIndividualSubmit} className="space-y-3.5">
+                <AuthInput
+                  id="register-name"
+                  label="Name"
+                  type="text"
+                  value={individualForm.firstName}
+                  onChange={onIndividualChange("firstName")}
+                  disabled={busy}
+                  placeholder="Your name"
+                />
+
+                <AuthInput
+                  id="register-email"
+                  label="Email"
+                  type="email"
+                  value={individualForm.emailId}
+                  onChange={onIndividualChange("emailId")}
+                  disabled={busy}
+                  placeholder="you@example.com"
+                />
+
+                <PasswordInput
+                  id="register-password"
+                  label="Password"
+                  value={individualForm.password}
+                  onChange={onIndividualChange("password")}
+                  disabled={busy}
+                  placeholder="At least 6 characters"
+                  showPassword={showPassword}
+                  onTogglePassword={() => setShowPassword((v) => !v)}
+                />
+
+                <AuthInput
+                  id="register-confirm-password"
+                  label="Confirm password"
+                  type={showPassword ? "text" : "password"}
+                  value={individualForm.confirmPassword}
+                  onChange={onIndividualChange("confirmPassword")}
+                  disabled={busy}
+                  placeholder="Re-enter password"
+                />
+
+                <div className="pt-1">
+                  <AuthSubmitButton isLoading={busy}>
+                    {busy ? "Creating…" : "Create Account"}
+                  </AuthSubmitButton>
                 </div>
               </form>
-            ) : (
-              <>
-                <form onSubmit={handleIndividualSubmit} className="space-y-4">
-                  <label className="block">
-                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                      Name
-                    </span>
-                    <input
-                      type="text"
-                      value={individualForm.firstName}
-                      onChange={onIndividualChange("firstName")}
-                      disabled={busy}
-                      placeholder="Your name"
-                      className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                        isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                      }`}
-                    />
-                  </label>
 
-                  <label className="block">
-                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                      Email
-                    </span>
-                    <input
-                      type="email"
-                      value={individualForm.emailId}
-                      onChange={onIndividualChange("emailId")}
-                      disabled={busy}
-                      placeholder="you@example.com"
-                      className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                        isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                      }`}
-                    />
-                  </label>
-
-                  <label className="block">
-                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                      Password
-                    </span>
-                    <div className="relative mt-2">
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={individualForm.password}
-                        onChange={onIndividualChange("password")}
-                        disabled={busy}
-                        placeholder="At least 6 characters"
-                        className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
-                          isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
-                        aria-label="Toggle password visibility"
-                      >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                  </label>
-
-                  <label className="block">
-                    <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                      Confirm password
-                    </span>
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      value={individualForm.confirmPassword}
-                      onChange={onIndividualChange("confirmPassword")}
-                      disabled={busy}
-                      placeholder="Re-enter password"
-                      className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                        isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                      }`}
-                    />
-                  </label>
-
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {busy ? "Creating…" : "Create Account"}
-                    {!busy && <ChevronRight size={16} />}
-                  </button>
-                </form>
-
-                <div className="my-6 flex items-center gap-3">
-                  <div
-                    className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
-                  />
-                  <span className="font-mono text-[10px] uppercase opacity-40">
-                    or
-                  </span>
-                  <div
-                    className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
-                  />
-                </div>
-
-                <GoogleSignInButton
-                  onCredential={handleGoogleCredential}
-                  onError={handleGoogleError}
-                  disabled={busy}
-                  text="signup_with"
-                />
-              </>
-            )
-          ) : (
-            <form onSubmit={handleTeamSubmit} className="space-y-5">
-              <label className="block">
-                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                  Team Name*
-                </span>
-                <input
-                  type="text"
-                  name="teamName"
-                  value={formData.teamName}
-                  onChange={handleTeamChange}
-                  autoComplete="organization"
-                  required
-                  disabled={busy}
-                  placeholder="Enter workspace name"
-                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                  }`}
-                />
-              </label>
-
-              <label className="block">
-                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                  Admin Name*
-                </span>
-                <input
-                  type="text"
-                  name="adminName"
-                  value={formData.adminName}
-                  onChange={handleTeamChange}
-                  autoComplete="name"
-                  required
-                  disabled={busy}
-                  placeholder="Workspace admin name"
-                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                  }`}
-                />
-              </label>
-
-              <label className="block">
-                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                  Admin Email*
-                </span>
-                <input
-                  type="email"
-                  name="adminEmail"
-                  value={formData.adminEmail}
-                  onChange={handleTeamChange}
-                  autoComplete="email"
-                  required
-                  disabled={busy}
-                  placeholder="admin@example.com"
-                  className={`mt-2 w-full rounded-xl border bg-transparent px-4 py-3 outline-none focus:border-[#17E1FF] ${
-                    isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                  }`}
-                />
-              </label>
-
-              <label className="block">
-                <span className="font-mono text-[10px] uppercase tracking-widest opacity-60">
-                  Team Password*
-                </span>
-                <div className="relative mt-2">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    value={formData.password}
-                    onChange={handleTeamChange}
-                    autoComplete="new-password"
-                    required
-                    disabled={busy}
-                    placeholder="Secure team password"
-                    className={`w-full rounded-xl border bg-transparent px-4 py-3 pr-12 outline-none focus:border-[#17E1FF] ${
-                      isDarkMode ? "border-white/15" : "border-[#0B0E11]/15"
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100"
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-              </label>
-
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full h-12 rounded-full border border-[#17E1FF]/40 bg-[#17E1FF]/10 font-bold uppercase tracking-widest text-sm hover:bg-[#17E1FF] hover:text-black transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                {busy ? "Creating Team…" : "Create Team Workspace"}
-                {!busy && <ChevronRight size={16} />}
-              </button>
-
-              <div className="my-4 flex items-center gap-3">
-                <div
-                  className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
-                />
-                <span className="font-mono text-[10px] uppercase opacity-40">
-                  or create workspace with google
-                </span>
-                <div
-                  className={`h-px flex-1 ${isDarkMode ? "bg-white/10" : "bg-black/10"}`}
-                />
-              </div>
+              <AuthDivider />
 
               <GoogleSignInButton
-                onCredential={handleTeamGoogleCredential}
+                onCredential={handleGoogleCredential}
                 onError={handleGoogleError}
                 disabled={busy}
                 text="signup_with"
               />
-            </form>
-          )}
+            </>
+          )
+        ) : (
+          <form onSubmit={handleTeamSubmit} className="space-y-3.5">
+            <AuthInput
+              id="team-reg-name"
+              label="Team Name*"
+              type="text"
+              name="teamName"
+              value={formData.teamName}
+              onChange={handleTeamChange}
+              autoComplete="organization"
+              required
+              disabled={busy}
+              placeholder="Enter workspace name"
+            />
 
-          <div
-            className={`mt-12 pt-6 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-              isDarkMode ? "border-white/5" : "border-[#0B0E11]/10"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <UserPlus
-                size={16}
-                className={isDarkMode ? "text-white/30" : "text-[#0B0E11]/40"}
-              />
-              <p
-                className={`text-sm font-mono ${
-                  isDarkMode ? "text-white/50" : "text-[#0B0E11]/70"
-                }`}
-              >
-                Already have an account?{" "}
-                <button
-                  type="button"
-                  onClick={() => navigate("/login")}
-                  className="underline text-[#17E1FF] font-bold"
-                >
-                  Sign In
-                </button>
-              </p>
+            <AuthInput
+              id="team-reg-admin-name"
+              label="Admin Name*"
+              type="text"
+              name="adminName"
+              value={formData.adminName}
+              onChange={handleTeamChange}
+              autoComplete="name"
+              required
+              disabled={busy}
+              placeholder="Workspace admin name"
+            />
+
+            <AuthInput
+              id="team-reg-admin-email"
+              label="Admin Email*"
+              type="email"
+              name="adminEmail"
+              value={formData.adminEmail}
+              onChange={handleTeamChange}
+              autoComplete="email"
+              required
+              disabled={busy}
+              placeholder="admin@example.com"
+            />
+
+            <PasswordInput
+              id="team-reg-password"
+              label="Team Password*"
+              name="password"
+              value={formData.password}
+              onChange={handleTeamChange}
+              autoComplete="new-password"
+              required
+              disabled={busy}
+              placeholder="Secure team password"
+              showPassword={showPassword}
+              onTogglePassword={() => setShowPassword((v) => !v)}
+            />
+
+            <div className="pt-1">
+              <AuthSubmitButton isLoading={busy}>
+                {busy ? "Creating Team…" : "Create Team Workspace"}
+              </AuthSubmitButton>
             </div>
-            <div className="flex gap-6">
-              <HUDLabel label="NETWORK" value="SECURE" />
-              <HUDLabel label="LATENCY" value="12MS" />
-            </div>
-          </div>
-        </motion.div>
-      </main>
-    </div>
+
+            <AuthDivider label="or create with google" />
+
+            <GoogleSignInButton
+              onCredential={handleTeamGoogleCredential}
+              onError={handleGoogleError}
+              disabled={busy}
+              text="signup_with"
+            />
+          </form>
+        )}
+
+        <AuthFooter>
+          By creating an account, you agree to CodeX workspace terms and privacy policy.
+        </AuthFooter>
+      </AuthCard>
+    </motion.div>
   );
 };
 

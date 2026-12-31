@@ -1,8 +1,8 @@
 import React from "react";
 
-const Input = ({ className, ...props }) => {
+const Input = ({ className = "", ...props }) => {
   const classes = `
-    w-full bg-slate-800/60 border border-slate-600/60 text-white placeholder-slate-400 px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-orange-400/50 transition-all duration-300 hover:bg-slate-700/70 hover:border-slate-500/70 shadow-lg focus:shadow-orange-500/20 backdrop-blur-sm
+    w-full rounded-[12px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] px-4 py-2.5 text-sm text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] transition-colors duration-200 focus:outline-none focus:border-[var(--cx-border-strong)] focus:ring-2 focus:ring-[var(--cx-border-subtle)] disabled:opacity-50
     ${className}
   `;
 
@@ -10,3 +10,4 @@ const Input = ({ className, ...props }) => {
 };
 
 export { Input };
+export default Input;

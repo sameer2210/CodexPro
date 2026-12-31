@@ -1,35 +1,25 @@
 # CodeX Design System
 
-**Status:** Directional proposal; validate with student prototypes and usability feedback.
+**Status:** Implemented (Loopsii-inspired Studio Design Language — 2026-12-31)
 
 ## Product feel
-Modern, focused, welcoming, developer-oriented, motivating. Avoid clutter and enterprise-admin styling.
+Clean, tactile, architectural studio aesthetic (`#F0F0F0` light canvas / `#0C0D10` dark canvas) with crisp black/white ink, 1px architectural grid lines with `4px–5px` square intersection nodes, `Caveat` handwritten editorial accents, and a 5-tone pastel highlight system (`#BCE6FA` sky, `#9EC3D5` muted sky, `#FA8E66` coral, `#C4F041` lime, `#E0F661` soft lime, `#F4BF76` amber, `#B2C5AE` sage).
 
 ## Principles
 - One clear primary task per screen.
 - Connect code, visualization, and explanation.
 - Make participant presence, connectivity, edit permissions, and shared state visible.
-- Explain hints, scores, and recommendations.
-- Accessibility: keyboard support, visible focus, readable contrast, semantic labels, reduced motion.
-- Responsive layouts that remain useful on small screens rather than shrinking desktop UI.
+- Accessibility: keyboard support, visible `:focus-visible` rings, readable contrast, semantic labels, and `<MotionConfig reducedMotion="user">` at the app root (`Frontend/src/App.jsx`).
+- Responsive layouts that remain useful from `320px` to `1920px` rather than shrinking desktop UI.
 
-## Visual foundation
-Use a neutral surface palette and restrained accent. Define semantic tokens for background, surface, text, muted text, border, focus, success, warning, and error. Support light/dark themes only if both can be maintained and tested. Audit current typography and component conventions before replacing them. Define spacing, radius, elevation, and motion tokens centrally.
+## Centralized Tokens (`Frontend/src/index.css`)
+All future UI work **must** consume `--cx-*` semantic tokens (and `--study-*` aliases) rather than hardcoding hex colors:
+- **Typography:** `Plus Jakarta Sans` (open-source geometric grotesque fallback for `Saans VF`), `Caveat` (`.font-script`), `Geist Mono` (`font-mono`).
+- **Surfaces:** `--cx-bg-canvas`, `--cx-bg-surface`, `--cx-bg-elevated`, `--cx-bg-muted`, `--cx-bg-pill`.
+- **Ink & Borders:** `--cx-text-primary`, `--cx-text-secondary`, `--cx-text-muted`, `--cx-border-subtle`, `--cx-border-default`, `--cx-border-strong`.
+- **Accents & Status:** `--cx-accent-sky`, `--cx-accent-coral`, `--cx-accent-lime`, `--cx-accent-amber`, `--cx-accent-sage`, `--cx-status-{success,warning,error,info}`.
+- **Themes:** `:root` (light studio default) and `.dark` (dark studio) toggled via `ThemeContext.jsx` (`codex_theme`).
 
-## Core patterns
-- Learning path: topic, objective, prerequisites, progress, next action.
-- Problem page: statement, constraints, examples, hints, editor, tests, submissions, complexity, discussion.
-- Study room: participants, connection status, editor, chat, run/submit controls, call controls.
-- AI mentor: progressive hints, explanation, review, complexity, compare approaches; label AI output.
-- Contest: authoritative countdown, rules, submissions, results, accessible leaderboard.
-- Visualization: play/pause, next/previous, reset, speed, state explanation, text alternative.
-- System Design: canvas, components, connections, scenario, constraints, bottlenecks, rubric.
-
-## Component states
-Consider default, hover, focus, active, disabled, loading, success, error, empty, and offline as applicable.
-
-## Motion
-Use animation to explain state changes or algorithm steps, not only decoration. Respect reduced-motion preferences.
-
-## Design acceptance
-Test mobile/tablet/desktop, keyboard navigation, focus, contrast, overflow, loading/error states, and consistency with existing components.
+## Shared Components & Motion
+- **Primitives (`Frontend/src/components/ui/`):** `Button` (`primary`, `dual`, `outline`, `ghost`), `Card` (`surface` + pastel tones), `Badge`, `Input`, `Select`, `ErrorBoundary`, `LoadingSpinner`, `NotFound`, `ResizableContainer`.
+- **Motion (`Frontend/src/lib/motion.js`):** Centralized `MOTION_EASE`, `MOTION_DURATION`, `VIEWPORT_CONFIG`, `fadeUpVariant`, `staggerContainerVariant`, `cardHoverProps`, `pillButtonMotion`. Animate `transform` and `opacity` only; keep IDE/editor workspaces free of distracting continuous motion.

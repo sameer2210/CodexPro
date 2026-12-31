@@ -1,107 +1,101 @@
-import { motion, useMotionValueEvent, useScroll } from "framer-motion";
-import { Terminal } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { ArrowUpRight, Moon, Sun, Terminal } from "lucide-react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useTheme } from "../../context/ThemeContext";
+import { MOTION_DURATION, MOTION_EASE, pillButtonMotion } from "../../lib/motion";
 
 const Navigation = () => {
   const navigate = useNavigate();
-  const location = useLocation();
-  const [isScrolled, setIsScrolled] = useState(false);
+  const { isDarkMode, toggleTheme } = useTheme();
   const [logoFailed, setLogoFailed] = useState(false);
 
-  const { scrollY } = useScroll();
-  const logoSrc = "/logo.png";
-
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    setIsScrolled(latest > 20);
-  });
-
-  const navItems = [
-    { label: "Home", path: "/" },
-    { label: "Login", path: "/login" },
-    { label: "Register", path: "/register" },
+  const sectionLinks = [
+    { label: "Why CodeX", href: "#why-codex" },
+    { label: "Features", href: "#features" },
+    { label: "Workflow", href: "#workflow" },
   ];
-
-  const navbarVariants = {
-    hidden: { y: -100, opacity: 0 },
-    visible: {
-      y: 0,
-      opacity: 1,
-      transition: { duration: 0.8, ease: [0.16, 1, 0.3, 1] },
-    },
-  };
 
   return (
     <motion.header
-      variants={navbarVariants}
-      initial="hidden"
-      animate="visible"
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ease-in-out px-8 sm:px-22 py-3.5 ${
-        isScrolled
-          ? "bg-[#10120F]/80 backdrop-blur-md border-b border-[#C2CABB]/10"
-          : "bg-transparent"
-      }`}
+      initial={{ y: -24, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: MOTION_DURATION.normal, ease: MOTION_EASE.snappy }}
+      className="fixed top-4 left-0 right-0 z-50 px-4 sm:px-6 pointer-events-none"
     >
-      <div className="max-w-7xl mx-auto flex items-center gap-4">
-        <motion.button
-          className="flex items-center gap-3 cursor-pointer group"
-          onClick={() => navigate("/")}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
+      <div className="max-w-[760px] mx-auto pointer-events-auto rounded-full bg-[var(--cx-bg-pill)] backdrop-blur-md border border-[var(--cx-border-default)] shadow-[var(--cx-shadow-float)] px-3 py-1.5 flex items-center justify-between gap-3">
+        {/* Brand */}
+        <button
           type="button"
+          onClick={() => navigate("/")}
+          className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-full cursor-pointer group focus-visible:outline-2 focus-visible:outline-[var(--cx-border-strong)]"
         >
-          <div className="relative w-10 h-10 flex top-2.5 items-center justify-center bg-[#C2CABB]/5 rounded-full border border-[#C2CABB]/10 overflow-hidden group-hover:border-[#C2CABB]/30 transition-colors group-hover:shadow-[0_0_12px_rgba(194,202,187,0.2)]">
+          <div className="w-7 h-7 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] flex items-center justify-center overflow-hidden">
             {!logoFailed ? (
               <img
-                src={logoSrc}
-                alt="CodeX logo"
-                className="w-10 h-10 object-contain rounded-xl relative z-10"
+                src="/logo.png"
+                alt="CodeX"
+                className="w-5 h-5 object-contain"
                 onError={() => setLogoFailed(true)}
                 draggable="false"
               />
             ) : (
-              <Terminal className="w-5 h-5 text-[#C2CABB] relative z-10" />
+              <Terminal className="w-3.5 h-3.5 text-[var(--cx-text-primary)]" />
             )}
-            <div className="absolute inset-0 bg-gradient-to-tr from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
           </div>
-        </motion.button>
+          <span className="text-sm font-bold tracking-[-0.03em] text-[var(--cx-text-primary)] uppercase">
+            CodeX
+          </span>
+        </button>
 
-        <nav className="ml-auto flex items-center gap-8 sm:gap-16">
-          {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <motion.button
-                key={item.path}
-                onClick={() => navigate(item.path)}
-                className="relative group py-2"
-                whileHover={{ y: -1 }}
-              >
-                <span
-                  className={`text-[10px] sm:text-xs md:text-sm font-semibold uppercase tracking-[0.22em] transition-colors duration-300 ${
-                    isActive
-                      ? "text-white"
-                      : "text-[#C2CABB] group-hover:text-white"
-                  }`}
-                >
-                  {item.label}
-                </span>
-                {isActive && (
-                  <motion.div
-                    layoutId="activeTab"
-                    className="absolute -bottom-1 left-0 right-0 h-[1px] bg-white"
-                  />
-                )}
-                <span className="absolute -bottom-1 left-0 w-0 h-[1px] bg-[#C2CABB]/40 transition-all duration-300 group-hover:w-full" />
-              </motion.button>
-            );
-          })}
+        {/* Center links (desktop) */}
+        <nav
+          aria-label="Primary"
+          className="hidden md:flex items-center gap-6 text-[14px] tracking-[-0.02em] text-[var(--cx-text-secondary)]"
+        >
+          {sectionLinks.map((item) => (
+            <a
+              key={item.href}
+              href={item.href}
+              className="hover:text-[var(--cx-text-primary)] transition-colors py-1"
+            >
+              {item.label}
+            </a>
+          ))}
+          <button
+            type="button"
+            onClick={() => navigate("/login")}
+            className="hover:text-[var(--cx-text-primary)] transition-colors py-1 cursor-pointer"
+          >
+            Sign in
+          </button>
         </nav>
+
+        {/* Right actions: Theme toggle + Loopsii Dual-Pill CTA */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+            className="w-8 h-8 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] flex items-center justify-center transition-colors cursor-pointer"
+          >
+            {isDarkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
+
+          <motion.button
+            type="button"
+            onClick={() => navigate("/register")}
+            {...pillButtonMotion}
+            className="group inline-flex items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cx-border-strong)]"
+          >
+            <span className="w-8 h-8 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] flex items-center justify-center transition-transform duration-300 group-hover:rotate-12">
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </span>
+            <span className="h-8 px-4 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] text-xs sm:text-[13px] font-medium tracking-tight inline-flex items-center justify-center transition-colors group-hover:bg-[var(--cx-cta-hover-bg)]">
+              Get started
+            </span>
+          </motion.button>
+        </div>
       </div>
     </motion.header>
   );

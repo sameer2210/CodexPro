@@ -5,6 +5,7 @@ import React, {
   useRef,
   useEffect,
 } from "react";
+import { ChevronDown } from "lucide-react";
 
 const SelectContext = createContext(null);
 
@@ -54,12 +55,15 @@ const SelectTrigger = ({ children, className = "", ...props }) => {
   return (
     <button
       type="button"
+      aria-expanded={isOpen}
       onClick={() => setIsOpen(!isOpen)}
-      className={`w-full bg-slate-800/60 border border-slate-600/60 text-white px-4 py-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400 text-left flex items-center justify-between transition-all backdrop-blur-sm ${className}`}
+      className={`w-full rounded-[12px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-primary)] px-4 py-2.5 text-sm text-left flex items-center justify-between transition-colors focus:outline-none focus:border-[var(--cx-border-strong)] cursor-pointer ${className}`}
       {...props}
     >
       <span className="block truncate">{children}</span>
-      <span className="ml-2 text-xs text-slate-400">▼</span>
+      <ChevronDown
+        className={`ml-2 w-4 h-4 text-[var(--cx-text-muted)] transition-transform ${isOpen ? "rotate-180" : ""}`}
+      />
     </button>
   );
 };
@@ -70,7 +74,7 @@ const SelectContent = ({ children, className = "", ...props }) => {
 
   return (
     <div
-      className={`absolute left-0 right-0 top-full mt-2 bg-slate-800/90 border border-slate-600/60 text-white rounded-xl z-50 shadow-xl backdrop-blur-md max-h-60 overflow-auto py-1 ${className}`}
+      className={`absolute left-0 right-0 top-full mt-1.5 rounded-[12px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-primary)] z-50 shadow-[var(--cx-shadow-float)] max-h-60 overflow-auto py-1 ${className}`}
       {...props}
     >
       {children}
@@ -84,11 +88,13 @@ const SelectItem = ({ children, value, className = "", ...props }) => {
 
   return (
     <div
+      role="option"
+      aria-selected={isSelected}
       onClick={() => handleChange(value)}
-      className={`px-4 py-2.5 cursor-pointer transition-colors text-sm hover:bg-slate-700/80 ${
+      className={`px-4 py-2 cursor-pointer transition-colors text-sm hover:bg-[var(--cx-bg-muted)] ${
         isSelected
-          ? "font-semibold text-orange-400 bg-slate-700/40"
-          : "text-slate-200"
+          ? "font-semibold text-[var(--cx-text-primary)] bg-[var(--cx-bg-muted)]"
+          : "text-[var(--cx-text-secondary)]"
       } ${className}`}
       {...props}
     >
@@ -99,7 +105,7 @@ const SelectItem = ({ children, value, className = "", ...props }) => {
 
 const SelectValue = ({ placeholder }) => {
   const { selected } = useContext(SelectContext);
-  return <>{selected || placeholder || "Select option..."}</>;
+  return <span>{selected || placeholder}</span>;
 };
 
 export { Select, SelectTrigger, SelectContent, SelectItem, SelectValue };

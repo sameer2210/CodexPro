@@ -1,0 +1,129 @@
+# CodeX OS — Design System & Global UI Rules
+
+**Status:** Canonical & Mandatory  
+**Single Source of Truth:** The redesigned CodeX Landing, Login, and Register screens.
+
+---
+
+## 1. Design Philosophy
+CodeX uses a crisp, tactile, architectural studio aesthetic inspired by Loopsii:
+- **Light Studio Canvas (`#F0F0F0`)** as the default public experience with pure `#000000` ink, `#FFFFFF` cards, `1px` architectural grid lines with `5px × 5px` square intersection nodes (`.loopsii-node`), and a 5-tone pastel highlight system.
+- **Coherent Dark Studio Theme (`#0C0D10`)** toggled via `ThemeContext.jsx` (`codex_theme` in `localStorage`, `.dark` on `<html>`).
+- **Editorial Contrast:** Tightly tracked geometric grotesque display typography paired with `Caveat` handwritten script eyebrows and `Geist Mono` technical labels.
+- **No generic AI-SaaS styling:** Never introduce arbitrary purple/blue gradients, heavy glassmorphism blobs, or unstyled Tailwind defaults.
+
+---
+
+## 2. Source-of-Truth Screens
+Every new screen, modal, or component must align visually with:
+- **Landing & Public Chrome:** `Frontend/src/views/Landing.jsx`, `Frontend/src/components/layout/Layout.jsx`, `Frontend/src/components/layout/Navigation.jsx`
+- **Authentication:** `Frontend/src/views/Auth/Login.jsx`, `Frontend/src/views/Auth/Register.jsx`, `Frontend/src/components/auth/AuthLayout.jsx`, `Frontend/src/components/auth/AuthPrimitives.jsx`, `Frontend/src/components/auth/HalftoneBackground.jsx`
+
+---
+
+## 3. Color Tokens (`Frontend/src/index.css`)
+Always use `--cx-*` CSS variables (or `--study-*` aliases inside Study workspace). Never hardcode hex/RGB values in components.
+
+| Token | Light (`:root`) | Dark (`.dark`) | Intended Usage |
+|---|---|---|---|
+| `--cx-bg-canvas` | `#F0F0F0` | `#0C0D10` | Page background canvas |
+| `--cx-bg-surface` | `#FFFFFF` | `#141519` | Primary cards, inputs, panels |
+| `--cx-bg-elevated` | `#FAFAFA` | `#1C1E24` | Nested items, hover surfaces |
+| `--cx-bg-muted` | `#E6E6E6` | `#22252C` | Segmented controls, subtle wells |
+| `--cx-bg-pill` | `rgba(255,255,255,0.86)` | `rgba(20,21,25,0.86)` | Floating pill navigation |
+| `--cx-text-primary` | `#000000` | `#F4F4F5` | Headings, primary copy |
+| `--cx-text-secondary` | `#3F3F46` | `#A1A1AA` | Subtitles, descriptions |
+| `--cx-text-muted` | `#71717A` | `#71717A` | Captions, legal/meta text |
+| `--cx-text-inverse` | `#FFFFFF` | `#000000` | Text on `--cx-cta-bg` |
+| `--cx-border-subtle` | `rgba(0,0,0,0.08)` | `rgba(255,255,255,0.08)` | Card borders, dividers |
+| `--cx-border-default` | `rgba(0,0,0,0.14)` | `rgba(255,255,255,0.14)` | Inputs, interactive outlines |
+| `--cx-border-strong` | `#000000` | `rgba(255,255,255,0.35)` | Focus borders, pill badges |
+| `--cx-cta-bg` / `--cx-cta-text` | `#000000` / `#FFFFFF` | `#F4F4F5` / `#000000` | Primary pill CTAs, active tabs |
+| `--cx-accent-sky` / `--cx-accent-sky-muted` | `#BCE6FA` / `#9EC3D5` | `#BCE6FA` / `#9EC3D5` | Pastel feature/card accents (use black ink inside) |
+| `--cx-accent-coral` | `#FA8E66` | `#FA8E66` | Pastel highlight / warning accent |
+| `--cx-accent-lime` / `--cx-accent-lime-soft` | `#C4F041` / `#E0F661` | `#C4F041` / `#E0F661` | Primary pastel highlight & selection |
+| `--cx-accent-amber` / `--cx-accent-sage` | `#F4BF76` / `#B2C5AE` | `#F4BF76` / `#B2C5AE` | Workflow & feature card accents |
+| `--cx-status-{success,warning,error,info}` | `#16A34A` / `#D97706` / `#DC2626` / `#0284C7` | `#22C55E` / `#F59E0B` / `#EF4444` / `#38BDF8` | Semantic feedback states |
+| `--cx-auth-{periwinkle,dot,sage,peach,cream}` | `#B2CCF6`, `#9CBBF0`, `#8AA88E`, `#F5B59C`, `#EEF2F0` | Same | Halftone auth background |
+
+---
+
+## 4. Font Families & Typography Scale (`Frontend/index.html` & `index.css`)
+- **Primary (`font-sans`):** `"Saans VF", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
+- **Editorial Script (`.font-script`):** `"Caveat", cursive` — reserved for section eyebrows (`the fragmented stack`, `FAQ`) and card index counters (`1/3`).
+- **Monospace (`font-mono`):** `"Geist Mono", ui-monospace, ...` — reserved for uppercase `10px–11px` technical labels, OTP codes, timers, and code blocks.
+- **Scale:**
+  - Hero Display: `text-4xl sm:text-6xl lg:text-[76px]`, `font-medium`, `tracking-[-0.04em]`, `leading-[0.98]`
+  - Section Heading: `text-3xl sm:text-5xl`, `font-medium`, `tracking-[-0.04em]`
+  - Card Heading: `text-lg`–`text-2xl`, `font-medium`, `tracking-[-0.02em]`
+  - Body: `text-sm`–`text-base` (`14px–16px`), `leading-relaxed`
+  - Labels: `text-xs` (`12px`, `font-medium`) or `text-[10px]` `font-mono uppercase tracking-[0.12em]`
+
+---
+
+## 5. Spacing & Layout Rules
+- **Containers:** `--cx-container-max` (`1280px`) for landing/grids, `--cx-container-narrow` (`1120px`) for editorial/FAQ, `--cx-auth-card-max` (`440px`) for auth cards.
+- **Page Gutters:** `px-4 sm:px-8` on mobile/desktop sections; `p-6 sm:p-8` inside auth/feature cards.
+- **Breakpoints:** Mobile `<640px` (`320px–430px`), Tablet `640px–1023px` (`768px`), Desktop `>=1024px` (`1024px`, `1280px`, `1440px`, `1920px`).
+
+---
+
+## 6. Border Radius & Shadows
+- **Radii:** `--cx-radius-sm` (`8px`), `--cx-radius-md` (`15px` feature cards), `--cx-radius-lg` (`24px` showcase/auth cards), `--cx-radius-pill` (`9999px` buttons, navbars, badges, mode tabs).
+- **Elevation:** Restrained shadows (`--cx-shadow-card`, `--cx-shadow-float`) paired with `1px` `--cx-border-subtle` / `--cx-border-default` borders.
+
+---
+
+## 7. Reusable Component Inventory
+Always inspect and reuse before creating new components:
+- `Frontend/src/components/ui/`: `Button.jsx` (`primary`, `dual`, `outline`, `ghost`), `Card.jsx` (`surface` + pastel tones), `Badge.jsx`, `input.jsx`, `select.jsx`, `ErrorBoundary.jsx`, `LoadingSpinner.jsx`, `NotFound.jsx`, `ResizableContainer.jsx`.
+- `Frontend/src/components/auth/`: `AuthLayout.jsx`, `AuthPrimitives.jsx` (`AuthCard`, `AuthHeader`, `AuthDivider`, `AuthInput`, `PasswordInput`, `AuthSubmitButton`, `AuthFooter`), `HalftoneBackground.jsx`, `GoogleSignInButton.jsx`.
+- `Frontend/src/components/layout/`: `Layout.jsx`, `Navigation.jsx`, `Sidebar.jsx`.
+- `Frontend/src/components/study/shared/StudyPrimitives.jsx`: `DifficultyBadge`, `StudyCard`, `StudyEmptyState`, `StudyErrorState`.
+
+---
+
+## 8. Button & Form Conventions
+- **Buttons:** Pill-shaped (`rounded-full`), `h-9` (`sm`), `h-10` (`md`), `h-12` (`lg`), `h-11` (`AuthSubmitButton`). Use `variant="dual"` for primary marketing CTAs and `variant="primary"` / `variant="outline"` for application actions.
+- **Forms:** `12px` rounded inputs (`rounded-[12px]`), `1px` `--cx-border-default`, clear `<label htmlFor>`, inline validation errors, accessible password toggle (`aria-label`), and `disabled={isLoading}` states.
+
+---
+
+## 9. Animation Conventions (`Frontend/src/lib/motion.js`)
+- Root `<MotionConfig reducedMotion="user">` is enforced in `Frontend/src/App.jsx`.
+- Use `MOTION_EASE`, `MOTION_DURATION`, `VIEWPORT_CONFIG` (`once: true, amount: 0.15`), `fadeUpVariant`, `staggerContainerVariant`, `cardHoverProps`, `pillButtonMotion`.
+- Animate `transform` and `opacity` only. Keep IDE/Monaco/Contest workspaces free of distracting decorative motion.
+
+---
+
+## 10. Responsive & Accessibility Rules
+- Zero horizontal overflow down to `320px`. Stack split-pane layouts below `1024px` and collapse sidebars into accessible mobile drawers.
+- Use semantic HTML (`<header>`, `<nav>`, `<main>`, `<section>`, `<footer>`), `role="tablist"`/`role="tab"`, `aria-expanded`, visible focus rings, and WCAG AA contrast. Never convey status by color alone.
+
+---
+
+## 11. Examples: Correct vs. Incorrect
+
+**Correct:**
+```jsx
+<Card tone="sky" interactive>
+  <Badge tone="outline">DSA</Badge>
+  <h3 className="text-lg font-medium tracking-[-0.02em]">Graph Traversal</h3>
+  <Button variant="primary" size="sm">Open</Button>
+</Card>
+```
+
+**Incorrect (Prohibited):**
+```jsx
+<div className="rounded-xl bg-gradient-to-r from-purple-600 to-blue-500 shadow-2xl border border-slate-700">
+  <button className="bg-orange-400 px-3 py-2 rounded">Open</button>
+</div>
+```
+
+---
+
+## 12. Extending the Design System
+1. Verify no existing `--cx-*` token or `components/ui/*` primitive already covers the need.
+2. Add new semantic tokens to **both** `:root` and `.dark` in `Frontend/src/index.css`.
+3. Document the new token or shared variant in `Frontend/docs/CODEX_DESIGN_SYSTEM.md`.
+4. Run `npm run lint`, `npm run build`, and relevant Vitest + responsive checks.

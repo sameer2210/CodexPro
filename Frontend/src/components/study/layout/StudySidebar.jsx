@@ -41,20 +41,20 @@ const StudySidebar = ({
   };
 
   const navContent = (isCompact) => (
-    <div className="h-full flex flex-col bg-[#0E0E10] text-[#F4F4F5] select-none">
+    <div className="h-full flex flex-col bg-[var(--study-bg-sidebar)] text-[var(--study-text-primary)] border-r border-[var(--study-border-subtle)] select-none transition-colors">
       {/* Header */}
-      <div className="h-14 px-3.5 flex items-center justify-between border-b border-[#232326] flex-shrink-0">
+      <div className="h-14 px-3.5 flex items-center justify-between border-b border-[var(--study-border-subtle)] flex-shrink-0">
         <button
           type="button"
           onClick={() => go("/study")}
           className="flex items-center gap-2.5 min-w-0 cursor-pointer"
         >
-          <div className="w-7 h-7 rounded-lg bg-[#2563EB] flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
+          <div className="w-7 h-7 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] flex items-center justify-center font-bold text-xs flex-shrink-0">
             CX
           </div>
           {!isCompact && (
             <span className="font-semibold text-sm tracking-tight truncate">
-              CodeX <span className="text-[#71717A] font-normal">Study</span>
+              CodeX <span className="text-[var(--study-text-muted)] font-normal">Study</span>
             </span>
           )}
         </button>

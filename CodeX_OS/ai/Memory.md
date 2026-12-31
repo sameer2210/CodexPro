@@ -35,6 +35,13 @@ JUDGE0_AUTH_HEADER=X-Auth-Token
 JUDGE0_AUTH_TOKEN=<from infra/judge0/judge0.conf>
 ```
 
+## UI Design System (2026-12-31)
+
+- Centralized `--cx-*` light/dark studio tokens in `Frontend/src/index.css` (`ThemeContext.jsx`).
+- Google Fonts loaded in `Frontend/index.html`: `Plus Jakarta Sans`, `Caveat`, `Geist Mono`.
+- Centralized motion presets in `Frontend/src/lib/motion.js` with `<MotionConfig reducedMotion="user">` in `Frontend/src/App.jsx`.
+- Shared primitives in `Frontend/src/components/ui/` (`Button`, `Card`, `Badge`, `Input`, `Select`).
+
 ## Commands
 
 ```bash
