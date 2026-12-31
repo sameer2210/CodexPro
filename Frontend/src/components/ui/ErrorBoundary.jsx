@@ -39,7 +39,7 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#0B0E11] text-[#E6E8E5] p-6">
+        <div className="min-h-screen flex items-center justify-center bg-[var(--cx-bg-shell)] text-[var(--cx-text-primary)] p-6">
           <div className="max-w-2xl w-full space-y-8">
             {/* Error Icon */}
             <div className="flex justify-center">
@@ -87,7 +87,7 @@ class ErrorBoundary extends React.Component {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <button
                 onClick={this.handleReload}
-                className="group relative px-8 py-4 flex items-center justify-center gap-3 overflow-hidden rounded-full border border-white/20 hover:border-[#17E1FF] transition-colors"
+                className="group relative px-8 py-4 flex items-center justify-center gap-3 overflow-hidden rounded-full border border-[var(--cx-border-default)] hover:border-[var(--cx-border-strong)] transition-colors"
               >
                 <div className="absolute inset-0 bg-white translate-y-full group-hover:translate-y-0 transition-transform duration-500" />
                 <RefreshCw

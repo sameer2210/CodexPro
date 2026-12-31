@@ -67,48 +67,48 @@ const AcceptInvite = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0E11] text-white flex items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-8">
-        <h1 className="text-2xl font-bold mb-2">Workspace Invitation</h1>
+    <div className="min-h-screen bg-[var(--cx-bg-shell)] text-[var(--cx-text-primary)] font-sans flex items-center justify-center p-6">
+      <div className="w-full max-w-[461px] rounded-[16px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-canvas)] shadow-[var(--cx-shadow-card)] p-8">
+        <h1 className="text-2xl font-semibold tracking-tight mb-2">Workspace Invitation</h1>
         {loading ? (
-          <p className="text-sm text-white/60">Loading invitation details…</p>
+          <p className="text-sm text-[var(--cx-text-muted)]">Loading invitation details…</p>
         ) : error && !preview ? (
           <div className="space-y-4">
-            <p className="text-sm text-rose-300">{error}</p>
+            <p className="text-sm text-[var(--cx-status-error)]">{error}</p>
             <button
               type="button"
               onClick={() => navigate("/login")}
-              className="px-5 py-2 rounded-full bg-[#17E1FF] text-black text-sm font-semibold"
+              className="px-5 py-2.5 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] text-sm font-medium cursor-pointer"
             >
               Go to Login
             </button>
           </div>
         ) : (
           <>
-            <p className="text-sm text-white/70 mb-6">
+            <p className="text-sm text-[var(--cx-text-secondary)] mb-6">
               You were invited by{" "}
-              <span className="text-[#17E1FF] font-semibold">
+              <span className="text-[var(--cx-text-primary)] font-semibold">
                 {preview?.inviterName}
               </span>{" "}
               to join{" "}
-              <span className="text-white font-semibold">
+              <span className="text-[var(--cx-text-primary)] font-semibold">
                 {preview?.teamName}
               </span>{" "}
-              as <span className="uppercase font-mono">{preview?.role}</span>.
+              as <span className="capitalize font-medium">{preview?.role}</span>.
             </p>
             {preview?.status !== "pending" ? (
-              <p className="text-sm text-amber-300">
+              <p className="text-sm text-[var(--cx-status-warning)]">
                 This invitation is {preview?.status} and can no longer be accepted.
               </p>
             ) : (
               <form onSubmit={handleAccept} className="space-y-4">
                 {error && (
-                  <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
+                  <div className="rounded-[10px] border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-[var(--cx-status-error)]">
                     {error}
                   </div>
                 )}
                 <label className="block">
-                  <span className="text-xs font-mono uppercase opacity-60">
+                  <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
                     Your Name
                   </span>
                   <input
@@ -116,11 +116,11 @@ const AcceptInvite = () => {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
-                    className="mt-1.5 w-full rounded-xl border border-white/15 bg-transparent px-4 py-2.5 outline-none focus:border-[#17E1FF]"
+                    className="mt-1.5 w-full h-10 rounded-[10px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] px-3.5 text-sm text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-mono uppercase opacity-60">
+                  <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
                     Email
                   </span>
                   <input
@@ -129,13 +129,13 @@ const AcceptInvite = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     required
                     disabled={!!preview?.inviteeEmail}
-                    className="mt-1.5 w-full rounded-xl border border-white/15 bg-transparent px-4 py-2.5 outline-none focus:border-[#17E1FF] disabled:opacity-60"
+                    className="mt-1.5 w-full h-10 rounded-[10px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] px-3.5 text-sm text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)] disabled:opacity-60"
                   />
                 </label>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 rounded-full bg-[#17E1FF] text-black font-bold text-sm uppercase tracking-wider hover:opacity-90 disabled:opacity-50"
+                  className="w-full h-11 rounded-full bg-[var(--cx-accent-lime)] text-[#0E0E10] font-semibold text-sm hover:brightness-95 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? "Joining…" : "Accept & Join Workspace"}
                 </button>

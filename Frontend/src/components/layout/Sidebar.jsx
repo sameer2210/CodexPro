@@ -7,6 +7,7 @@ import {
   CodeBracketIcon,
   Cog6ToothIcon,
   CpuChipIcon,
+  MagnifyingGlassIcon,
   PlusCircleIcon,
   QuestionMarkCircleIcon,
   ShieldCheckIcon,
@@ -22,7 +23,6 @@ import { motion } from "framer-motion";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { resolveActiveAuthContext } from "../../api/authTokens";
 import { useAuth } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { logout } from "../../store/slices/authSlice";
 
@@ -40,7 +40,6 @@ const Sidebar = ({
   const navigate = useNavigate();
   const { logout: logoutAcademy, isAuthenticated: academyAuthenticated } =
     useAuth();
-  const { isDarkMode } = useTheme();
   const expandedWidth = 256;
   const collapsedWidth = 80;
   const sidebarWidth = isMobile
@@ -179,27 +178,21 @@ const Sidebar = ({
               navigate("/dashboard");
               handleNavClick();
             }}
-            className={`flex items-center justify-center rounded-full transition-all ${
-              isDarkMode
-                ? "bg-white/5 hover:bg-white/10 border border-white/10"
-                : "bg-white/90 hover:bg-white border border-[#0B0E11]/15"
-            } ${isCollapsedView ? "w-12 h-12" : "w-11 h-11"}`}
+            className={`flex items-center justify-center rounded-full bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-default)] transition-all cursor-pointer ${
+              isCollapsedView ? "w-11 h-11" : "w-10 h-10"
+            }`}
             aria-label="Go to Main Dashboard"
           >
             <img
               src="/logo.png"
               alt="CodeX logo"
-              className="w-11 h-11  rounded-full object-contain"
+              className="w-10 h-10 rounded-full object-contain"
             />
           </motion.button>
           {isMobile ? (
             <button
               onClick={onClose}
-              className={`p-2 rounded-xl transition-all ${
-                isDarkMode
-                  ? "text-[#E6E8E5]/60 hover:text-[#17E1FF] hover:bg-white/5"
-                  : "text-[#0B0E11]/80 hover:text-[#17E1FF] hover:bg-[#0B0E11]/15"
-              }`}
+              className="p-2 rounded-[8px] text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-hover-bg)] transition-colors cursor-pointer"
               aria-label="Close sidebar"
             >
               <XMarkIcon className="w-5 h-5" />
@@ -209,16 +202,38 @@ const Sidebar = ({
           )}
         </div>
 
+        {/* Loopsii Search Trigger (Search ⌘K) */}
+        <button
+          type="button"
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent("codex:open-search"));
+            handleNavClick();
+          }}
+          aria-label="Search CodeX"
+          title={isCollapsedView ? "Search (⌘K)" : undefined}
+          className={`shrink-0 mb-4 h-[34px] rounded-[8px] border border-[var(--cx-border-default)] text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-hover-bg)] transition-colors flex items-center cursor-pointer ${
+            isCollapsedView ? "justify-center px-1.5" : "justify-between px-2.5"
+          }`}
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <MagnifyingGlassIcon className="w-4 h-4 shrink-0" />
+            {!isCollapsedView && (
+              <span className="text-[13px] font-medium truncate">Search</span>
+            )}
+          </span>
+          {!isCollapsedView && (
+            <kbd className="text-[11px] font-sans text-[var(--cx-text-muted)]">
+              ⌘K
+            </kbd>
+          )}
+        </button>
+
         {/* Main Navigation */}
         <nav className="flex-1 min-h-0 space-y-4 overflow-y-auto scrollbar-hide">
           {navSections.map((section) => (
             <div key={section.label} className="space-y-1">
               {!isCollapsedView && (
-                <p
-                  className={`px-4 pt-1 pb-1 text-[10px] font-mono uppercase tracking-widest ${
-                    isDarkMode ? "text-[#E6E8E5]/35" : "text-[#0B0E11]/45"
-                  }`}
-                >
+                <p className="px-2.5 pt-1 pb-1 text-[11px] font-medium text-[var(--cx-text-muted)]">
                   {section.label}
                 </p>
               )}
@@ -231,7 +246,6 @@ const Sidebar = ({
                   title={isCollapsedView ? item.name : undefined}
                   onClick={handleNavClick}
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#17E1FF]/0 via-[#17E1FF]/5 to-[#17E1FF]/0 opacity-0 group-hover/item:opacity-100 transition-opacity duration-500" />
 
                   <span
                     className={`relative z-10 flex items-center ${
@@ -259,9 +273,7 @@ const Sidebar = ({
         <motion.div
           initial={false}
           animate={{ opacity: 1 }}
-          className={`shrink-0 pt-3 mt-2 border-t space-y-1.5 ${
-            isDarkMode ? "border-white/10" : "border-[#0B0E11]/10"
-          }`}
+          className="shrink-0 pt-3 mt-2 border-t border-[var(--cx-border-subtle)] space-y-1"
         >
 
           {/* Settings & Help */}

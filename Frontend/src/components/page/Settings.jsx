@@ -1,9 +1,9 @@
 import {
   ArrowRightOnRectangleIcon,
-  Bars3Icon,
   BellIcon,
   CreditCardIcon,
   KeyIcon,
+  MagnifyingGlassIcon,
   MoonIcon,
   PhotoIcon,
   ShieldCheckIcon,
@@ -14,35 +14,57 @@ import {
 } from "@heroicons/react/24/outline";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { useTheme } from "../../context/ThemeContext";
-import { useAppDispatch, useAppSelector } from "../../store/hooks";
-import Sidebar from "../layout/Sidebar";
-import { logout } from "../../store/slices/authSlice";
 import { useNavigate } from "react-router-dom";
+import { getAcademyToken } from "../../api/authTokens";
+import { useAuth } from "../../context/AuthContext";
+import { useTheme } from "../../context/ThemeContext";
+import { notify } from "../../lib/notify";
+import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { logout } from "../../store/slices/authSlice";
+import axiosClient from "../../utils/axiosClient";
+import AppShell from "../layout/AppShell";
+import Badge from "../ui/Badge";
+import Button from "../ui/Button";
+import Card from "../ui/Card";
 
 const EASE = [0.22, 1, 0.36, 1];
 
-// Tab Configurations
-const TABS = [
-  { id: "profile", label: "Profile", icon: UserCircleIcon },
-  { id: "team", label: "Team", icon: UsersIcon },
-  { id: "security", label: "Security", icon: ShieldCheckIcon },
-  { id: "billing", label: "Billing", icon: CreditCardIcon },
-  { id: "notifications", label: "Notifications", icon: BellIcon },
+const SETTINGS_GROUPS = [
+  {
+    label: "Account",
+    items: [
+      { id: "profile", label: "My account", icon: UserCircleIcon },
+      { id: "notifications", label: "Notifications", icon: BellIcon },
+    ],
+  },
+  {
+    label: "Workspace",
+    items: [
+      { id: "team", label: "People & Team", icon: UsersIcon },
+      { id: "security", label: "Security", icon: ShieldCheckIcon },
+      { id: "billing", label: "Billing", icon: CreditCardIcon },
+    ],
+  },
 ];
 
-const Toggle = ({ enabled, onChange, isDarkMode }) => (
+const Toggle = ({ enabled, onChange, label }) => (
   <button
+    type="button"
+    role="switch"
+    aria-checked={enabled}
+    aria-label={label}
     onClick={onChange}
-    className={`relative h-7 w-12 rounded-full transition-colors duration-300 focus:outline-none ${
-      enabled ? "bg-[#17E1FF]" : isDarkMode ? "bg-white/10" : "bg-black/15"
+    className={`relative h-6 w-11 rounded-full transition-colors duration-200 focus:outline-none cursor-pointer ${
+      enabled
+        ? "bg-[var(--cx-accent-lime)]"
+        : "bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-default)]"
     }`}
   >
     <motion.span
       layout
       transition={{ type: "spring", stiffness: 500, damping: 30 }}
-      className={`block h-5 w-5 rounded-full bg-white shadow-md absolute top-1 left-1 ${
-        enabled ? "translate-x-5" : "translate-x-0"
+      className={`block h-4 w-4 rounded-full shadow-sm absolute top-1 left-1 ${
+        enabled ? "translate-x-5 bg-[#0E0E10]" : "translate-x-0 bg-[var(--cx-bg-canvas)]"
       }`}
     />
   </button>
@@ -50,15 +72,15 @@ const Toggle = ({ enabled, onChange, isDarkMode }) => (
 
 const Settings = () => {
   const { isDarkMode, toggleTheme } = useTheme();
+  const { user: academyUser } = useAuth();
+  const teamUser = useAppSelector((state) => state.auth.user);
+  const activeUser = academyUser || teamUser;
   const [activeTab, setActiveTab] = useState("profile");
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
-    () => window.matchMedia("(min-width: 1024px)").matches,
-  );
-  const [isLargeScreen, setIsLargeScreen] = useState(
-    window.matchMedia("(min-width: 1024px)").matches,
-  );
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [settingsQuery, setSettingsQuery] = useState("");
   const { teamMembers, isLoading } = useAppSelector((state) => state.projects);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [saveMessage, setSaveMessage] = useState(null);
+  const [saveError, setSaveError] = useState(null);
 
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -68,222 +90,234 @@ const Settings = () => {
     navigate("/login");
   };
 
-  // Mock State for Forms
-  const [profile, setProfile] = useState({
-    name: "Admin User",
-    email: "admin@industry.inc",
-    bio: "Senior Systems Architect | Nexus Lead",
-    avatar: "",
+  const [profile, setProfile] = useState(() => ({
+    name:
+      activeUser?.firstName ||
+      activeUser?.name ||
+      activeUser?.username ||
+      "CodeX Developer",
+    email: activeUser?.emailId || activeUser?.email || "",
+    bio: activeUser?.bio || "",
+    avatar: activeUser?.profileImage || "",
+  }));
+
+  useEffect(() => {
+    if (!activeUser) return;
+    setProfile((prev) => ({
+      name:
+        activeUser.firstName ||
+        activeUser.name ||
+        activeUser.username ||
+        prev.name,
+      email: activeUser.emailId || activeUser.email || prev.email,
+      bio: activeUser.bio ?? prev.bio,
+      avatar: activeUser.profileImage || prev.avatar,
+    }));
+  }, [activeUser]);
+
+  const [notifications, setNotifications] = useState(() => {
+    try {
+      const saved = localStorage.getItem("codex_notification_prefs");
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore storage errors
+    }
+    return {
+      email: true,
+      push: false,
+      slack: true,
+      marketing: false,
+    };
   });
 
-  const [notifications, setNotifications] = useState({
-    email: true,
-    push: false,
-    slack: true,
-    marketing: false,
-  });
+  const handleToggleNotification = (key) => {
+    setNotifications((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem("codex_notification_prefs", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
-  useEffect(() => {
-    const handleResize = () =>
-      setIsLargeScreen(window.matchMedia("(min-width: 1024px)").matches);
-    handleResize(); // Init
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  useEffect(() => {
-    if (isLargeScreen && isMobileSidebarOpen) {
-      setIsMobileSidebarOpen(false);
+  const handleSaveProfile = async (e) => {
+    e?.preventDefault?.();
+    setSaveMessage(null);
+    setSaveError(null);
+    const trimmedName = profile.name.trim();
+    if (!trimmedName) {
+      setSaveError("Display name is required.");
+      return;
     }
-  }, [isLargeScreen, isMobileSidebarOpen]);
 
-  useEffect(() => {
-    if (isLargeScreen) {
-      setIsSidebarCollapsed(true);
-    } else {
-      setIsSidebarCollapsed(false);
+    if (!getAcademyToken()) {
+      setSaveError(
+        "Team workspace profile details are managed by your workspace admin. Sign in with an Academy account to edit personal profile settings.",
+      );
+      return;
     }
-  }, [isLargeScreen]);
 
-  const resolveMemberStatus = (member) => {
-    if (!member) return "offline";
-    if (member.status) return member.status;
-    if (typeof member.isActive === "boolean")
-      return member.isActive ? "online" : "offline";
-    return "offline";
+    setSavingProfile(true);
+    try {
+      await axiosClient.put("/user/updateProfile", {
+        firstName: trimmedName,
+        bio: profile.bio.trim(),
+      });
+      setSaveMessage("Profile settings saved.");
+      notify("Profile settings saved", "success");
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message || "Failed to save profile settings.";
+      setSaveError(msg);
+      notify(msg, "error");
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const contentVariants = {
-    hidden: { opacity: 0, x: 20 },
-    visible: { opacity: 1, x: 0, transition: { duration: 0.4, ease: EASE } },
-    exit: { opacity: 0, x: -20, transition: { duration: 0.2 } },
+    hidden: { opacity: 0, y: 6 },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.25, ease: EASE } },
+    exit: { opacity: 0, y: -6, transition: { duration: 0.15 } },
   };
 
   const profileAvatar = profile.avatar?.trim()
     ? profile.avatar.trim()
     : `https://ui-avatars.com/api/?name=${encodeURIComponent(profile.name || "User")}&background=random`;
 
+  const normalizedQuery = settingsQuery.trim().toLowerCase();
+
   return (
-    <div className="min-h-screen font-sans bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] transition-colors duration-200 relative flex">
-
-      {/* Mobile Sidebar */}
-      <div
-        className={`lg:hidden fixed inset-0 z-50 ${
-          isMobileSidebarOpen ? "pointer-events-auto" : "pointer-events-none"
-        }`}
-      >
-        <div
-          onClick={() => setIsMobileSidebarOpen(false)}
-          className={`absolute inset-0 z-40 transition-opacity backdrop-blur-sm ${
-            isMobileSidebarOpen ? "opacity-100" : "opacity-0"
-          } ${isDarkMode ? "bg-[#0B0E11]/60" : "bg-[#0B0E11]/40"}`}
-        />
-        <Sidebar
-          isCollapsed={false}
-          isMobile
-          isOpen={isMobileSidebarOpen}
-          onClose={() => setIsMobileSidebarOpen(false)}
-        />
-      </div>
-
-      {/* Main Sidebar */}
-      <div className="hidden lg:block fixed inset-y-0 left-0 z-40">
-        <Sidebar
-          isCollapsed={isSidebarCollapsed}
-          onHoverExpand={() => setIsSidebarCollapsed(false)}
-          onHoverCollapse={() => setIsSidebarCollapsed(true)}
-        />
-      </div>
-
-      {/* Main Content */}
-      <motion.main
-        animate={{
-          marginLeft: isLargeScreen ? (isSidebarCollapsed ? 80 : 256) : 0,
-        }}
-        transition={{ duration: 0.3, ease: EASE }}
-        className="relative z-10 flex-1 p-4 sm:p-6 lg:p-12 min-h-screen flex flex-col min-w-0"
-      >
-        {/* Header */}
-        <header className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div className="flex items-start gap-3">
-            <motion.button
-              onClick={() => setIsMobileSidebarOpen(true)}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className={`lg:hidden p-3 rounded-2xl transition-all backdrop-blur-xl border ${
-                isDarkMode
-                  ? "hover:bg-white/5 border-white/5"
-                  : "hover:bg-white/95 border-[#0B0E11]/15"
-              }`}
-              aria-label="Open sidebar"
-            >
-              <Bars3Icon className="w-6 h-6" />
-            </motion.button>
-            <div>
-              <h1 className="text-4xl lg:text-5xl font-black tracking-tighter uppercase mb-2">
-                Settings
-              </h1>
-              <p
-                className={`text-sm lg:text-base ${isDarkMode ? "text-[#E6E8E5]/50" : "text-[#0B0E11]/70"}`}
-              >
-                Manage your workspace preferences and team access.
-              </p>
-            </div>
+    <AppShell
+      eyebrow="Preferences"
+      title="Settings"
+      subtitle="Manage your workspace preferences, appearance, notifications, and team access."
+      maxWidthClass="max-w-6xl"
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleLogout}
+          className="text-[var(--cx-status-error)]"
+        >
+          <ArrowRightOnRectangleIcon className="w-4 h-4 mr-1.5" />
+          Logout
+        </Button>
+      }
+    >
+      <div className="flex flex-col lg:flex-row gap-8 flex-1 min-w-0">
+        {/* Loopsii-style Grouped Settings Navigation */}
+        <nav className="lg:w-60 flex-shrink-0 space-y-4">
+          <div className="relative">
+            <MagnifyingGlassIcon className="w-4 h-4 text-[var(--cx-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={settingsQuery}
+              onChange={(e) => setSettingsQuery(e.target.value)}
+              placeholder="Search settings"
+              aria-label="Search settings"
+              className="w-full h-9 pl-9 pr-3 rounded-[8px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] text-sm text-[var(--cx-text-primary)] placeholder:text-[var(--cx-text-muted)] outline-none focus:border-[var(--cx-border-strong)]"
+            />
           </div>
-          <button
-            onClick={handleLogout}
-            className={`px-6 py-3 rounded-xl border backdrop-blur-xl transition-all font-bold text-sm uppercase tracking-wider flex items-center gap-2 ${
-              isDarkMode
-                ? "border-red-500/30 text-red-400 hover:bg-red-500/10"
-                : "border-red-500/30 text-red-600 hover:bg-red-500/10"
-            }`}
-          >
-            <ArrowRightOnRectangleIcon className="w-5 h-5" />
-            Logout
-          </button>
-        </header>
 
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 flex-1 min-w-0">
-          {/* Settings Navigation */}
-          <nav className="lg:w-64 flex-shrink-0">
-            <div className="flex flex-row lg:flex-col gap-2 overflow-x-auto lg:overflow-visible pb-4 lg:pb-0 scrollbar-hide">
-              {TABS.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-full transition-colors whitespace-nowrap text-sm font-medium relative flex-shrink-0 min-w-max cursor-pointer ${
-                      isActive
-                        ? "bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)]"
-                        : "text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-bg-muted)]"
-                    }`}
-                  >
-                    <tab.icon className="w-5 h-5" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
+          <div className="flex flex-row lg:flex-col gap-4 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0 scrollbar-hide">
+            {SETTINGS_GROUPS.map((group) => {
+              const visibleItems = group.items.filter((item) =>
+                !normalizedQuery
+                  ? true
+                  : item.label.toLowerCase().includes(normalizedQuery),
+              );
+              if (visibleItems.length === 0) return null;
+              return (
+                <div key={group.label} className="flex lg:flex-col gap-1 min-w-max">
+                  <p className="hidden lg:block px-2.5 pb-1 text-[11px] font-medium text-[var(--cx-text-muted)]">
+                    {group.label}
+                  </p>
+                  {visibleItems.map((tab) => {
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`flex items-center gap-2.5 px-3 py-2 rounded-[8px] transition-colors whitespace-nowrap text-sm font-medium cursor-pointer ${
+                          isActive
+                            ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)]"
+                            : "text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-hover-bg)]"
+                        }`}
+                      >
+                        <tab.icon className="w-4 h-4 shrink-0" />
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </nav>
 
-          {/* Settings Content Area */}
-          <div className="flex-1 max-w-4xl relative min-h-[500px] min-w-0">
-            <AnimatePresence mode="wait">
-              {activeTab === "profile" && (
-                <motion.div
-                  key="profile"
-                  variants={contentVariants}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  className="space-y-8"
-                >
-                  {/* Profile Header */}
-                  <div
-                    className={`p-6 sm:p-8 rounded-3xl border backdrop-blur-2xl ${isDarkMode ? "bg-white/5 border-white/10" : "bg-white/90 border-white/20"}`}
-                  >
-                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-                      <div className="relative group cursor-pointer">
-                        <img
-                          src={profileAvatar}
-                          alt={`${profile.name || "User"} avatar`}
-                          className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover ring-4 ring-[#17E1FF]/20"
-                        />
-                        <div className="absolute inset-0 bg-black/150 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <PhotoIcon className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
-                        </div>
+        {/* Settings Content Area */}
+        <div className="flex-1 max-w-3xl relative min-h-[480px] min-w-0">
+          <AnimatePresence mode="wait">
+            {activeTab === "profile" && (
+              <motion.div
+                key="profile"
+                variants={contentVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className="space-y-6"
+              >
+                <Card className="p-6">
+                  <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                    <div className="relative group cursor-pointer">
+                      <img
+                        src={profileAvatar}
+                        alt={`${profile.name || "User"} avatar`}
+                        className="w-20 h-20 rounded-full object-cover border border-[var(--cx-border-default)]"
+                      />
+                      <div className="absolute inset-0 bg-black/40 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <PhotoIcon className="w-6 h-6 text-white" />
                       </div>
-                      <div className="text-center sm:text-left">
-                        <h3 className="text-lg sm:text-xl font-bold">
-                          {profile.name}
-                        </h3>
-                        <p
-                          className={`text-xs sm:text-sm mb-4 ${isDarkMode ? "text-[#E6E8E5]/50" : "text-[#0B0E11]/70"}`}
+                    </div>
+                    <div className="text-center sm:text-left">
+                      <h3 className="text-lg font-semibold text-[var(--cx-text-primary)]">
+                        {profile.name}
+                      </h3>
+                      <p className="text-sm text-[var(--cx-text-muted)] mb-4">
+                        {profile.email}
+                      </p>
+                      <div className="flex flex-wrap gap-2 justify-center sm:justify-start">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => navigate("/profile")}
                         >
-                          {profile.email}
-                        </p>
-                        <div className="flex flex-col sm:flex-row gap-3 justify-center sm:justify-start">
-                          <button className="px-4 py-2 bg-[#17E1FF] text-[#0B0E11] text-xs font-bold uppercase rounded-lg hover:brightness-110 transition-all">
-                            Change Avatar
-                          </button>
-                          <button
-                            className={`px-4 py-2 border text-xs font-bold uppercase rounded-lg transition-all ${isDarkMode ? "border-white/20 hover:bg-white/10" : "border-[#0B0E11]/20 hover:bg-[#0B0E11]/15"}`}
-                          >
-                            Remove
-                          </button>
-                        </div>
+                          Manage photo & account
+                        </Button>
                       </div>
                     </div>
                   </div>
+                </Card>
 
-                  {/* Form */}
-                  <div
-                    className={`p-6 sm:p-8 rounded-3xl border backdrop-blur-2xl space-y-6 ${isDarkMode ? "bg-white/5 border-white/10" : "bg-white/90 border-white/20"}`}
-                  >
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="space-y-2">
-                        <label className="text-xs font-bold uppercase tracking-widest opacity-60">
+                <Card className="p-6 space-y-5">
+                  <form onSubmit={handleSaveProfile} className="space-y-5">
+                    {saveMessage && (
+                      <div className="px-3.5 py-2.5 rounded-[10px] border border-emerald-500/30 bg-emerald-500/10 text-xs text-[var(--cx-status-success)]">
+                        {saveMessage}
+                      </div>
+                    )}
+                    {saveError && (
+                      <div className="px-3.5 py-2.5 rounded-[10px] border border-red-500/30 bg-red-500/10 text-xs text-[var(--cx-status-error)]">
+                        {saveError}
+                      </div>
+                    )}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-[var(--cx-text-secondary)]">
                           Display Name
                         </label>
                         <input
@@ -292,25 +326,23 @@ const Settings = () => {
                           onChange={(e) =>
                             setProfile({ ...profile, name: e.target.value })
                           }
-                          className={`w-full px-5 py-4 rounded-xl outline-none transition-all ${isDarkMode ? "bg-black/20 focus:bg-black/40 text-white border border-white/10 focus:border-[#17E1FF]/50" : "bg-white/50 focus:bg-white border border-[#0B0E11]/15 focus:border-[#17E1FF]/50"}`}
+                          className="w-full h-10 px-3.5 rounded-[10px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] text-sm text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
                         />
                       </div>
-                      <div className="space-y-2">
-                        <label className="text-xs font-bold uppercase tracking-widest opacity-60">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-[var(--cx-text-secondary)]">
                           Email Address
                         </label>
                         <input
                           type="email"
                           value={profile.email}
-                          onChange={(e) =>
-                            setProfile({ ...profile, email: e.target.value })
-                          }
-                          className={`w-full px-5 py-4 rounded-xl outline-none transition-all ${isDarkMode ? "bg-black/20 focus:bg-black/40 text-white border border-white/10 focus:border-[#17E1FF]/50" : "bg-white/50 focus:bg-white border border-[#0B0E11]/15 focus:border-[#17E1FF]/50"}`}
+                          readOnly
+                          className="w-full h-10 px-3.5 rounded-[10px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] text-sm text-[var(--cx-text-muted)] outline-none cursor-not-allowed"
                         />
                       </div>
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-bold uppercase tracking-widest opacity-60">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-[var(--cx-text-secondary)]">
                         Bio
                       </label>
                       <textarea
@@ -319,69 +351,84 @@ const Settings = () => {
                         onChange={(e) =>
                           setProfile({ ...profile, bio: e.target.value })
                         }
-                        className={`w-full px-5 py-4 rounded-xl outline-none transition-all resize-none ${isDarkMode ? "bg-black/20 focus:bg-black/40 text-white border border-white/10 focus:border-[#17E1FF]/50" : "bg-white/50 focus:bg-white border border-[#0B0E11]/15 focus:border-[#17E1FF]/50"}`}
+                        className="w-full px-3.5 py-2.5 rounded-[10px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] text-sm text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)] resize-none"
                       />
                     </div>
-                    <div className="flex justify-end pt-4">
-                      <button className="px-8 py-3 bg-[#17E1FF] text-[#0B0E11] font-black uppercase tracking-wider rounded-xl hover:shadow-[0_0_20px_rgba(23,225,255,0.4)] transition-all">
-                        Save Changes
-                      </button>
-                    </div>
-                  </div>
-                  {/* Appearance */}
-                  <div
-                    className={`p-6 sm:p-8 rounded-3xl border backdrop-blur-2xl flex items-center justify-between ${isDarkMode ? "bg-white/5 border-white/10" : "bg-white/90 border-white/20"}`}
-                  >
-                    <div>
-                      <h3 className="font-bold text-lg mb-1">Appearance</h3>
-                      <p
-                        className={`text-sm ${isDarkMode ? "text-[#E6E8E5]/50" : "text-[#0B0E11]/70"}`}
+                    <div className="flex justify-end pt-2">
+                      <Button
+                        type="submit"
+                        variant="lime"
+                        size="md"
+                        disabled={savingProfile}
                       >
-                        Toggle between light and dark themes
-                      </p>
+                        {savingProfile ? "Saving…" : "Save Changes"}
+                      </Button>
                     </div>
-                    <button
-                      onClick={toggleTheme}
-                      className={`p-4 rounded-2xl border transition-all ${isDarkMode ? "bg-white/5 border-white/10 text-[#17E1FF]" : "bg-[#0B0E11] border-transparent text-[#17E1FF]"}`}
-                    >
-                      {isDarkMode ? (
-                        <SunIcon className="w-6 h-6" />
-                      ) : (
-                        <MoonIcon className="w-6 h-6" />
-                      )}
-                    </button>
-                  </div>
-                </motion.div>
-              )}
+                  </form>
+                </Card>
 
-              {activeTab === "team" && (
-                <motion.div
-                  key="team"
-                  variants={contentVariants}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  className={`p-6 sm:p-8 rounded-3xl border backdrop-blur-2xl ${isDarkMode ? "bg-white/5 border-white/10" : "bg-white/90 border-white/20"}`}
-                >
-                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                <Card className="p-6 flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-semibold text-base text-[var(--cx-text-primary)]">
+                      Appearance
+                    </h3>
+                    <p className="text-sm text-[var(--cx-text-muted)]">
+                      Switch between light and dark studio themes
+                    </p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={toggleTheme}
+                    aria-label="Toggle theme"
+                  >
+                    {isDarkMode ? (
+                      <>
+                        <SunIcon className="w-4 h-4 mr-1.5" />
+                        Light
+                      </>
+                    ) : (
+                      <>
+                        <MoonIcon className="w-4 h-4 mr-1.5" />
+                        Dark
+                      </>
+                    )}
+                  </Button>
+                </Card>
+              </motion.div>
+            )}
+
+            {activeTab === "team" && (
+              <motion.div
+                key="team"
+                variants={contentVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+              >
+                <Card className="p-6">
+                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
                     <div>
-                      <h3 className="text-xl font-bold">Team Management</h3>
-                      <p
-                        className={`text-sm mt-1 ${isDarkMode ? "text-[#E6E8E5]/50" : "text-[#0B0E11]/70"}`}
-                      >
+                      <h3 className="text-lg font-semibold text-[var(--cx-text-primary)]">
+                        Team Management
+                      </h3>
+                      <p className="text-sm text-[var(--cx-text-muted)] mt-0.5">
                         Control access and roles for your workspace.
                       </p>
                     </div>
-                    <button className="w-full sm:w-auto px-5 py-3 bg-[#E6E8E5] text-[#0B0E11] font-bold uppercase text-xs rounded-xl hover:scale-105 transition-transform flex items-center gap-2 justify-center">
-                      <UserGroupIcon className="w-4 h-4" /> Invite Member
-                    </button>
+                    <Button
+                      variant="lime"
+                      size="sm"
+                      onClick={() => navigate("/team")}
+                    >
+                      <UserGroupIcon className="w-4 h-4 mr-1.5" />
+                      Invite Member
+                    </Button>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     {(teamMembers || []).length === 0 ? (
-                      <p
-                        className={`text-sm ${isDarkMode ? "text-[#E6E8E5]/50" : "text-[#0B0E11]/70"}`}
-                      >
+                      <p className="text-sm text-[var(--cx-text-muted)] py-4">
                         {isLoading
                           ? "Loading team members…"
                           : "No team members found."}
@@ -398,37 +445,34 @@ const Settings = () => {
                         return (
                           <div
                             key={member._id || member.id || member.username}
-                            className={`flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-2xl border transition-all gap-4 ${isDarkMode ? "bg-black/20 border-white/5 hover:border-[#17E1FF]/30" : "bg-white/40 border-[#0B0E11]/15 hover:border-[#17E1FF]/30"}`}
+                            className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 rounded-[12px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] gap-4"
                           >
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-3">
                               <img
-                                src={`https://ui-avatars.com/api/?name=${memberName}&background=random`}
+                                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(memberName)}&background=random`}
                                 alt={memberName}
-                                className="w-10 h-10 rounded-full"
+                                className="w-9 h-9 rounded-full"
                               />
                               <div>
-                                <p className="font-bold text-sm">
+                                <p className="font-medium text-sm text-[var(--cx-text-primary)]">
                                   {memberName}
                                 </p>
-                                <p
-                                  className={`text-xs ${isDarkMode ? "text-white/40" : "text-black/40"}`}
-                                >
+                                <p className="text-xs text-[var(--cx-text-muted)]">
                                   {memberEmail}
                                 </p>
                               </div>
                             </div>
-                            <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
-                              <div
-                                className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                                  memberRole === "Admin"
-                                    ? "bg-[#17E1FF]/20 text-[#17E1FF]"
-                                    : "bg-gray-500/20 text-gray-400"
-                                }`}
+                            <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                              <Badge
+                                variant={
+                                  memberRole === "Admin" ? "lime" : "neutral"
+                                }
                               >
                                 {memberRole}
-                              </div>
+                              </Badge>
                               <button
-                                className={`text-xs font-bold hover:underline ${isDarkMode ? "text-white/60" : "text-black/60"}`}
+                                type="button"
+                                className="text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:underline cursor-pointer"
                               >
                                 Edit
                               </button>
@@ -438,80 +482,88 @@ const Settings = () => {
                       })
                     )}
                   </div>
-                </motion.div>
-              )}
+                </Card>
+              </motion.div>
+            )}
 
-              {activeTab === "notifications" && (
-                <motion.div
-                  key="notifications"
-                  variants={contentVariants}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  className={`p-6 sm:p-8 rounded-3xl border backdrop-blur-2xl ${isDarkMode ? "bg-white/5 border-white/10" : "bg-white/90 border-white/20"}`}
-                >
-                  <h3 className="text-xl font-bold mb-8">
+            {activeTab === "notifications" && (
+              <motion.div
+                key="notifications"
+                variants={contentVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+              >
+                <Card className="p-6">
+                  <h3 className="text-lg font-semibold text-[var(--cx-text-primary)] mb-6">
                     Notification Preferences
                   </h3>
-                  <div className="space-y-6">
+                  <div className="space-y-5">
                     {Object.entries(notifications).map(([key, value]) => (
                       <div
                         key={key}
-                        className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-6 border-b border-dashed border-gray-500/20 last:border-0 last:pb-0 gap-4"
+                        className="flex items-center justify-between pb-5 border-b border-[var(--cx-border-subtle)] last:border-0 last:pb-0 gap-4"
                       >
                         <div>
-                          <p className="font-bold capitalize mb-1">
+                          <p className="font-medium text-sm capitalize text-[var(--cx-text-primary)]">
                             {key} Notifications
                           </p>
-                          <p
-                            className={`text-xs ${isDarkMode ? "text-white/40" : "text-black/40"}`}
-                          >
+                          <p className="text-xs text-[var(--cx-text-muted)] mt-0.5">
                             Receive updates regarding your projects via {key}.
                           </p>
                         </div>
                         <Toggle
-                          isDarkMode={isDarkMode}
+                          label={`${key} notifications`}
                           enabled={value}
-                          onChange={() =>
-                            setNotifications((prev) => ({
-                              ...prev,
-                              [key]: !prev[key],
-                            }))
-                          }
+                          onChange={() => handleToggleNotification(key)}
                         />
                       </div>
                     ))}
                   </div>
-                </motion.div>
-              )}
+                </Card>
+              </motion.div>
+            )}
 
-              {/* Placeholder for other tabs */}
-              {["security", "billing"].includes(activeTab) && (
-                <motion.div
-                  key="placeholder"
-                  variants={contentVariants}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  className={`p-8 sm:p-12 rounded-3xl border backdrop-blur-2xl text-center ${isDarkMode ? "bg-white/5 border-white/10" : "bg-white/90 border-white/20"}`}
-                >
-                  <div className="w-16 h-16 rounded-full bg-[#17E1FF]/10 text-[#17E1FF] flex items-center justify-center mx-auto mb-4">
-                    <KeyIcon className="w-8 h-8" />
+            {["security", "billing"].includes(activeTab) && (
+              <motion.div
+                key="placeholder"
+                variants={contentVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+              >
+                <Card className="p-8 sm:p-12 text-center">
+                  <div className="w-12 h-12 rounded-full bg-[var(--cx-accent-sky-soft)] text-[var(--cx-text-primary)] flex items-center justify-center mx-auto mb-4">
+                    <KeyIcon className="w-6 h-6" />
                   </div>
-                  <h3 className="text-xl font-bold mb-2">Restricted Area</h3>
-                  <p
-                    className={`text-sm max-w-md mx-auto ${isDarkMode ? "text-white/40" : "text-black/40"}`}
-                  >
-                    This module is currently locked by the administrator or
-                    under maintenance. Check back later.
+                  <h3 className="text-lg font-semibold text-[var(--cx-text-primary)] mb-2">
+                    {activeTab === "billing"
+                      ? "Workspace Billing"
+                      : "Security Controls"}
+                  </h3>
+                  <p className="text-sm text-[var(--cx-text-muted)] max-w-md mx-auto mb-5">
+                    {activeTab === "billing"
+                      ? "Manage your CodeX subscription and token top-ups in the membership portal."
+                      : "Manage password updates, email verification, and account security in your profile."}
                   </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    onClick={() =>
+                      navigate(activeTab === "billing" ? "/premium" : "/profile")
+                    }
+                  >
+                    {activeTab === "billing"
+                      ? "Open Plans & Billing"
+                      : "Open Account Security"}
+                  </Button>
+                </Card>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      </motion.main>
-    </div>
+      </div>
+    </AppShell>
   );
 };
 

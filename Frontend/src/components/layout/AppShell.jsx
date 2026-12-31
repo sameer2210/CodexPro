@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Bell, Menu, Moon, Sun } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../../context/ThemeContext";
+import AskAIChatWidget from "../Ai/AskAIChatWidget";
+import CommandSearchModal from "./CommandSearchModal";
 import Sidebar from "./Sidebar";
 
 /**
@@ -26,6 +28,28 @@ const AppShell = ({
   );
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(isLargeScreen);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isAskAiOpen, setIsAskAiOpen] = useState(false);
+  const [askAiPrompt, setAskAiPrompt] = useState("");
+
+  useEffect(() => {
+    const handleOpenSearch = () => setIsSearchOpen(true);
+    const handleKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setIsAskAiOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("codex:open-search", handleOpenSearch);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("codex:open-search", handleOpenSearch);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function")
@@ -135,6 +159,22 @@ const AppShell = ({
           {children}
         </main>
       </div>
+
+      <CommandSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onAskAi={(prompt) => {
+          setAskAiPrompt(prompt);
+          setIsAskAiOpen(true);
+        }}
+      />
+
+      <AskAIChatWidget
+        isOpen={isAskAiOpen}
+        onOpen={() => setIsAskAiOpen(true)}
+        onClose={() => setIsAskAiOpen(false)}
+        initialPrompt={askAiPrompt}
+      />
     </div>
   );
 };

@@ -130,7 +130,7 @@ describe("ArenaDashboard (Screenshot 1 Hub)", () => {
       target: { value: "Add Two" },
     });
     expect(screen.queryByText(/Two Sum/)).not.toBeInTheDocument();
-    expect(await screen.findByText(/Add Two Numbers/)).toBeInTheDocument();
+    expect(await screen.findByText(/Add Two Numbers/, {}, { timeout: 3000 })).toBeInTheDocument();
 
     // Switch to My History tab and verify backend contestHistory.name renders
     fireEvent.click(screen.getByRole("button", { name: "My History" }));

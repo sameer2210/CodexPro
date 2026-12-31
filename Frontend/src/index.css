@@ -113,32 +113,33 @@
 }
 
 .dark {
-  /* Surfaces & Canvas */
-  --cx-bg-shell: #0c0d10;
-  --cx-bg-canvas: #141519;
-  --cx-bg-surface: #141519;
-  --cx-bg-elevated: #1c1e24;
-  --cx-bg-muted: #22252c;
-  --cx-bg-nav-active: #272a33;
-  --cx-bg-pill: rgba(20, 21, 25, 0.86);
+  /* Surfaces & Canvas (Loopsii Dark Mode Measured) */
+  --cx-bg-shell: #222222;
+  --cx-bg-canvas: #2a2a2a;
+  --cx-bg-surface: #323232;
+  --cx-bg-elevated: #2a2a2a;
+  --cx-bg-muted: #323232;
+  --cx-bg-nav-active: #3a3a3d;
+  --cx-bg-pill: rgba(42, 42, 42, 0.88);
 
   /* Ink & Typography */
-  --cx-text-primary: #f4f4f5;
-  --cx-text-secondary: #a1a1aa;
-  --cx-text-muted: #71717a;
+  --cx-text-primary: #ffffff;
+  --cx-text-secondary: #d6d6d6;
+  --cx-text-muted: #9ca3af;
   --cx-text-inverse: #000000;
 
   /* Architectural Grid & Borders */
-  --cx-border-subtle: rgba(255, 255, 255, 0.08);
-  --cx-border-default: rgba(255, 255, 255, 0.14);
-  --cx-border-strong: rgba(255, 255, 255, 0.35);
+  --cx-border-subtle: #4d4d4d;
+  --cx-border-default: rgba(255, 255, 255, 0.18);
+  --cx-border-strong: rgba(255, 255, 255, 0.42);
   --cx-grid-line: rgba(255, 255, 255, 0.06);
   --cx-microgrid-line: rgba(250, 142, 102, 0.07);
-  --cx-node-color: #f4f4f5;
+  --cx-node-color: #ffffff;
 
-  /* Pastel Accents (Preserved for cards with dark ink inside) */
-  --cx-accent-sky: #bce6fa;
-  --cx-accent-sky-muted: #9ec3d5;
+  /* Pastel Accents (Loopsii Dark Mode Equivalents) */
+  --cx-accent-sky: #778c96;
+  --cx-accent-sky-soft: rgba(119, 140, 150, 0.28);
+  --cx-accent-sky-muted: #778c96;
   --cx-accent-coral: #fa8e66;
   --cx-accent-lime: #c4f041;
   --cx-accent-lime-soft: #e0f661;

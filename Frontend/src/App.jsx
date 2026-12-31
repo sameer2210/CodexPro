@@ -96,7 +96,7 @@ const App = () => {
       background: isDarkMode
         ? "rgba(12, 14, 17, 0.96)"
         : "rgba(255, 255, 255, 0.96)",
-      color: isDarkMode ? "#E6E8E5" : "#0B0E11",
+      color: "var(--cx-text-primary)",
       boxShadow: isDarkMode
         ? "0 20px 50px rgba(0, 0, 0, 0.45)"
         : "0 16px 40px rgba(11, 14, 17, 0.12)",

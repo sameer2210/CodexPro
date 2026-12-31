@@ -4,9 +4,10 @@ import api from "../../api/config";
 import { notify } from "../../lib/notify";
 import Modal from "../ui/Modal";
 
-const TeamInvitationsModal = ({ teamName, isOpen, onClose, isDarkMode = true }) => {
+const TeamInvitationsModal = ({ teamName, isOpen, onClose }) => {
   const [invitations, setInvitations] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
   const [creating, setCreating] = useState(false);
   const [inviteeEmail, setInviteeEmail] = useState("");
   const [role, setRole] = useState("member");
@@ -16,11 +17,12 @@ const TeamInvitationsModal = ({ teamName, isOpen, onClose, isDarkMode = true }) 
   const fetchInvitations = useCallback(async () => {
     if (!teamName || !isOpen) return;
     setLoading(true);
+    setFetchError(null);
     try {
       const res = await api.get(`/auth/team/${encodeURIComponent(teamName)}/invitations`);
       setInvitations(res.data?.invitations || []);
-    } catch {
-      // Non-admin or transient failure handled quietly
+    } catch (err) {
+      setFetchError(err.response?.data?.message || "Unable to load invitations");
     } finally {
       setLoading(false);
     }
@@ -152,7 +154,7 @@ const TeamInvitationsModal = ({ teamName, isOpen, onClose, isDarkMode = true }) 
 
       {latestInviteUrl && (
         <div className="mb-6 rounded-[12px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] p-4 space-y-3">
-          <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--cx-text-muted)]">
+          <p className="text-[11px] font-medium text-[var(--cx-text-muted)]">
             Shareable Invitation Link
           </p>
           <div className="flex items-center gap-2">
@@ -161,7 +163,7 @@ const TeamInvitationsModal = ({ teamName, isOpen, onClose, isDarkMode = true }) 
               readOnly
               value={latestInviteUrl}
               aria-label="Invitation URL"
-              className="flex-1 rounded-[10px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] px-3 py-1.5 text-xs font-mono text-[var(--cx-text-primary)] outline-none"
+              className="flex-1 rounded-[10px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] px-3 py-1.5 text-xs text-[var(--cx-text-primary)] outline-none"
             />
             <button
               type="button"
@@ -208,11 +210,22 @@ const TeamInvitationsModal = ({ teamName, isOpen, onClose, isDarkMode = true }) 
       )}
 
       <div>
-        <h4 className="text-[11px] font-mono uppercase tracking-wider text-[var(--cx-text-muted)] mb-3">
+        <h4 className="text-[11px] font-medium text-[var(--cx-text-muted)] mb-3">
           Workspace Invitations
         </h4>
         {loading ? (
           <p className="text-sm text-[var(--cx-text-muted)]">Loading invitations…</p>
+        ) : fetchError ? (
+          <div className="rounded-[10px] border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-[var(--cx-status-error)] flex items-center justify-between gap-2">
+            <span>{fetchError}</span>
+            <button
+              type="button"
+              onClick={fetchInvitations}
+              className="underline font-medium cursor-pointer"
+            >
+              Retry
+            </button>
+          </div>
         ) : invitations.length === 0 ? (
           <p className="text-sm text-[var(--cx-text-muted)]">No invitations created yet.</p>
         ) : (

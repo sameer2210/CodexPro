@@ -101,10 +101,10 @@ const AdminContestDetail = lazy(
 
 // Loading fallback component
 const LoadingFallback = () => (
-  <div className="min-h-screen flex items-center justify-center bg-[#0B0E11]">
+  <div className="min-h-screen flex items-center justify-center bg-[var(--cx-bg-shell)] font-sans">
     <div className="flex flex-col items-center gap-4">
-      <div className="w-12 h-12 border-4 border-[#17E1FF]/20 border-t-[#17E1FF] rounded-full animate-spin" />
-      <p className="text-sm font-mono text-white/40 uppercase tracking-widest">
+      <div className="w-10 h-10 border-2 border-[var(--cx-border-subtle)] border-t-[var(--cx-text-primary)] rounded-full animate-spin" />
+      <p className="text-sm font-medium text-[var(--cx-text-muted)]">
         Loading CodeX...
       </p>
     </div>
