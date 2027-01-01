@@ -36,7 +36,7 @@
     "sonner": "^2.0.7",
     "tailwindcss": "^4.1.13",
     "yup": "^1.4.0",
-    "zod": "^3.25.76",
+    "zod": "^4.6.7",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
