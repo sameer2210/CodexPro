@@ -410,13 +410,13 @@ const Problem = ({ embedded = false }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 flex items-center justify-center">
+      <div className="cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] flex items-center justify-center">
         <div className="text-center">
           <div className="relative">
-            <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-orange-500 border-solid mx-auto mb-4"></div>
+            <div className="animate-spin rounded-full h-12 w-12 border-2 border-[var(--cx-border-subtle)] border-t-[var(--cx-text-primary)] mx-auto mb-4"></div>
           </div>
-          <div className="text-slate-300 font-medium">Loading Problems...</div>
-          <div className="text-slate-500 text-sm mt-1">
+          <div className="text-[var(--cx-text-primary)] font-medium text-sm">Loading Problems...</div>
+          <div className="text-[var(--cx-text-muted)] text-xs mt-1">
             Preparing your coding journey
           </div>
         </div>
@@ -426,7 +426,7 @@ const Problem = ({ embedded = false }) => {
 
   return (
     <>
-      <div className={embedded ? "rounded-2xl overflow-hidden border border-slate-700/60 bg-slate-900/90" : "min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"}>
+      <div className={embedded ? "cx-studio-scope rounded-[16px] overflow-hidden border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)]" : "cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)]"}>
         {/* Header Section */}
         <div className="relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-r from-orange-500/5 via-transparent to-purple-500/5"></div>

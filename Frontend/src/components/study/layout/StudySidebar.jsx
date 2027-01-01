@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   BookOpen,
@@ -21,6 +22,8 @@ import {
 const StudySidebar = ({
   collapsed = false,
   onToggleCollapse,
+  onHoverExpand,
+  onHoverCollapse,
   mobileOpen = false,
   onCloseMobile,
   onOpenNoteSpace,
@@ -29,6 +32,8 @@ const StudySidebar = ({
   const location = useLocation();
   const navigate = useNavigate();
   const [practiceOpen, setPracticeOpen] = useState(true);
+  const expandedWidth = 256;
+  const collapsedWidth = 80;
 
   const isActive = (path) =>
     path === "/study"
@@ -40,26 +45,47 @@ const StudySidebar = ({
     onCloseMobile?.();
   };
 
-  const navContent = (isCompact) => (
-    <div className="h-full flex flex-col bg-[var(--study-bg-sidebar)] text-[var(--study-text-primary)] border-r border-[var(--study-border-subtle)] select-none transition-colors">
-      {/* Header */}
-      <div className="h-14 px-3.5 flex items-center justify-between border-b border-[var(--study-border-subtle)] flex-shrink-0">
-        <button
-          type="button"
-          onClick={() => go("/study")}
-          className="flex items-center gap-2.5 min-w-0 cursor-pointer"
-        >
-          <div className="w-7 h-7 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] flex items-center justify-center font-bold text-xs flex-shrink-0">
-            CX
-          </div>
-          {!isCompact && (
-            <span className="font-semibold text-sm tracking-tight truncate">
-              CodeX <span className="text-[var(--study-text-muted)] font-normal">Study</span>
-            </span>
-          )}
-        </button>
+  const handleHoverExpand = () => {
+    if (!mobileOpen && onHoverExpand) {
+      onHoverExpand();
+    }
+  };
 
-        {onToggleCollapse && !mobileOpen && (
+  const handleHoverCollapse = () => {
+    if (!mobileOpen && onHoverCollapse) {
+      onHoverCollapse();
+    }
+  };
+
+  const navContent = (isCompact) => (
+    <div className="h-full flex flex-col bg-[var(--cx-bg-shell)] text-[var(--cx-text-primary)] border-r border-[var(--cx-border-subtle)] select-none transition-colors">
+      {/* Brand Header (matches Main Sidebar) */}
+      <div
+        className={`shrink-0 px-4 pt-4 pb-3 flex items-center ${
+          isCompact ? "justify-center" : "justify-between"
+        }`}
+      >
+        <motion.button
+          type="button"
+          initial={false}
+          animate={{
+            opacity: 1,
+            scale: isCompact ? 0.95 : 1,
+          }}
+          onClick={() => go("/dashboard")}
+          aria-label="Go to Main Dashboard"
+          className={`flex items-center justify-center rounded-full bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-default)] transition-all cursor-pointer ${
+            isCompact ? "w-11 h-11" : "w-10 h-10"
+          }`}
+        >
+          <img
+            src="/logo.png"
+            alt="CodeX logo"
+            className="w-10 h-10 rounded-full object-contain"
+          />
+        </motion.button>
+
+        {onToggleCollapse && !mobileOpen && !isCompact && (
           <button
             type="button"
             onClick={onToggleCollapse}
@@ -91,6 +117,29 @@ const StudySidebar = ({
         aria-label="Study navigation"
         className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5"
       >
+        {/* Top Main Dashboard Link (aligned with Arena sidebar hierarchy) */}
+        <div className="space-y-1">
+          {!isCompact && (
+            <div className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--cx-text-muted)]">
+              Workspace
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => go("/dashboard")}
+            aria-label="Return to Main Dashboard"
+            title={isCompact ? "Main Dashboard" : undefined}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              isActive("/dashboard")
+                ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)] border border-[var(--cx-border-subtle)]"
+                : "text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-bg-nav-hover)]"
+            }`}
+          >
+            <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
+            {!isCompact && <span>Main Dashboard</span>}
+          </button>
+        </div>
+
         {/* PREP Group */}
         <div className="space-y-1">
           {!isCompact && (
@@ -248,19 +297,6 @@ const StudySidebar = ({
         </div>
       </nav>
 
-      {/* Fixed Bottom Main Dashboard Navigation */}
-      <div className="px-2.5 py-2 border-t border-[var(--cx-border-subtle)] flex-shrink-0">
-        <button
-          type="button"
-          onClick={() => go("/dashboard")}
-          aria-label="Return to Main Dashboard"
-          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-bg-nav-active)] border border-transparent hover:border-[var(--cx-border-subtle)] transition-colors cursor-pointer"
-        >
-          <LayoutDashboard className="w-4 h-4 flex-shrink-0 text-[#2563EB]" />
-          {!isCompact && <span>Dashboard</span>}
-        </button>
-      </div>
-
       {/* Sticky Profile Footer */}
       <div className="p-3 border-t border-[var(--cx-border-subtle)] flex items-center justify-between gap-2 flex-shrink-0 bg-[var(--cx-bg-canvas)]">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -295,24 +331,35 @@ const StudySidebar = ({
 
   return (
     <>
-      {/* Desktop Sidebar */}
-      <aside
-        className={`hidden lg:block fixed inset-y-0 left-0 z-40 border-r border-[var(--cx-border-subtle)] transition-[width] duration-200 ${
-          collapsed ? "w-[72px]" : "w-[248px]"
-        }`}
+      {/* Desktop Sidebar (hover-to-expand matching Main Sidebar) */}
+      <motion.aside
+        initial={false}
+        animate={{
+          width: collapsed ? collapsedWidth : expandedWidth,
+        }}
+        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+        onMouseEnter={handleHoverExpand}
+        onMouseLeave={handleHoverCollapse}
+        onFocusCapture={handleHoverExpand}
+        onBlurCapture={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) {
+            handleHoverCollapse();
+          }
+        }}
+        className="hidden lg:block fixed inset-y-0 left-0 z-40 overflow-hidden"
       >
         {navContent(collapsed)}
-      </aside>
+      </motion.aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/70"
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <div className="relative w-[248px] max-w-[85vw] h-full border-r border-[var(--cx-border-subtle)] z-10">
+          <div className="relative w-[256px] max-w-[85vw] h-full z-10">
             {navContent(false)}
           </div>
         </div>

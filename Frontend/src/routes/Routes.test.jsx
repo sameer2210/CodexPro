@@ -68,6 +68,9 @@ vi.mock("../components/page/Help", () => ({
 vi.mock("../views/Landing", () => ({
   default: () => <div data-testid="landing-page">Landing</div>,
 }));
+vi.mock("../views/Admin/AdminPage", () => ({
+  default: () => <div data-testid="admin-page">AdminPage</div>,
+}));
 vi.mock("../views/Auth/Login", () => ({
   default: () => <div data-testid="login-page">Login</div>,
 }));
@@ -256,5 +259,27 @@ describe("Dashboard Routing & Architecture Separation", () => {
     window.history.pushState({}, "", "/");
     render(<AppRoutesComponent />);
     expect(await screen.findByTestId("landing-page")).toBeInTheDocument();
+  });
+
+  it("blocks non-admin users from /admin and allows authenticated admins", async () => {
+    localStorage.setItem("codex_token", "team-jwt-token");
+    mockAuthState = {
+      isAuthenticated: true,
+      user: { username: "member", teamName: "alpha", isAdmin: false },
+    };
+
+    window.history.pushState({}, "", "/admin");
+    const nonAdminRender = render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("main-dashboard")).toBeInTheDocument();
+    expect(screen.queryByTestId("admin-page")).not.toBeInTheDocument();
+    nonAdminRender.unmount();
+
+    mockAuthState = {
+      isAuthenticated: true,
+      user: { username: "lead", teamName: "alpha", isAdmin: true },
+    };
+    window.history.pushState({}, "", "/admin");
+    render(<AppRoutesComponent />);
+    expect(await screen.findByTestId("admin-page")).toBeInTheDocument();
   });
 });

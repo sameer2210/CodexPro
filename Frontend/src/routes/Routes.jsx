@@ -9,7 +9,12 @@ import {
 } from "react-router-dom";
 import Layout from "../components/layout/Layout";
 import AuthLayout from "../components/auth/AuthLayout";
-import { getValidAcademyToken, getValidTeamToken } from "../api/authTokens";
+import {
+  getValidAcademyToken,
+  getValidTeamToken,
+  resolveIsAdmin,
+} from "../api/authTokens";
+import { useAuth } from "../context/AuthContext";
 import { useAppSelector } from "../store/hooks";
 
 // Lazy load components for performance
@@ -125,6 +130,32 @@ const PrivateRoute = () => {
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
+  return <Outlet />;
+};
+
+// Admin-only routes — requires active session AND admin role/isAdmin
+const AdminRoute = () => {
+  const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
+  const teamUser = useAppSelector((state) => state.auth.user);
+  const { user: academyUser, isAuthenticated: academyAuthenticated } = useAuth();
+  const { pathname } = useLocation();
+
+  if (!hasActiveAuthSession(reduxIsAuth)) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const isAdmin = resolveIsAdmin({
+    pathname,
+    teamUser,
+    teamAuthenticated: reduxIsAuth,
+    academyUser,
+    academyAuthenticated,
+  });
+
+  if (!isAdmin) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
   return <Outlet />;
 };
 
@@ -250,25 +281,27 @@ const Routes = () => {
             <Route path="/notifications" element={<Notification />} />
 
             {/* Admin Management */}
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="/admin/create" element={<CreateProblem />} />
-            <Route path="/admin/update" element={<UpdateProblem />} />
-            <Route path="/admin/delete" element={<DeleteProblem />} />
-            <Route path="/admin/video" element={<ManageVideo />} />
-            <Route path="/admin/upload/:problemId" element={<UploadVideo />} />
-            <Route
-              path="/admin/upload-video/:problemId"
-              element={<UploadVideo />}
-            />
-            <Route path="/admin/users" element={<UserManagement />} />
-            <Route path="/admin/analytics" element={<PlatformAnalytics />} />
-            <Route path="/admin/user-analytics" element={<UserAnalytics />} />
-            <Route path="/admin/contest" element={<AdminContest />} />
-            <Route
-              path="/admin/contest/create"
-              element={<CreateContestForm />}
-            />
-            <Route path="/admin/contest/:id" element={<AdminContestDetail />} />
+            <Route element={<AdminRoute />}>
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin/create" element={<CreateProblem />} />
+              <Route path="/admin/update" element={<UpdateProblem />} />
+              <Route path="/admin/delete" element={<DeleteProblem />} />
+              <Route path="/admin/video" element={<ManageVideo />} />
+              <Route path="/admin/upload/:problemId" element={<UploadVideo />} />
+              <Route
+                path="/admin/upload-video/:problemId"
+                element={<UploadVideo />}
+              />
+              <Route path="/admin/users" element={<UserManagement />} />
+              <Route path="/admin/analytics" element={<PlatformAnalytics />} />
+              <Route path="/admin/user-analytics" element={<UserAnalytics />} />
+              <Route path="/admin/contest" element={<AdminContest />} />
+              <Route
+                path="/admin/contest/create"
+                element={<CreateContestForm />}
+              />
+              <Route path="/admin/contest/:id" element={<AdminContestDetail />} />
+            </Route>
           </Route>
 
           {/* 404 & Fallback */}

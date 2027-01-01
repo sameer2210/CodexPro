@@ -31,6 +31,7 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
+import { useTheme } from "../../context/ThemeContext";
 import Editorial from "./Editorial";
 import axiosClient from "../../utils/axiosClient";
 import DobutAi from "../Ai/DoubtAi";
@@ -38,6 +39,7 @@ import SubmissionHistory from "../contest/SubmissionHistory";
 
 const ProblemPage = () => {
   const dispatch = useDispatch();
+  const { isDarkMode } = useTheme();
   const { user } = useSelector((state) => state.auth);
   const [problem, setProblem] = useState(null);
   const [selectedLanguage, setSelectedLanguage] = useState("javascript");
@@ -50,7 +52,9 @@ const ProblemPage = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [fontSize, setFontSize] = useState(14);
-  const [theme, setTheme] = useState("vs-dark");
+  const [themeOverride, setThemeOverride] = useState(null);
+  const theme = themeOverride || (isDarkMode ? "vs-dark" : "light");
+  const setTheme = (next) => setThemeOverride(next);
   const [showConsole, setShowConsole] = useState(false);
   const [consoleHeight, setConsoleHeight] = useState(200);
   const [isResizing, setIsResizing] = useState(false);
@@ -274,10 +278,10 @@ const ProblemPage = () => {
 
   if (loading && !problem) {
     return (
-      <div className="min-h-screen bg-gray-950 flex items-center justify-center">
+      <div className="cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] flex items-center justify-center">
         <div className="flex flex-col items-center space-y-4">
-          <div className="w-12 h-12 border-4 border-orange-500/30 border-t-orange-500 rounded-full animate-spin"></div>
-          <p className="text-gray-400 text-lg">Loading problem...</p>
+          <div className="w-10 h-10 border-2 border-[var(--cx-border-subtle)] border-t-[var(--cx-text-primary)] rounded-full animate-spin"></div>
+          <p className="text-[var(--cx-text-secondary)] text-sm">Loading problem...</p>
         </div>
       </div>
     );
@@ -285,8 +289,8 @@ const ProblemPage = () => {
 
   return (
     <div
-      className={`h-screen bg-gray-950 text-gray-100 flex flex-col ${
-        isFullscreen ? "fixed inset-0 z-50" : ""
+      className={`cx-studio-scope min-h-screen lg:h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] flex flex-col ${
+        isFullscreen ? "fixed inset-0 z-50 h-screen" : ""
       }`}
       ref={containerRef}
     >
@@ -392,11 +396,11 @@ const ProblemPage = () => {
         </div>
       )}
 
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden relative">
         {/* Left Panel */}
         <div
-          className="flex flex-col border-r border-gray-800 transition-all duration-200"
-          style={{ width: `${leftPanelWidth}%` }}
+          className="flex flex-col border-b lg:border-b-0 lg:border-r border-[var(--cx-border-subtle)] transition-all duration-200 w-full lg:w-[var(--left-panel-width)] min-h-[420px] lg:min-h-0"
+          style={{ "--left-panel-width": `${leftPanelWidth}%` }}
         >
           {/* Enhanced Left Tabs */}
           <div className="flex bg-gray-900 border-b border-gray-800">
@@ -624,14 +628,14 @@ const ProblemPage = () => {
 
         {/* Resize handle */}
         <div
-          className="w-1.5 bg-gray-800 hover:bg-orange-500 cursor-col-resize active:bg-orange-500 transition-colors duration-200"
+          className="hidden lg:block w-1.5 bg-[var(--cx-border-subtle)] hover:bg-[var(--cx-accent-lime)] cursor-col-resize active:bg-[var(--cx-accent-lime)] transition-colors duration-200"
           onMouseDown={startResizing}
         />
 
         {/* Right Panel - Enhanced Version */}
         <div
-          className="flex flex-col bg-gray-950 transition-all duration-200"
-          style={{ width: `${100 - leftPanelWidth}%` }}
+          className="flex flex-col bg-[var(--cx-bg-canvas)] transition-all duration-200 w-full lg:w-[var(--right-panel-width)] min-h-[480px] lg:min-h-0"
+          style={{ "--right-panel-width": `${100 - leftPanelWidth}%` }}
         >
           {/* Enhanced Right Tabs */}
           <div className="flex bg-gray-900 border-b border-gray-800">

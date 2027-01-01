@@ -709,20 +709,34 @@ class AuthService {
     }
   }
 
-  async validateTeamAccess(teamName, username) {
+  async getValidatedTeamMember(teamName, username) {
     try {
       const team = await Team.findOne({ teamName: teamName.toLowerCase() });
       if (!team) {
-        return false;
+        return null;
       }
 
       const member = team.members.find(
         (m) => m.username?.toLowerCase() === username?.toLowerCase(),
       );
-      return !!member;
+      if (!member) {
+        return null;
+      }
+
+      return {
+        memberId: member._id,
+        username: member.username,
+        isAdmin: Boolean(member.isAdmin || member.role === "admin"),
+        role: member.role || (member.isAdmin ? "admin" : "member"),
+      };
     } catch (error) {
-      return false;
+      return null;
     }
+  }
+
+  async validateTeamAccess(teamName, username) {
+    const member = await this.getValidatedTeamMember(teamName, username);
+    return !!member;
   }
 
   async getTeamMessages(teamName) {

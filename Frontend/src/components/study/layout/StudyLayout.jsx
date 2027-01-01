@@ -20,7 +20,7 @@ const StudyLayout = ({
   noteSpaceOpen: externalNoteOpen,
   onNoteSpaceOpenChange,
 }) => {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [internalNoteOpen, setInternalNoteOpen] = useState(false);
   const [potdProblem, setPotdProblem] = useState(null);
@@ -85,7 +85,8 @@ const StudyLayout = ({
       {!hideSidebar && (
         <StudySidebar
           collapsed={collapsed}
-          onToggleCollapse={() => setCollapsed((c) => !c)}
+          onHoverExpand={() => setCollapsed(false)}
+          onHoverCollapse={() => setCollapsed(true)}
           mobileOpen={mobileOpen}
           onCloseMobile={() => setMobileOpen(false)}
           onOpenNoteSpace={() => setNoteOpen(true)}
@@ -106,8 +107,8 @@ const StudyLayout = ({
 
       <div
         className={`flex-1 flex flex-col min-w-0 ${
-          hideSidebar ? "" : collapsed ? "lg:ml-[72px]" : "lg:ml-[248px]"
-        } transition-[margin] duration-200`}
+          hideSidebar ? "" : collapsed ? "lg:ml-20" : "lg:ml-64"
+        } transition-[margin] duration-300`}
       >
         <StudyTopbar
           showBrand={hideSidebar}

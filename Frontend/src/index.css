@@ -249,3 +249,92 @@
     display: none;
   }
 }
+
+/* ==========================================================================
+   SCOPED DUAL-THEME BRIDGE FOR LEGACY ACADEMY WORKSPACES
+   Ensures Problem, ProblemSolve, and Interview render cleanly in Light & Dark
+   ========================================================================== */
+.cx-studio-scope {
+  background-color: var(--cx-bg-canvas);
+  color: var(--cx-text-primary);
+}
+
+:root:not(.dark) .cx-studio-scope .bg-gray-950,
+:root:not(.dark) .cx-studio-scope .bg-slate-900,
+:root:not(.dark) .cx-studio-scope .bg-slate-900\/90 {
+  background-color: var(--cx-bg-canvas) !important;
+  background-image: none !important;
+}
+
+:root:not(.dark) .cx-studio-scope .bg-gray-900,
+:root:not(.dark) .cx-studio-scope .bg-slate-800,
+:root:not(.dark) .cx-studio-scope .bg-slate-800\/80,
+:root:not(.dark) .cx-studio-scope .bg-slate-800\/50,
+:root:not(.dark) .cx-studio-scope .bg-slate-700\/80 {
+  background-color: var(--cx-bg-surface) !important;
+  background-image: none !important;
+}
+
+:root:not(.dark) .cx-studio-scope .bg-gray-800,
+:root:not(.dark) .cx-studio-scope .bg-slate-700,
+:root:not(.dark) .cx-studio-scope .bg-slate-700\/50,
+:root:not(.dark) .cx-studio-scope .bg-slate-700\/30 {
+  background-color: var(--cx-bg-elevated) !important;
+}
+
+:root:not(.dark) .cx-studio-scope .border-gray-800,
+:root:not(.dark) .cx-studio-scope .border-gray-700,
+:root:not(.dark) .cx-studio-scope .border-slate-700\/60,
+:root:not(.dark) .cx-studio-scope .border-slate-700\/50,
+:root:not(.dark) .cx-studio-scope .border-slate-600\/30 {
+  border-color: var(--cx-border-subtle) !important;
+}
+
+:root:not(.dark) .cx-studio-scope .text-white,
+:root:not(.dark) .cx-studio-scope .text-gray-100,
+:root:not(.dark) .cx-studio-scope .text-gray-200,
+:root:not(.dark) .cx-studio-scope .text-slate-100,
+:root:not(.dark) .cx-studio-scope .text-slate-200 {
+  color: var(--cx-text-primary) !important;
+}
+
+:root:not(.dark) .cx-studio-scope .text-gray-300,
+:root:not(.dark) .cx-studio-scope .text-gray-400,
+:root:not(.dark) .cx-studio-scope .text-slate-300,
+:root:not(.dark) .cx-studio-scope .text-slate-400 {
+  color: var(--cx-text-secondary) !important;
+}
+
+:root:not(.dark) .cx-studio-scope .text-gray-500,
+:root:not(.dark) .cx-studio-scope .text-slate-500 {
+  color: var(--cx-text-muted) !important;
+}
+
+.dark .cx-studio-scope .bg-gray-950,
+.dark .cx-studio-scope .bg-slate-900,
+.dark .cx-studio-scope .bg-slate-900\/90 {
+  background-color: var(--cx-bg-canvas) !important;
+  background-image: none !important;
+}
+
+.dark .cx-studio-scope .bg-gray-900,
+.dark .cx-studio-scope .bg-slate-800,
+.dark .cx-studio-scope .bg-slate-800\/80,
+.dark .cx-studio-scope .bg-slate-800\/50 {
+  background-color: var(--cx-bg-surface) !important;
+  background-image: none !important;
+}
+
+.dark .cx-studio-scope .bg-gray-800,
+.dark .cx-studio-scope .bg-slate-700,
+.dark .cx-studio-scope .bg-slate-700\/50 {
+  background-color: var(--cx-bg-elevated) !important;
+}
+
+.dark .cx-studio-scope .border-gray-800,
+.dark .cx-studio-scope .border-gray-700,
+.dark .cx-studio-scope .border-slate-700\/60,
+.dark .cx-studio-scope .border-slate-700\/50,
+.dark .cx-studio-scope .border-slate-600\/30 {
+  border-color: var(--cx-border-subtle) !important;
+}

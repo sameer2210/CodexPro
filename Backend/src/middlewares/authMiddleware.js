@@ -28,12 +28,12 @@ export const verifyToken = async (req, res, next) => {
 
     const decoded = authService.verifyToken(token);
 
-    const hasAccess = await authService.validateTeamAccess(
+    const validatedMember = await authService.getValidatedTeamMember(
       decoded.teamName,
       decoded.username,
     );
 
-    if (!hasAccess) {
+    if (!validatedMember) {
       return res.status(401).json({
         success: false,
         message: "Access denied - invalid team membership",
@@ -42,9 +42,10 @@ export const verifyToken = async (req, res, next) => {
 
     req.user = {
       teamName: decoded.teamName,
-      username: decoded.username,
-      isAdmin: decoded.isAdmin,
-      memberId: decoded.memberId,
+      username: validatedMember.username || decoded.username,
+      isAdmin: validatedMember.isAdmin,
+      role: validatedMember.role,
+      memberId: validatedMember.memberId || decoded.memberId,
     };
 
     next();

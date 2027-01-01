@@ -203,19 +203,41 @@ describe("CodeX Study Experience Views & Components", () => {
       JSON.stringify({ firstName: "Sameer", emailId: "sam@example.com" }),
     );
     const onToggleCollapse = vi.fn();
+    const onHoverExpand = vi.fn();
+    const onHoverCollapse = vi.fn();
     render(
       <MemoryRouter initialEntries={["/study"]}>
         <StudySidebar
           collapsed={false}
           onToggleCollapse={onToggleCollapse}
+          onHoverExpand={onHoverExpand}
+          onHoverCollapse={onHoverCollapse}
           userProfile={{ name: "Sameer", initials: "SK", tier: "Free" }}
         />
       </MemoryRouter>,
     );
 
-    const dashboardBtn = screen.getByRole("button", { name: /Return to Main Dashboard/i });
-    fireEvent.click(dashboardBtn);
+    // CodeX Study text removed; Codex logo renders and navigates to /dashboard
+    expect(screen.queryByText(/CodeX Study/i)).not.toBeInTheDocument();
+    const logoImg = screen.getByAltText("CodeX logo");
+    expect(logoImg).toHaveAttribute("src", "/logo.png");
+
+    const studyNav = screen.getByRole("navigation", { name: /study navigation/i });
+    const navButtons = studyNav.querySelectorAll("button");
+    const dashboardBtns = screen.getAllByRole("button", {
+      name: /Return to Main Dashboard/i,
+    });
+    expect(dashboardBtns).toHaveLength(1);
+    expect(navButtons[0]).toBe(dashboardBtns[0]);
+    fireEvent.click(dashboardBtns[0]);
     expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
+
+    // Hover expand / collapse
+    const aside = studyNav.closest("aside");
+    fireEvent.mouseEnter(aside);
+    expect(onHoverExpand).toHaveBeenCalledTimes(1);
+    fireEvent.mouseLeave(aside);
+    expect(onHoverCollapse).toHaveBeenCalledTimes(1);
 
     const collapseBtn = screen.getByRole("button", { name: /collapse study sidebar/i });
     fireEvent.click(collapseBtn);

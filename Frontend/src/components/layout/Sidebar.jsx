@@ -1,30 +1,21 @@
 import {
-  ArrowRightOnRectangleIcon,
   AcademicCapIcon,
-  BellIcon,
-  BoltIcon,
   ChatBubbleLeftRightIcon,
-  CodeBracketIcon,
-  Cog6ToothIcon,
-  CpuChipIcon,
   MagnifyingGlassIcon,
-  PlusCircleIcon,
-  QuestionMarkCircleIcon,
   ShieldCheckIcon,
   SparklesIcon,
   Squares2X2Icon,
   TrophyIcon,
-  UserGroupIcon,
-  UserIcon,
-  VideoCameraIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { motion } from "framer-motion";
+import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { resolveActiveAuthContext } from "../../api/authTokens";
+import { resolveActiveAuthContext, resolveIsAdmin } from "../../api/authTokens";
 import { useAuth } from "../../context/AuthContext";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { logout } from "../../store/slices/authSlice";
+import SidebarFooter from "./SidebarFooter";
 
 const Sidebar = ({
   isCollapsed = false,
@@ -33,13 +24,28 @@ const Sidebar = ({
   isMobile = false,
   isOpen = true,
   onClose,
+  initialNotifications = [],
 }) => {
   const dispatch = useAppDispatch();
   const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
+  const teamUser = useAppSelector((state) => state.auth.user);
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout: logoutAcademy, isAuthenticated: academyAuthenticated } =
-    useAuth();
+  const {
+    logout: logoutAcademy,
+    isAuthenticated: academyAuthenticated,
+    user: academyUser,
+  } = useAuth();
+  const [openMenu, setOpenMenu] = useState(null);
+  const [notifications, setNotifications] = useState(initialNotifications);
+
+  const isAdmin = resolveIsAdmin({
+    pathname: location.pathname,
+    teamUser,
+    teamAuthenticated: reduxIsAuth,
+    academyUser,
+    academyAuthenticated,
+  });
   const expandedWidth = 256;
   const collapsedWidth = 80;
   const sidebarWidth = isMobile
@@ -77,9 +83,19 @@ const Sidebar = ({
   };
 
   const handleHoverCollapse = () => {
-    if (!isMobile && onHoverCollapse) {
+    if (!isMobile && !openMenu && onHoverCollapse) {
       onHoverCollapse();
     }
+  };
+
+  const handleMarkAllNotificationsRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const handleMarkNotificationRead = (id) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n)),
+    );
   };
 
   const navSections = [
@@ -87,20 +103,12 @@ const Sidebar = ({
       label: "Main Workspace",
       items: [
         { name: "Dashboard", path: "/dashboard", icon: Squares2X2Icon },
-        { name: "Chat", path: "/chat", icon: ChatBubbleLeftRightIcon },
-        { name: "Collab", path: "/collab", icon: UserGroupIcon },
-        { name: "Meetings", path: "/meeting", icon: VideoCameraIcon },
-        { name: "Create Project", path: "/create-project", icon: PlusCircleIcon },
-        { name: "Team", path: "/team", icon: UserGroupIcon },
-        { name: "Activity", path: "/activity", icon: BoltIcon },
       ],
     },
     {
       label: "Learning",
       items: [
         { name: "Study", path: "/study", icon: AcademicCapIcon },
-        { name: "DSA", path: "/study/dsa", icon: CpuChipIcon },
-        { name: "Problems", path: "/problems", icon: CodeBracketIcon },
         { name: "AI Mock", path: "/interview", icon: SparklesIcon },
       ],
     },
@@ -114,17 +122,12 @@ const Sidebar = ({
     {
       label: "Account",
       items: [
-        { name: "Notifications", path: "/notifications", icon: BellIcon },
         { name: "Premium", path: "/premium", icon: SparklesIcon },
-        { name: "Profile", path: "/profile", icon: UserIcon },
-        { name: "Admin", path: "/admin", icon: ShieldCheckIcon },
+        ...(isAdmin
+          ? [{ name: "Admin", path: "/admin", icon: ShieldCheckIcon }]
+          : []),
       ],
     },
-  ];
-
-  const bottomItems = [
-    { name: "Settings", path: "/settings", icon: Cog6ToothIcon },
-    { name: "Help", path: "/help", icon: QuestionMarkCircleIcon },
   ];
 
   const isCollapsedView = !isMobile && isCollapsed;
@@ -269,64 +272,18 @@ const Sidebar = ({
           ))}
         </nav>
 
-        {/* Bottom Section — Fixed 3 Actions (Settings, Help, Logout) */}
-        <motion.div
-          initial={false}
-          animate={{ opacity: 1 }}
-          className="shrink-0 pt-3 mt-2 border-t border-[var(--cx-border-subtle)] space-y-1"
-        >
-
-          {/* Settings & Help */}
-          {bottomItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={({ isActive }) => navLinkClass(isActive)}
-              title={isCollapsedView ? item.name : undefined}
-              onClick={handleNavClick}
-            >
-              <span
-                className={`relative z-10 flex items-center ${
-                  isCollapsedView ? "justify-center w-full" : "gap-3"
-                }`}
-              >
-                <span className={iconShellClass}>
-                  <item.icon className="w-5 h-5" />
-                </span>
-                {isCollapsedView ? (
-                  <span className="sr-only">{item.name}</span>
-                ) : (
-                  <span className="text-sm whitespace-nowrap">{item.name}</span>
-                )}
-              </span>
-            </NavLink>
-          ))}
-
-          {/* Logout Button */}
-          <button
-            type="button"
-            onClick={() => handleLogout("/")}
-            className={`group/item relative w-full flex items-center rounded-full transition-colors cursor-pointer text-[var(--cx-text-secondary)] hover:bg-red-500/10 hover:text-[var(--cx-status-error)] ${
-              isCollapsedView ? "justify-center p-1" : "gap-3 px-4 py-3"
-            }`}
-            title={isCollapsedView ? "Logout" : undefined}
-          >
-            <span
-              className={`relative z-10 flex items-center ${
-                isCollapsedView ? "justify-center w-full" : "gap-3"
-              }`}
-            >
-              <span className={iconShellClass}>
-                <ArrowRightOnRectangleIcon className="w-5 h-5" />
-              </span>
-              {isCollapsedView ? (
-                <span className="sr-only">Logout</span>
-              ) : (
-                <span className="whitespace-nowrap text-sm">Logout</span>
-              )}
-            </span>
-          </button>
-        </motion.div>
+        {/* Anchored Profile & Notifications Footer */}
+        <SidebarFooter
+          isCollapsedView={isCollapsedView}
+          isMobile={isMobile}
+          onCloseMobile={onClose}
+          onLogout={handleLogout}
+          openMenu={openMenu}
+          setOpenMenu={setOpenMenu}
+          notifications={notifications}
+          onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+          onMarkNotificationRead={handleMarkNotificationRead}
+        />
       </div>
     </motion.aside>
   );

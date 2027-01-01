@@ -50,7 +50,7 @@ const getInitialAuthState = () => {
   const token = localStorage.getItem("codex_token");
   if (!token)
     return {
-      user: { username: null, teamName: null },
+      user: { username: null, teamName: null, isAdmin: false },
       token: null,
       isAuthenticated: false,
     };
@@ -60,15 +60,17 @@ const getInitialAuthState = () => {
     if (tokenData.exp < Date.now() / 1000) {
       clearTeamSession();
       return {
-        user: { username: null, teamName: null },
+        user: { username: null, teamName: null, isAdmin: false },
         token: null,
         isAuthenticated: false,
       };
     }
     return {
       user: {
-        username: localStorage.getItem("codex_username"),
-        teamName: localStorage.getItem("codex_team"),
+        username: localStorage.getItem("codex_username") || tokenData.username || null,
+        teamName: localStorage.getItem("codex_team") || tokenData.teamName || null,
+        isAdmin: Boolean(tokenData.isAdmin || tokenData.role === "admin"),
+        role: tokenData.role || (tokenData.isAdmin ? "admin" : "member"),
       },
       token,
       isAuthenticated: true,
@@ -76,7 +78,7 @@ const getInitialAuthState = () => {
   } catch {
     clearTeamSession();
     return {
-      user: { username: null, teamName: null },
+      user: { username: null, teamName: null, isAdmin: false },
       token: null,
       isAuthenticated: false,
     };
@@ -109,7 +111,7 @@ const authSlice = createSlice({
       state.isLoading = false;
     },
     logout: (state) => {
-      state.user = { username: null, teamName: null };
+      state.user = { username: null, teamName: null, isAdmin: false };
       state.token = null;
       state.isAuthenticated = false;
       state.error = null;
@@ -153,13 +155,23 @@ const authSlice = createSlice({
         state.isLoading = false;
         const validToken = getValidTeamToken();
         if (!validToken) {
-          state.user = { username: null, teamName: null };
+          state.user = { username: null, teamName: null, isAdmin: false };
           state.token = null;
           state.isAuthenticated = false;
           clearTeamSession();
         } else {
           state.token = validToken;
           state.isAuthenticated = true;
+          if (state.user && typeof state.user.isAdmin !== "boolean") {
+            try {
+              const payload = JSON.parse(atob(validToken.split(".")[1]));
+              state.user.isAdmin = Boolean(
+                payload.isAdmin || payload.role === "admin",
+              );
+            } catch {
+              state.user.isAdmin = false;
+            }
+          }
         }
       });
   },

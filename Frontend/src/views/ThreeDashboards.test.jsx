@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const mockNavigate = vi.fn();
@@ -184,16 +184,38 @@ describe("Three Dashboard Architecture Views", () => {
     expect(screen.getByText("Recent Projects")).toBeInTheDocument();
     expect(screen.getByText("Friends & Connections")).toBeInTheDocument();
     expect(screen.getByText("Pending Invitations")).toBeInTheDocument();
-    expect(screen.getByText("Study Dashboard")).toBeInTheDocument();
-    expect(screen.getByText("Arena Dashboard")).toBeInTheDocument();
+
+    // Study and Arena are in their own dedicated 2-column section without Meetings
+    const studyArenaSection = screen.getByRole("region", {
+      name: /Study and Arena Workspaces/i,
+    });
+    expect(within(studyArenaSection).getByText("Study Dashboard")).toBeInTheDocument();
+    expect(within(studyArenaSection).getByText("Arena Dashboard")).toBeInTheDocument();
+    expect(within(studyArenaSection).queryByText("Meetings")).not.toBeInTheDocument();
+
+    // Meetings, Interview, and Chat with Friends are in their own secondary section
+    const secondarySection = screen.getByRole("region", {
+      name: /Collaboration and Practice/i,
+    });
+    expect(within(secondarySection).getByText("Meetings")).toBeInTheDocument();
+    expect(within(secondarySection).getByText("Interview")).toBeInTheDocument();
+    expect(within(secondarySection).getByText("Chat with Friends")).toBeInTheDocument();
+    expect(within(secondarySection).queryByText("Study Dashboard")).not.toBeInTheDocument();
+    expect(within(secondarySection).queryByText("Arena Dashboard")).not.toBeInTheDocument();
 
     expect(screen.queryByText("Practice Dashboard")).not.toBeInTheDocument();
     expect(screen.queryByText("Projects · IDE")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Open Practice/i })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Open Study/i }));
+    fireEvent.click(within(secondarySection).getByRole("button", { name: /Open Meetings/i }));
+    expect(mockNavigate).toHaveBeenCalledWith("/meeting");
+    fireEvent.click(within(secondarySection).getByRole("button", { name: /Start Interview/i }));
+    expect(mockNavigate).toHaveBeenCalledWith("/interview");
+    fireEvent.click(within(secondarySection).getByRole("button", { name: /Open Chat/i }));
+    expect(mockNavigate).toHaveBeenCalledWith("/chat");
+    fireEvent.click(within(studyArenaSection).getByRole("button", { name: /Open Study/i }));
     expect(mockNavigate).toHaveBeenCalledWith("/study");
-    fireEvent.click(screen.getByRole("button", { name: /Enter Arena/i }));
+    fireEvent.click(within(studyArenaSection).getByRole("button", { name: /Enter Arena/i }));
     expect(mockNavigate).toHaveBeenCalledWith("/arena");
   });
 

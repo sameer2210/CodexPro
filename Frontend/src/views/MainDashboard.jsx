@@ -1,9 +1,6 @@
 import {
-  AcademicCapIcon,
-  ArrowRightIcon,
   CodeBracketSquareIcon,
   PlusIcon,
-  TrophyIcon,
   UserGroupIcon,
   VideoCameraIcon,
 } from "@heroicons/react/24/outline";
@@ -11,6 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getAcademyToken, getTeamToken } from "../api/authTokens";
 import api from "../api/config";
+import DashboardFeatureCards from "../components/dashboard/DashboardFeatureCards";
+import DashboardMeetingSection from "../components/dashboard/DashboardMeetingSection";
 import AppShell from "../components/layout/AppShell";
 import Badge from "../components/ui/Badge";
 import Button from "../components/ui/Button";
@@ -20,33 +19,6 @@ import { useTheme } from "../context/ThemeContext";
 import { notify } from "../lib/notify";
 import collabApi from "../services/collabApi";
 import { useAppSelector } from "../store/hooks";
-
-const SHORTCUT_CONTAINERS = [
-  {
-    key: "study",
-    title: "Study Dashboard",
-    subtitle: "Structured Learning Workspace",
-    description:
-      "DSA Practice Set, Prephub roadmaps, System Design modules, Planly, and Visualizer.",
-    route: "/study",
-    cta: "Open Study",
-    icon: AcademicCapIcon,
-    badge: "DSA · System Design",
-    accentTone: "var(--cx-accent-sky)",
-  },
-  {
-    key: "arena",
-    title: "Arena Dashboard",
-    subtitle: "Problem of the Day & Contests",
-    description:
-      "Compete in live coding contests, solve the daily challenge, and climb leaderboards.",
-    route: "/arena",
-    cta: "Enter Arena",
-    icon: TrophyIcon,
-    badge: "Contests · POTD",
-    accentTone: "var(--cx-accent-lime)",
-  },
-];
 
 const MainDashboard = () => {
   const { user, isAuthenticated: reduxIsAuth } = useAppSelector(
@@ -255,6 +227,9 @@ const MainDashboard = () => {
             </button>
           </div>
         )}
+
+        {/* Primary Section: Study & Arena */}
+        <DashboardFeatureCards />
 
         {/* Primary Grid: Collab Rooms + Social / Invitations */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -515,73 +490,8 @@ const MainDashboard = () => {
           )}
         </Card>
 
-        {/* Learning & Competition Shortcuts (Loopsii Quick-Start Strip) */}
-        <section
-          aria-label="Workspace Shortcuts"
-          className="rounded-[16px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] p-5"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="lg:col-span-3 flex flex-col justify-between p-2">
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold tracking-tight">
-                  Welcome to CodeX
-                </h2>
-                <p className="text-xs text-[var(--cx-text-secondary)]">
-                  Jump into structured DSA practice or live Arena contests.
-                </p>
-              </div>
-              <span className="text-[11px] font-mono text-[var(--cx-text-muted)] mt-4">
-                Workspaces · 2/2
-              </span>
-            </div>
-
-            <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {SHORTCUT_CONTAINERS.map((card) => {
-                const Icon = card.icon;
-                return (
-                  <div
-                    key={card.key}
-                    className="rounded-[14px] p-4 border border-[var(--cx-border-subtle)] flex flex-col justify-between gap-4 text-black transition-transform duration-200 hover:-translate-y-0.5"
-                    style={{
-                      backgroundColor:
-                        card.key === "study"
-                          ? "var(--cx-accent-sky-soft)"
-                          : "var(--cx-bg-elevated)",
-                    }}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className={card.key === "study" ? "text-black" : "text-[var(--cx-text-primary)]"}>
-                        <h3 className="text-base font-medium tracking-[-0.02em]">
-                          {card.title}
-                        </h3>
-                        <p className={`text-xs mt-1 ${card.key === "study" ? "text-black/70" : "text-[var(--cx-text-secondary)]"}`}>
-                          {card.description}
-                        </p>
-                      </div>
-                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/85 text-black border border-black/10 flex-shrink-0">
-                        {card.badge}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2">
-                      <div className="w-8 h-8 rounded-full bg-white/80 flex items-center justify-center text-black">
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => navigate(card.route)}
-                        className="px-4 py-1.5 rounded-full bg-[var(--cx-accent-lime)] text-black hover:brightness-95 text-xs font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer"
-                      >
-                        <span>{card.cta}</span>
-                        <ArrowRightIcon className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        {/* Dedicated Meetings Section */}
+        <DashboardMeetingSection projects={projects} loading={loading} />
       </div>
 
       {hasTeamSession && user?.teamName && (

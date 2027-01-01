@@ -38,6 +38,12 @@ const adminMiddleware = async (req, res, next) => {
         .json({ success: false, message: "User Doesn't Exist" });
     }
 
+    if (result.role !== "admin") {
+      return res
+        .status(403)
+        .json({ success: false, message: "Admin access required" });
+    }
+
     const isBlocked = await redisWrapper.exists(`token:${token}`);
     if (isBlocked === null) {
       return res.status(503).json({

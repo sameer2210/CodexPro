@@ -229,3 +229,42 @@ export const clearAcademySession = () => {
   clearActiveAuthContext("academy");
   emitAuthSessionChange({ type: "cleared", context: "academy" });
 };
+
+/**
+ * Resolve whether the currently active authenticated session belongs to an admin.
+ * Uses existing Team (Redux) or Academy (AuthContext) user objects without duplicating auth state.
+ */
+export const resolveIsAdmin = ({
+  pathname = "",
+  teamUser = null,
+  teamAuthenticated = false,
+  academyUser = null,
+  academyAuthenticated = false,
+} = {}) => {
+  const hasTeam = Boolean(teamAuthenticated || getValidTeamToken());
+  const hasAcademy = Boolean(academyAuthenticated || getValidAcademyToken());
+  if (!hasTeam && !hasAcademy) return false;
+
+  const activeContext = resolveActiveAuthContext(pathname, {
+    teamAuthenticated: hasTeam,
+    academyAuthenticated: hasAcademy,
+  });
+
+  if (activeContext === "team") {
+    return Boolean(
+      teamUser &&
+        typeof teamUser === "object" &&
+        (teamUser.isAdmin === true || teamUser.role === "admin"),
+    );
+  }
+
+  if (activeContext === "academy") {
+    return Boolean(
+      academyUser &&
+        typeof academyUser === "object" &&
+        (academyUser.isAdmin === true || academyUser.role === "admin"),
+    );
+  }
+
+  return false;
+};

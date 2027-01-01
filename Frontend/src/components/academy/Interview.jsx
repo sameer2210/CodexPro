@@ -469,7 +469,7 @@ const Interview = () => {
   if (stage === "upload") {
     return (
       <>
-        <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white">
+        <div className="cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)]">
           <Navbar />
           <div className="max-w-7xl mx-auto px-6 flex items-center justify-center min-h-screen p-4">
             <div className="max-w-md w-full">
@@ -561,7 +561,7 @@ const Interview = () => {
   // Interview Stage
   if (stage === "interview") {
     return (
-      <div className="h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white flex flex-col">
+      <div className="cx-studio-scope h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] flex flex-col">
         {isEnding && (
           <div className="absolute inset-0 bg-gray-900 bg-opacity-75 flex flex-col items-center justify-center z-50">
             <Loader2 className="w-12 h-12 animate-spin text-orange-500 mb-4" />
@@ -797,7 +797,7 @@ const Interview = () => {
     return (
       <div
         id="results-section"
-        className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white"
+        className="cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)]"
       >
         <div className="max-w-6xl mx-auto p-6">
           {/* Header */}
