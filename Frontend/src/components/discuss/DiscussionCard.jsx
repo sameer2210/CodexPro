@@ -49,28 +49,32 @@ const DiscussionCard = ({
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className={`bg-gray-800/50 border border-gray-700/50 rounded-xl p-5 transition-all cursor-pointer ${isSelected ? "border-orange-500" : "hover:border-gray-600"}`}
+      className={`bg-[var(--cx-bg-elevated)] border rounded-[16px] p-5 transition-all cursor-pointer ${
+        isSelected
+          ? "border-[var(--cx-border-strong)]"
+          : "border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-default)]"
+      }`}
       onClick={() => onSelect && onSelect(discussion)}
     >
       <div>
-        <div className="flex items-start justify-between mb-3">
-          <h3 className="text-xl font-semibold text-white">
+        <div className="flex items-start justify-between mb-2.5 gap-3">
+          <h3 className="text-lg font-semibold text-[var(--cx-text-primary)]">
             {discussion.title}
           </h3>
-          <div className="px-2 py-1 bg-gray-700/50 rounded-md text-xs font-medium text-gray-300">
+          <div className="px-2.5 py-0.5 bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] rounded-full text-xs font-medium text-[var(--cx-text-secondary)] shrink-0">
             {discussion.community.charAt(0).toUpperCase() +
               discussion.community.slice(1)}
           </div>
         </div>
 
-        <p className="text-gray-300 mb-4 line-clamp-2">{discussion.content}</p>
+        <p className="text-sm text-[var(--cx-text-secondary)] mb-4 line-clamp-2">{discussion.content}</p>
 
         <div className="flex flex-wrap gap-2 mb-4">
           {discussion.tags &&
             discussion.tags.map((tag, index) => (
               <div
                 key={index}
-                className="px-2 py-1 bg-gray-700/50 rounded-md text-xs font-medium text-gray-300 flex items-center"
+                className="px-2 py-0.5 bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] rounded-md text-xs font-medium text-[var(--cx-text-secondary)] flex items-center"
               >
                 <Hash className="w-3 h-3 mr-1" />
                 {tag}
@@ -78,7 +82,7 @@ const DiscussionCard = ({
             ))}
         </div>
 
-        <div className="flex items-center justify-between text-sm text-gray-400">
+        <div className="flex items-center justify-between text-xs text-[var(--cx-text-muted)]">
           <div className="flex items-center space-x-4">
             <div className="flex items-center">
               <ThumbsUp className="w-4 h-4 mr-1" />
@@ -95,7 +99,7 @@ const DiscussionCard = ({
           </div>
 
           <div className="flex items-center">
-            <div className="w-6 h-6 rounded-full bg-gray-700 overflow-hidden mr-2">
+            <div className="w-6 h-6 rounded-full bg-[var(--cx-accent-sky-soft)] overflow-hidden mr-2">
               {discussion.author?.profileImage ? (
                 <img
                   src={discussion.author.profileImage}
@@ -103,7 +107,7 @@ const DiscussionCard = ({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-orange-500 text-white text-xs font-bold">
+                <div className="w-full h-full flex items-center justify-center bg-[var(--cx-accent-lime)] text-[#0E0E10] text-xs font-bold">
                   {discussion.author?.name?.charAt(0) || "?"}
                 </div>
               )}
@@ -145,7 +149,7 @@ const DiscussionCard = ({
           <select
             value={community}
             onChange={(e) => setCommunity(e.target.value)}
-            className="bg-gray-700 border border-gray-600 rounded-md px-3 py-1 text-white"
+            className="bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-default)] rounded-md px-3 py-1 text-sm text-[var(--cx-text-primary)]"
           >
             <option value="global">Global</option>
             <option value="dsa">DSA</option>

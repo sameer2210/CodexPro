@@ -904,7 +904,7 @@ const UserProfile = () => {
 
                 {/* Preview Info */}
                 <div className="flex-1 text-center md:text-left">
-                  <h4 className="text-lg font-semibold text-white mb-2">
+                  <h4 className="text-lg font-semibold text-[var(--cx-text-primary)] mb-2">
                     {formData.firstName} {formData.lastName}
                     {formData.age && (
                       <span className="text-[var(--cx-text-muted)] text-sm ml-2">
@@ -1001,7 +1001,7 @@ const UserProfile = () => {
                 </div>
                 <div>
                   <div className="text-[var(--cx-text-muted)] text-sm">Contest Streak</div>
-                  <div className="text-white text-2xl font-bold">
+                  <div className="text-[var(--cx-text-primary)] text-2xl font-bold">
                     {profile?.streak || 0}
                   </div>
                 </div>
@@ -1014,14 +1014,14 @@ const UserProfile = () => {
                   <div className="text-[var(--cx-text-muted)] text-sm">
                     Contests Completed
                   </div>
-                  <div className="text-white text-2xl font-bold">
+                  <div className="text-[var(--cx-text-primary)] text-2xl font-bold">
                     {profile?.contestsCompleted?.length || 0}
                   </div>
                 </div>
               </div>
             </div>
             <div className="mt-6">
-              <h4 className="text-lg font-semibold text-white mb-4">
+              <h4 className="text-lg font-semibold text-[var(--cx-text-primary)] mb-4">
                 Contest History
               </h4>
               {contestHistoryLoading ? (

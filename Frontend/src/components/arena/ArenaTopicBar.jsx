@@ -24,11 +24,11 @@ const ArenaTopicBar = ({ tagCounts = [], selectedTag = "all", onSelectTag }) => 
               type="button"
               onClick={() => onSelectTag(active ? "all" : tag)}
               className={`inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                active ? "text-white font-semibold" : "text-white/75 hover:text-white"
+                active ? "text-[var(--cx-text-primary)] font-semibold" : "text-[var(--cx-text-primary)]/75 hover:text-[var(--cx-text-primary)]"
               }`}
             >
               <span className="capitalize">{tag}</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-[#2A2A2A] text-[11px] text-white/60">
+              <span className="px-1.5 py-0.5 rounded-full bg-[#2A2A2A] text-[11px] text-[var(--cx-text-primary)]/60">
                 {count}
               </span>
             </button>
@@ -39,7 +39,7 @@ const ArenaTopicBar = ({ tagCounts = [], selectedTag = "all", onSelectTag }) => 
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-white/55 hover:text-white text-xs cursor-pointer"
+            className="inline-flex items-center gap-1 text-[var(--cx-text-primary)]/55 hover:text-[var(--cx-text-primary)] text-xs cursor-pointer"
           >
             <span>{expanded ? "Collapse" : "Expand"}</span>
             {expanded ? (
@@ -64,7 +64,7 @@ const ArenaTopicBar = ({ tagCounts = [], selectedTag = "all", onSelectTag }) => 
               className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap capitalize transition-colors cursor-pointer ${
                 active
                   ? "bg-white text-[#1A1A1A]"
-                  : "bg-[#262626] text-white/75 hover:bg-[#323232] hover:text-white"
+                  : "bg-[var(--cx-bg-elevated)] text-[var(--cx-text-primary)]/75 hover:bg-[#323232] hover:text-[var(--cx-text-primary)]"
               }`}
             >
               {pill.label}

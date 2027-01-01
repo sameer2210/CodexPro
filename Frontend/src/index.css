@@ -16,13 +16,16 @@
   /* Surfaces & Canvas (Loopsii Authenticated App Measured) */
   --cx-bg-shell: #efefef;
   --cx-bg-canvas: #ffffff;
+  --cx-bg-canvas-muted: #f7f7f8;
   --cx-bg-surface: #ffffff;
   --cx-bg-elevated: #fafafa;
   --cx-bg-muted: #efefef;
   --cx-bg-nav-active: #e2e2e2;
+  --cx-bg-nav-hover: rgba(0, 0, 0, 0.05);
   --cx-bg-pill: rgba(255, 255, 255, 0.86);
 
   /* Ink & Typography */
+  --cx-ink-primary: #0e0e10;
   --cx-text-primary: #000000;
   --cx-text-secondary: #3f3f46;
   --cx-text-muted: #71717a;
@@ -92,7 +95,9 @@
   --cx-radius-md: 15px;
   --cx-radius-lg: 24px;
   --cx-radius-pill: 9999px;
+  --cx-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
   --cx-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+  --cx-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.08);
   --cx-shadow-float: 0 10px 30px rgba(0, 0, 0, 0.08);
 
   /* Study Workspace Aliases (Light Mode) */
@@ -116,13 +121,16 @@
   /* Surfaces & Canvas (Loopsii Dark Mode Measured) */
   --cx-bg-shell: #222222;
   --cx-bg-canvas: #2a2a2a;
+  --cx-bg-canvas-muted: #323232;
   --cx-bg-surface: #323232;
   --cx-bg-elevated: #2a2a2a;
   --cx-bg-muted: #323232;
   --cx-bg-nav-active: #3a3a3d;
+  --cx-bg-nav-hover: rgba(255, 255, 255, 0.08);
   --cx-bg-pill: rgba(42, 42, 42, 0.88);
 
   /* Ink & Typography */
+  --cx-ink-primary: #f4f4f5;
   --cx-text-primary: #ffffff;
   --cx-text-secondary: #d6d6d6;
   --cx-text-muted: #9ca3af;
@@ -161,7 +169,9 @@
   --cx-status-info: #38bdf8;
 
   /* Elevation */
+  --cx-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
   --cx-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 12px 32px rgba(0, 0, 0, 0.35);
+  --cx-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
   --cx-shadow-float: 0 14px 40px rgba(0, 0, 0, 0.5);
 
   /* Study Workspace Aliases (Dark Mode) */

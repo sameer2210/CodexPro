@@ -29,6 +29,8 @@ Do not treat directory listings or older audit reports as proof that a feature w
 - `docs/TechStack.md` — stack facts vs targets
 - `docs/API.md` — verified mounts and contracts
 - `docs/Security.md`, `docs/Testing.md`, `docs/CodeReview.md`, `docs/Design.md`
+- UI/UX & Theme Rules: `Frontend/docs/CODEX_DESIGN_SYSTEM.md`, `Frontend/docs/CODEX_UI_UX_DEVELOPMENT_RULES.md`, `Frontend/docs/CODEX_THEME_DEVELOPMENT_RULES.md`
+- Communication Master Plan: `Frontend/docs/CODEX_COMMUNICATION_MASTER_IMPLEMENTATION_PLAN.md`
 - `docs/Database.md`, `docs/Deployment.md`
 - `planning/Phases.md`, `planning/Tasks.md` — delivery order / backlog
 - `planning/KnownIssues.md` — risk register

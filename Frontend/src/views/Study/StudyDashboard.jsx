@@ -161,25 +161,25 @@ const StudyDashboard = () => {
           <div className="lg:col-span-8 space-y-6 min-w-0">
             {/* A. Greeting Header */}
             <div className="space-y-1">
-              <h1 className="text-2xl font-bold tracking-tight text-[#F4F4F5]">
+              <h1 className="text-2xl font-bold tracking-tight text-[var(--cx-text-primary)]">
                 Welcome back, {displayName}
               </h1>
-              <p className="text-xs text-[#A1A1AA]">
+              <p className="text-xs text-[var(--cx-text-secondary)]">
                 One focused push today builds lasting mastery.
               </p>
             </div>
 
             {/* B. Hero Banner */}
-            <StudyCard className="p-6 bg-gradient-to-r from-[#141416] via-[#18181c] to-[#141416] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <StudyCard className="p-6 bg-gradient-to-r from-[var(--cx-bg-elevated)] via-[#18181c] to-[var(--cx-bg-elevated)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#2563EB]/15 text-[#60A5FA] text-[11px] font-medium">
                   <Sparkles className="w-3 h-3" />
                   <span>Structured Study Hub</span>
                 </div>
-                <h2 className="text-lg font-bold text-[#F4F4F5]">
+                <h2 className="text-lg font-bold text-[var(--cx-text-primary)]">
                   Your Engineering Roadmap & Practice
                 </h2>
-                <p className="text-xs text-[#A1A1AA] max-w-lg">
+                <p className="text-xs text-[var(--cx-text-secondary)] max-w-lg">
                   Continue DSA problems, step through visual algorithms, or
                   master System Design case studies.
                 </p>
@@ -187,7 +187,7 @@ const StudyDashboard = () => {
               <button
                 type="button"
                 onClick={() => navigate("/study/prep-hub")}
-                className="px-4 py-2 rounded-lg bg-[#F4F4F5] text-[#0A0A0B] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white cursor-pointer flex-shrink-0"
+                className="px-4 py-2 rounded-lg bg-[var(--cx-text-primary)] text-[var(--cx-bg-canvas)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white cursor-pointer flex-shrink-0"
               >
                 <span>Open Prephub</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -197,14 +197,14 @@ const StudyDashboard = () => {
             {/* C. Pinned Subjects */}
             <section className="space-y-3" aria-label="Pinned Subjects">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-[#F4F4F5] flex items-center gap-2">
-                  <Pin className="w-3.5 h-3.5 text-[#71717A]" />
+                <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] flex items-center gap-2">
+                  <Pin className="w-3.5 h-3.5 text-[var(--cx-text-muted)]" />
                   <span>Pinned Subjects</span>
                 </h2>
                 <button
                   type="button"
                   onClick={() => navigate("/study/prep-hub")}
-                  className="px-2.5 py-1 rounded-lg bg-[#141416] border border-[#232326] text-xs text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] text-xs text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] cursor-pointer"
                 >
                   Explore All
                 </button>
@@ -214,16 +214,16 @@ const StudyDashboard = () => {
                 <button
                   type="button"
                   onClick={() => navigate("/study/dsa")}
-                  className="p-4 rounded-xl bg-[#141416] border border-[#232326] hover:border-[#323236] flex items-center gap-3 text-left transition-colors cursor-pointer"
+                  className="p-4 rounded-xl bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-default)] flex items-center gap-3 text-left transition-colors cursor-pointer"
                 >
-                  <div className="w-10 h-10 rounded-lg bg-[#1C1C1F] border border-[#232326] flex items-center justify-center text-[#2563EB] flex-shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] flex items-center justify-center text-[#2563EB] flex-shrink-0">
                     <Code2 className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#F4F4F5] truncate">
+                    <div className="text-sm font-semibold text-[var(--cx-text-primary)] truncate">
                       DSA Practice Set
                     </div>
-                    <div className="text-xs text-[#71717A]">
+                    <div className="text-xs text-[var(--cx-text-muted)]">
                       {stats.solved} / {stats.total} solved
                     </div>
                   </div>
@@ -232,16 +232,16 @@ const StudyDashboard = () => {
                 <button
                   type="button"
                   onClick={() => navigate("/study/system-design")}
-                  className="p-4 rounded-xl bg-[#141416] border border-[#232326] hover:border-[#323236] flex items-center gap-3 text-left transition-colors cursor-pointer"
+                  className="p-4 rounded-xl bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-default)] flex items-center gap-3 text-left transition-colors cursor-pointer"
                 >
-                  <div className="w-10 h-10 rounded-lg bg-[#1C1C1F] border border-[#232326] flex items-center justify-center text-[#22C55E] flex-shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] flex items-center justify-center text-[#22C55E] flex-shrink-0">
                     <Layers className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#F4F4F5] truncate">
+                    <div className="text-sm font-semibold text-[var(--cx-text-primary)] truncate">
                       System Design
                     </div>
-                    <div className="text-xs text-[#71717A]">
+                    <div className="text-xs text-[var(--cx-text-muted)]">
                       {(categories.find((c) => c.key === "system-design")?.topics || []).length}{" "}
                       core modules
                     </div>
@@ -254,11 +254,11 @@ const StudyDashboard = () => {
             <StudyCard className="p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-semibold text-[#F4F4F5] flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#EAB308]" />
                     <span>Today&apos;s Learning Tasks</span>
                   </h2>
-                  <p className="text-[11px] text-[#71717A]">
+                  <p className="text-[11px] text-[var(--cx-text-muted)]">
                     {dailyTask?.source === "ai_generated"
                       ? "Personalized by AI from your progress"
                       : "Deterministic daily plan from your unsolved topics"}
@@ -269,7 +269,7 @@ const StudyDashboard = () => {
                   type="button"
                   disabled={regenerating}
                   onClick={handleRegenerateTasks}
-                  className="px-2.5 py-1 rounded-lg bg-[#1C1C1F] border border-[#232326] text-xs text-[#A1A1AA] hover:text-[#F4F4F5] inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] text-xs text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                 >
                   <RefreshCw
                     className={`w-3 h-3 ${regenerating ? "animate-spin" : ""}`}
@@ -279,9 +279,9 @@ const StudyDashboard = () => {
               </div>
 
               {loading ? (
-                <div className="h-24 rounded-lg bg-[#1C1C1F] animate-pulse" />
+                <div className="h-24 rounded-lg bg-[var(--cx-bg-nav-active)] animate-pulse" />
               ) : (dailyTask?.tasks || []).length === 0 ? (
-                <p className="text-xs text-[#71717A]">
+                <p className="text-xs text-[var(--cx-text-muted)]">
                   No tasks generated for today yet.
                 </p>
               ) : (
@@ -289,7 +289,7 @@ const StudyDashboard = () => {
                   {dailyTask.tasks.map((task) => (
                     <div
                       key={task.taskId}
-                      className="p-3 rounded-lg bg-[#0E0E10] border border-[#232326] flex items-center justify-between gap-3"
+                      className="p-3 rounded-lg bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] flex items-center justify-between gap-3"
                     >
                       <button
                         type="button"
@@ -300,20 +300,20 @@ const StudyDashboard = () => {
                         {task.completed ? (
                           <CheckCircle2 className="w-4 h-4 text-[#22C55E] flex-shrink-0" />
                         ) : (
-                          <Circle className="w-4 h-4 text-[#71717A] flex-shrink-0" />
+                          <Circle className="w-4 h-4 text-[var(--cx-text-muted)] flex-shrink-0" />
                         )}
                         <div className="min-w-0">
                           <div
                             className={`text-xs font-medium truncate ${
                               task.completed
-                                ? "line-through text-[#71717A]"
-                                : "text-[#F4F4F5]"
+                                ? "line-through text-[var(--cx-text-muted)]"
+                                : "text-[var(--cx-text-primary)]"
                             }`}
                           >
                             {task.title}
                           </div>
                           {task.description && (
-                            <div className="text-[11px] text-[#71717A] truncate">
+                            <div className="text-[11px] text-[var(--cx-text-muted)] truncate">
                               {task.description}
                             </div>
                           )}
@@ -323,7 +323,7 @@ const StudyDashboard = () => {
                       <button
                         type="button"
                         onClick={() => navigate(task.targetRoute || "/study/dsa")}
-                        className="px-2.5 py-1 rounded-md bg-[#1C1C1F] border border-[#232326] text-[11px] text-[#F4F4F5] flex-shrink-0 cursor-pointer"
+                        className="px-2.5 py-1 rounded-md bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] text-[11px] text-[var(--cx-text-primary)] flex-shrink-0 cursor-pointer"
                       >
                         Start →
                       </button>
@@ -336,13 +336,13 @@ const StudyDashboard = () => {
             {/* E. Planly Promotion */}
             <StudyCard className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1.5">
-                <span className="inline-block px-2 py-0.5 rounded bg-[#1C1C1F] border border-[#232326] text-[10px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                <span className="inline-block px-2 py-0.5 rounded bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] text-[10px] font-semibold uppercase tracking-wider text-[var(--cx-text-secondary)]">
                   Planly · Personal Planner
                 </span>
-                <h2 className="text-base font-semibold text-[#F4F4F5]">
+                <h2 className="text-base font-semibold text-[var(--cx-text-primary)]">
                   Know what to study every day and adjust as you go
                 </h2>
-                <p className="text-xs text-[#71717A]">
+                <p className="text-xs text-[var(--cx-text-muted)]">
                   Create multi-day schedules across DSA, System Design, and
                   Visualization.
                 </p>
@@ -350,7 +350,7 @@ const StudyDashboard = () => {
               <button
                 type="button"
                 onClick={() => navigate("/study/planly")}
-                className="px-4 py-2 rounded-lg bg-[#1C1C1F] border border-[#323236] hover:bg-[#232326] text-xs font-medium text-[#F4F4F5] inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+                className="px-4 py-2 rounded-lg bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-default)] hover:bg-[var(--cx-border-subtle)] text-xs font-medium text-[var(--cx-text-primary)] inline-flex items-center gap-1.5 cursor-pointer flex-shrink-0"
               >
                 <CalendarDays className="w-3.5 h-3.5" />
                 <span>Build my plan →</span>
@@ -361,10 +361,10 @@ const StudyDashboard = () => {
             {hasTeamSession && teamData && (
               <StudyCard className="p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                  <h3 className="text-sm font-semibold text-[var(--cx-text-primary)]">
                     Team Study Assignments ({teamData.teamName || "Team"})
                   </h3>
-                  <span className="text-xs text-[#71717A]">
+                  <span className="text-xs text-[var(--cx-text-muted)]">
                     {(teamData.assignments || []).length} assigned
                   </span>
                 </div>
@@ -375,7 +375,7 @@ const StudyDashboard = () => {
                       value={assignmentTitle}
                       onChange={(e) => setAssignmentTitle(e.target.value)}
                       placeholder="Assign topic or problem to team..."
-                      className="flex-1 px-3 py-1.5 rounded-lg bg-[#0A0A0B] border border-[#232326] text-xs text-[#F4F4F5]"
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] text-xs text-[var(--cx-text-primary)]"
                     />
                     <button
                       type="submit"
@@ -390,16 +390,16 @@ const StudyDashboard = () => {
                   {(teamData.assignments || []).map((a) => (
                     <div
                       key={a._id}
-                      className="px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] flex items-center justify-between"
+                      className="px-3 py-2 rounded-lg bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] flex items-center justify-between"
                     >
-                      <span className="text-[#F4F4F5]">{a.title}</span>
-                      <span className="text-[#71717A] capitalize">
+                      <span className="text-[var(--cx-text-primary)]">{a.title}</span>
+                      <span className="text-[var(--cx-text-muted)] capitalize">
                         {a.myStatus || "pending"}
                       </span>
                     </div>
                   ))}
                   {(teamData.assignments || []).length === 0 && (
-                    <p className="text-[#71717A]">
+                    <p className="text-[var(--cx-text-muted)]">
                       No team assignments created yet.
                     </p>
                   )}
@@ -417,13 +417,13 @@ const StudyDashboard = () => {
             />
 
             <StudyCard className="p-5 space-y-3">
-              <span className="inline-block px-2 py-0.5 rounded bg-[#1C1C1F] border border-[#232326] text-[10px] text-[#A1A1AA]">
+              <span className="inline-block px-2 py-0.5 rounded bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] text-[10px] text-[var(--cx-text-secondary)]">
                 One-stop platform
               </span>
-              <h3 className="text-sm font-semibold text-[#F4F4F5]">
+              <h3 className="text-sm font-semibold text-[var(--cx-text-primary)]">
                 Too many tabs open?
               </h3>
-              <p className="text-xs text-[#71717A]">
+              <p className="text-xs text-[var(--cx-text-muted)]">
                 Unlock AI Doubt Assistant, Study Planner, and full problem
                 workflows in one place.
               </p>
@@ -438,33 +438,33 @@ const StudyDashboard = () => {
 
             <StudyCard className="p-5 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                <h3 className="text-sm font-semibold text-[var(--cx-text-primary)]">
                   Problem Of The Day
                 </h3>
-                <span className="text-[11px] text-[#71717A]">
+                <span className="text-[11px] text-[var(--cx-text-muted)]">
                   {potd?.dateKey || "IST"}
                 </span>
               </div>
               {potd?.problem ? (
                 <div className="space-y-3">
-                  <div className="text-xs font-medium text-[#F4F4F5]">
+                  <div className="text-xs font-medium text-[var(--cx-text-primary)]">
                     {potd.problem.title}
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-[#71717A]">
+                    <span className="text-[11px] text-[var(--cx-text-muted)]">
                       {potd.userStatus?.solved ? "Solved today" : "Unsolved"}
                     </span>
                     <button
                       type="button"
                       onClick={() => navigate(`/study/dsa/${potd.problem._id}`)}
-                      className="px-3 py-1.5 rounded-lg bg-[#1C1C1F] border border-[#232326] hover:border-[#323236] text-xs font-medium text-[#F4F4F5] cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-default)] text-xs font-medium text-[var(--cx-text-primary)] cursor-pointer"
                     >
                       Solve Problem
                     </button>
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-[#71717A]">
+                <p className="text-xs text-[var(--cx-text-muted)]">
                   No Problem of the Day available right now.
                 </p>
               )}

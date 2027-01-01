@@ -35,17 +35,19 @@ JUDGE0_AUTH_HEADER=X-Auth-Token
 JUDGE0_AUTH_TOKEN=<from infra/judge0/judge0.conf>
 ```
 
-## UI Design System (2026-12-31)
+## UI Design System & Communication Architecture (2027-01-01)
 
-- Centralized `--cx-*` light/dark studio tokens in `Frontend/src/index.css` (`ThemeContext.jsx`).
+- Centralized `--cx-*` Light (`#EFEFEF`/`#FFFFFF`/`#F7F7F8`) & Dark (`#222222`/`#2A2A2A`/`#323232`) studio tokens in `Frontend/src/index.css` (`ThemeContext.jsx`).
 - Google Fonts loaded in `Frontend/index.html`: `Plus Jakarta Sans`, `Caveat`, `Geist Mono`.
 - Centralized motion presets in `Frontend/src/lib/motion.js` with `<MotionConfig reducedMotion="user">` in `Frontend/src/App.jsx`.
-- Shared primitives in `Frontend/src/components/ui/` (`Button`, `Card`, `Badge`, `Input`, `Select`).
+- Shared primitives in `Frontend/src/components/ui/` (`Button`, `Card`, `Badge`, `Modal`, `ConfirmModal`, `Tabs`, `EmptyState`, `Skeleton`, `input`, `select`) and `Frontend/src/features/communication/components/` (`ConnectionPill`, `MessageBubble`, `MessageComposer`, `TypingIndicator`, `CallControlBar`).
+- Global shell `AppShell.jsx` includes `Sidebar.jsx` (`Search ⌘K` → `CommandSearchModal.jsx`) and floating `AskAIChatWidget.jsx` (`⌘J` → `/ai/chat` plain-text SSE with `AbortController` & `requestSeqRef`).
+- Rules: `Frontend/docs/CODEX_DESIGN_SYSTEM.md`, `Frontend/docs/CODEX_UI_UX_DEVELOPMENT_RULES.md`, `Frontend/docs/CODEX_THEME_DEVELOPMENT_RULES.md`.
 
 ## Commands
 
 ```bash
-cd Frontend && npm run lint && npm run build && npx vitest run src/api/authTokens.test.js
+cd Frontend && npm run lint && npm run build && npm run test:run
 cd Backend && npm run lint && node --check src/controllers/userAuthenticate.js && npm test
 ```
 

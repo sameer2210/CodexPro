@@ -37,32 +37,40 @@ const DiscussSidebar = ({
 
   return (
     <div className="w-full md:w-64 flex-shrink-0">
-      <div className="bg-gray-800/50 border border-gray-700/50 rounded-xl p-4 mb-6">
-        <h3 className="text-lg font-semibold mb-3">Communities</h3>
-        <div className="space-y-2">
+      <div className="bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] rounded-[16px] p-4 mb-5">
+        <h3 className="text-sm font-semibold text-[var(--cx-text-primary)] mb-3">Communities</h3>
+        <div className="space-y-1">
           {communities.map((community) => (
             <button
               key={community.id}
               onClick={() => onCommunityChange(community.id)}
-              className={`w-full flex items-center px-3 py-2 rounded-md transition-colors ${selectedCommunity === community.id ? "bg-orange-500/20 text-orange-400 border border-orange-500/30" : "text-gray-300 hover:bg-gray-700/50"}`}
+              className={`w-full flex items-center px-3 py-2 rounded-[8px] text-sm font-medium transition-colors cursor-pointer ${
+                selectedCommunity === community.id
+                  ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)]"
+                  : "text-[var(--cx-text-secondary)] hover:bg-[var(--cx-hover-bg)] hover:text-[var(--cx-text-primary)]"
+              }`}
             >
-              <community.icon className="w-5 h-5 mr-3" />
+              <community.icon className="w-4 h-4 mr-2.5 shrink-0" />
               <span>{community.name}</span>
             </button>
           ))}
         </div>
       </div>
 
-      <div className="bg-gray-800/50 border border-gray-700/50 rounded-xl p-4">
-        <h3 className="text-lg font-semibold mb-3">Sort By</h3>
-        <div className="space-y-2">
+      <div className="bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] rounded-[16px] p-4">
+        <h3 className="text-sm font-semibold text-[var(--cx-text-primary)] mb-3">Sort By</h3>
+        <div className="space-y-1">
           {sortOptions.map((option) => (
             <button
               key={option.id}
               onClick={() => onSortChange(option.id)}
-              className={`w-full flex items-center px-3 py-2 rounded-md transition-colors ${selectedSort === option.id ? "bg-orange-500/20 text-orange-400 border border-orange-500/30" : "text-gray-300 hover:bg-gray-700/50"}`}
+              className={`w-full flex items-center px-3 py-2 rounded-[8px] text-sm font-medium transition-colors cursor-pointer ${
+                selectedSort === option.id
+                  ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)]"
+                  : "text-[var(--cx-text-secondary)] hover:bg-[var(--cx-hover-bg)] hover:text-[var(--cx-text-primary)]"
+              }`}
             >
-              <option.icon className="w-5 h-5 mr-3" />
+              <option.icon className="w-4 h-4 mr-2.5 shrink-0" />
               <span>{option.name}</span>
             </button>
           ))}

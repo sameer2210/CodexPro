@@ -1,6 +1,6 @@
 # CodeX Current-State Inventory
 
-**Status:** Updated after architecture stabilization pass (2026-11-20).
+**Status:** Updated after Loopsii UI/UX Redesign, Communication Unification & Light/Dark Theme Audit (2027-01-01).
 Labels: **Verified** (inspected/changed against current checkout) | **Implemented** (changed this pass) | **Deferred** | **Reported** (older claims).
 
 ## Confidence rule
@@ -12,7 +12,8 @@ Directory names show intended organization, not that every feature works. Prefer
 | Area | Path | Status |
 |------|------|--------|
 | Entry | `main.jsx` → providers → `App.jsx` → `routes/Routes.jsx` | Verified |
-| IDE / Main dashboard | `views/MainDashboard.jsx` → `/dashboard`, `/projects`, `/team`, `/activity` | **Implemented** (dark redesign + live Collab/Project/Social sections) |
+| IDE / Main dashboard | `views/MainDashboard.jsx` (wrapped in `AppShell`) → `/dashboard`, `/projects`, `/team`, `/activity` | **Implemented** (Loopsii `--cx-*` Light/Dark studio shell, `CommandSearchModal` `⌘K`, floating `AskAIChatWidget` `⌘J`) |
+| Communication (`/chat`, `/meeting`, Calling) | `views/Chat/ChatPage.jsx`, `components/chat/*`, `components/connections/{Meeting,ChatSection,CallingPage}.jsx`, `features/communication/components/*` | **Implemented** (shared `MessageBubble`, `MessageComposer`, `ConnectionPill`, `TypingIndicator`, `CallControlBar`; `chatStore` + `socketClient.js` for `/chat`, Redux `projectSlice`/`callSlice` + `callManager.js` for `/meeting`) |
 | Collab Rooms & Friendships | `views/Collab/{CollabLobby,CollabRoom,CollabInviteAccept}.jsx`, `services/{collab,collabOt,collabSocket,collabAuth,friend}.service.js`, `models/{collabRoom,collabInvitation,collabMessage,friendship}.model.js` → `/collab/*` | **Implemented** |
 | Study experience | `views/Study/{StudyDashboard,DSAPracticePage,StudyCodingWorkspace,PrepHubPage,StudyVisualizerPage,SystemDesignHub,PlanlyPage}.jsx` (`components/study/*`) → `/study`, `/study/dsa`, `/study/dsa/:problemId`, `/study/prep-hub`, `/study/visualizer`, `/study/system-design`, `/study/planly` | **Implemented** |
 | Arena dashboard | `views/Arena/ArenaDashboard.jsx` (`views/Arena/ContestPage.jsx`) → `/arena`, `/contests` | **Implemented** |
@@ -27,7 +28,7 @@ Directory names show intended organization, not that every feature works. Prefer
 
 ### Frontend scripts (Verified)
 
-- `dev`, `build`, `lint`, `preview`, `format`, `test` (vitest `--passWithNoTests`)
+- `dev`, `build`, `lint`, `preview`, `format`, `test` (`vitest --passWithNoTests`), `test:run` (`vitest run`, 31 files / 117 tests passing), `test:e2e` (`playwright test`)
 - No TypeScript / no path aliases
 - `publicDir`: `Frontend/public` (serves `/logo.png`). `/og-image.png` still missing → Deferred
 

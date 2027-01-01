@@ -107,13 +107,13 @@ const DSAPracticePage = () => {
             {/* Header + Your Progress Card */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
               <div className="md:col-span-7 space-y-1.5">
-                <div className="text-xs text-[#71717A]">
-                  Practice / <span className="text-[#F4F4F5]">DSA</span>
+                <div className="text-xs text-[var(--cx-text-muted)]">
+                  Practice / <span className="text-[var(--cx-text-primary)]">DSA</span>
                 </div>
-                <h1 className="text-2xl font-bold tracking-tight text-[#F4F4F5]">
+                <h1 className="text-2xl font-bold tracking-tight text-[var(--cx-text-primary)]">
                   DSA Practice Set
                 </h1>
-                <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                <p className="text-xs text-[var(--cx-text-secondary)] leading-relaxed">
                   Build problem-solving skills with DSA practice organised by
                   topic, pattern, and difficulty.
                 </p>
@@ -121,15 +121,15 @@ const DSAPracticePage = () => {
 
               <StudyCard className="md:col-span-5 p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#A1A1AA]">Your Progress</span>
-                  <span className="font-semibold text-[#F4F4F5]">
+                  <span className="text-[var(--cx-text-secondary)]">Your Progress</span>
+                  <span className="font-semibold text-[var(--cx-text-primary)]">
                     {stats.solved}{" "}
-                    <span className="text-[#71717A] font-normal">
+                    <span className="text-[var(--cx-text-muted)] font-normal">
                       / {stats.total}
                     </span>
                   </span>
                 </div>
-                <div className="h-1.5 rounded-full bg-[#232326] overflow-hidden">
+                <div className="h-1.5 rounded-full bg-[var(--cx-border-subtle)] overflow-hidden">
                   <div
                     className="h-full bg-[#2563EB] transition-all"
                     style={{ width: `${progressPct}%` }}
@@ -137,10 +137,10 @@ const DSAPracticePage = () => {
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-[11px] font-mono">
                   <div>
-                    <div className="text-[#A1A1AA]">
+                    <div className="text-[var(--cx-text-secondary)]">
                       {solvedByDifficulty.easy}/{stats.easy}
                     </div>
-                    <div className="h-1 rounded-full bg-[#232326] mt-1 overflow-hidden">
+                    <div className="h-1 rounded-full bg-[var(--cx-border-subtle)] mt-1 overflow-hidden">
                       <div
                         className="h-full bg-[#22C55E]"
                         style={{
@@ -150,10 +150,10 @@ const DSAPracticePage = () => {
                     </div>
                   </div>
                   <div>
-                    <div className="text-[#A1A1AA]">
+                    <div className="text-[var(--cx-text-secondary)]">
                       {solvedByDifficulty.medium}/{stats.medium}
                     </div>
-                    <div className="h-1 rounded-full bg-[#232326] mt-1 overflow-hidden">
+                    <div className="h-1 rounded-full bg-[var(--cx-border-subtle)] mt-1 overflow-hidden">
                       <div
                         className="h-full bg-[#F59E0B]"
                         style={{
@@ -163,10 +163,10 @@ const DSAPracticePage = () => {
                     </div>
                   </div>
                   <div>
-                    <div className="text-[#A1A1AA]">
+                    <div className="text-[var(--cx-text-secondary)]">
                       {solvedByDifficulty.hard}/{stats.hard}
                     </div>
-                    <div className="h-1 rounded-full bg-[#232326] mt-1 overflow-hidden">
+                    <div className="h-1 rounded-full bg-[var(--cx-border-subtle)] mt-1 overflow-hidden">
                       <div
                         className="h-full bg-[#EF4444]"
                         style={{
@@ -192,8 +192,8 @@ const DSAPracticePage = () => {
                   onClick={() => setQuickTab(id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer ${
                     quickTab === id
-                      ? "bg-[#1C1C1F] text-[#F4F4F5] border border-[#232326]"
-                      : "text-[#A1A1AA] hover:text-[#F4F4F5]"
+                      ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)] border border-[var(--cx-border-subtle)]"
+                      : "text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)]"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -209,8 +209,8 @@ const DSAPracticePage = () => {
                   onClick={() => setFilters((p) => ({ ...p, tag: "all" }))}
                   className={`px-2.5 py-1 rounded-md text-xs border cursor-pointer ${
                     filters.tag === "all"
-                      ? "bg-[#1C1C1F] border-[#323236] text-[#F4F4F5]"
-                      : "bg-[#141416] border-[#232326] text-[#A1A1AA]"
+                      ? "bg-[var(--cx-bg-nav-active)] border-[var(--cx-border-default)] text-[var(--cx-text-primary)]"
+                      : "bg-[var(--cx-bg-elevated)] border-[var(--cx-border-subtle)] text-[var(--cx-text-secondary)]"
                   }`}
                 >
                   All Patterns
@@ -227,11 +227,11 @@ const DSAPracticePage = () => {
                     }
                     className={`px-2.5 py-1 rounded-md text-xs border capitalize cursor-pointer ${
                       filters.tag === tag
-                        ? "bg-[#1C1C1F] border-[#323236] text-[#F4F4F5]"
-                        : "bg-[#141416] border-[#232326] text-[#A1A1AA]"
+                        ? "bg-[var(--cx-bg-nav-active)] border-[var(--cx-border-default)] text-[var(--cx-text-primary)]"
+                        : "bg-[var(--cx-bg-elevated)] border-[var(--cx-border-subtle)] text-[var(--cx-text-secondary)]"
                     }`}
                   >
-                    {tag} <span className="text-[#71717A]">{count}</span>
+                    {tag} <span className="text-[var(--cx-text-muted)]">{count}</span>
                   </button>
                 ))}
               </div>
@@ -240,7 +240,7 @@ const DSAPracticePage = () => {
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[var(--cx-text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="search"
                   value={filters.search}
@@ -249,11 +249,11 @@ const DSAPracticePage = () => {
                   }
                   placeholder="Search problem"
                   aria-label="Search problem"
-                  className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[#141416] border border-[#232326] text-xs text-[#F4F4F5] placeholder-[#71717A] focus:outline-none focus:border-[#323236]"
+                  className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] text-xs text-[var(--cx-text-primary)] placeholder-[var(--cx-text-muted)] focus:outline-none focus:border-[var(--cx-border-default)]"
                 />
               </div>
 
-              <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
+              <div className="flex items-center gap-2 text-xs text-[var(--cx-text-secondary)]">
                 <span>{filteredProblems.length} problems</span>
 
                 <select
@@ -262,7 +262,7 @@ const DSAPracticePage = () => {
                   onChange={(e) =>
                     setFilters((p) => ({ ...p, difficulty: e.target.value }))
                   }
-                  className="px-2.5 py-1.5 rounded-lg bg-[#141416] border border-[#232326] text-xs text-[#F4F4F5]"
+                  className="px-2.5 py-1.5 rounded-lg bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] text-xs text-[var(--cx-text-primary)]"
                 >
                   <option value="all">All Levels</option>
                   <option value="easy">Basic</option>
@@ -283,7 +283,7 @@ const DSAPracticePage = () => {
                   }
                   title={`Sort: ${sortBy}`}
                   aria-label="Cycle sort order"
-                  className="p-2 rounded-lg bg-[#141416] border border-[#232326] hover:border-[#323236] cursor-pointer"
+                  className="p-2 rounded-lg bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-default)] cursor-pointer"
                 >
                   <Filter className="w-3.5 h-3.5" />
                 </button>
@@ -293,7 +293,7 @@ const DSAPracticePage = () => {
                   onClick={handleShuffle}
                   disabled={!filteredProblems.length}
                   aria-label="Shuffle problem"
-                  className="p-2 rounded-lg bg-[#141416] border border-[#232326] hover:border-[#323236] disabled:opacity-40 cursor-pointer"
+                  className="p-2 rounded-lg bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-default)] disabled:opacity-40 cursor-pointer"
                 >
                   <Shuffle className="w-3.5 h-3.5" />
                 </button>
@@ -308,7 +308,7 @@ const DSAPracticePage = () => {
                 {[0, 1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-12 rounded-lg bg-[#141416] border border-[#232326] animate-pulse"
+                    className="h-12 rounded-lg bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] animate-pulse"
                   />
                 ))}
               </div>
@@ -321,7 +321,7 @@ const DSAPracticePage = () => {
               <StudyCard className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-[#232326] text-[#71717A] font-medium">
+                    <tr className="border-b border-[var(--cx-border-subtle)] text-[var(--cx-text-muted)] font-medium">
                       <th className="py-3 px-4">Problem</th>
                       <th className="py-3 px-3">Difficulty</th>
                       <th className="py-3 px-3 hidden sm:table-cell">Companies</th>
@@ -342,7 +342,7 @@ const DSAPracticePage = () => {
                         <tr
                           key={problem._id}
                           onClick={() => navigate(`/study/dsa/${problem._id}`)}
-                          className="border-b border-[#232326] last:border-b-0 hover:bg-[#1C1C1F] transition-colors cursor-pointer"
+                          className="border-b border-[var(--cx-border-subtle)] last:border-b-0 hover:bg-[var(--cx-bg-nav-active)] transition-colors cursor-pointer"
                         >
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -350,12 +350,12 @@ const DSAPracticePage = () => {
                                 className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ${
                                   solved
                                     ? "bg-[#22C55E]/20 text-[#22C55E]"
-                                    : "border border-[#323236]"
+                                    : "border border-[var(--cx-border-default)]"
                                 }`}
                               >
                                 {solved && <Check className="w-2.5 h-2.5" />}
                               </span>
-                              <span className="text-[#F4F4F5] font-medium truncate">
+                              <span className="text-[var(--cx-text-primary)] font-medium truncate">
                                 {`${idx + 1}. ${problem.title}`}
                               </span>
                               {isPotd && (
@@ -370,7 +370,7 @@ const DSAPracticePage = () => {
                             <DifficultyBadge difficulty={problem.difficulty} />
                           </td>
 
-                          <td className="py-3 px-3 hidden sm:table-cell text-[#71717A]">
+                          <td className="py-3 px-3 hidden sm:table-cell text-[var(--cx-text-muted)]">
                             {Array.isArray(problem.companies) &&
                             problem.companies.length > 0 ? (
                               <span>{problem.companies.slice(0, 2).join(", ")}</span>
@@ -382,12 +382,12 @@ const DSAPracticePage = () => {
                           <td className="py-3 px-3 hidden md:table-cell">
                             <div className="flex items-center gap-1.5">
                               {tags[0] && (
-                                <span className="px-2 py-0.5 rounded bg-[#1C1C1F] border border-[#232326] text-[#A1A1AA] capitalize">
+                                <span className="px-2 py-0.5 rounded bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] text-[var(--cx-text-secondary)] capitalize">
                                   {tags[0]}
                                 </span>
                               )}
                               {tags.length > 1 && (
-                                <span className="text-[#71717A]">
+                                <span className="text-[var(--cx-text-muted)]">
                                   + {tags.length - 1} more
                                 </span>
                               )}
@@ -399,8 +399,8 @@ const DSAPracticePage = () => {
                               type="button"
                               aria-label={`Bookmark ${problem.title}`}
                               onClick={(e) => handleToggleBookmark(e, problem._id)}
-                              className={`p-1.5 rounded-md hover:bg-[#232326] cursor-pointer ${
-                                bookmarked ? "text-[#EAB308]" : "text-[#71717A]"
+                              className={`p-1.5 rounded-md hover:bg-[var(--cx-border-subtle)] cursor-pointer ${
+                                bookmarked ? "text-[#EAB308]" : "text-[var(--cx-text-muted)]"
                               }`}
                             >
                               <Bookmark
@@ -421,24 +421,24 @@ const DSAPracticePage = () => {
           {/* Right Rail: Top Companies */}
           <StudyCard className="xl:col-span-3 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-[#F4F4F5]">
+              <h2 className="text-sm font-semibold text-[var(--cx-text-primary)]">
                 Top Companies
               </h2>
-              <span className="text-[11px] text-[#71717A]">Soon</span>
+              <span className="text-[11px] text-[var(--cx-text-muted)]">Soon</span>
             </div>
 
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[var(--cx-text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 value={companySearch}
                 onChange={(e) => setCompanySearch(e.target.value)}
                 placeholder="Search companies..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#0A0A0B] border border-[#232326] text-xs text-[#F4F4F5] placeholder-[#71717A]"
+                className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] text-xs text-[var(--cx-text-primary)] placeholder-[var(--cx-text-muted)]"
               />
             </div>
 
-            <div className="grid grid-cols-2 p-1 rounded-lg bg-[#0A0A0B] border border-[#232326] text-xs">
+            <div className="grid grid-cols-2 p-1 rounded-lg bg-[var(--cx-bg-canvas)] border border-[var(--cx-border-subtle)] text-xs">
               {["global", "indian"].map((scope) => (
                 <button
                   key={scope}
@@ -446,8 +446,8 @@ const DSAPracticePage = () => {
                   onClick={() => setCompanyScope(scope)}
                   className={`py-1 rounded-md capitalize cursor-pointer ${
                     companyScope === scope
-                      ? "bg-[#1C1C1F] text-[#F4F4F5] font-medium"
-                      : "text-[#71717A]"
+                      ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)] font-medium"
+                      : "text-[var(--cx-text-muted)]"
                   }`}
                 >
                   {scope}
@@ -455,7 +455,7 @@ const DSAPracticePage = () => {
               ))}
             </div>
 
-            <p className="text-xs text-[#71717A] leading-relaxed">
+            <p className="text-xs text-[var(--cx-text-muted)] leading-relaxed">
               Company tags ({companyScope}) will appear here once problem
               company metadata is populated in the backend.
             </p>

@@ -1,16 +1,17 @@
 # CodeX OS — Design System & Global UI Rules
 
-**Status:** Canonical & Mandatory  
-**Single Source of Truth:** The redesigned CodeX Landing, Login, and Register screens.
+**Status:** Canonical & Mandatory (Updated for Phases 2–4 & Light/Dark Studio Tokens — 2027-01-01)  
+**Single Source of Truth:** Loopsii-inspired CodeX Studio System (`Landing`, `Login`, `Register`, `AppShell`, `Chat`, `Meeting`)
+**Companion Rules:** [CODEX_UI_UX_DEVELOPMENT_RULES.md](./CODEX_UI_UX_DEVELOPMENT_RULES.md) · [CODEX_THEME_DEVELOPMENT_RULES.md](./CODEX_THEME_DEVELOPMENT_RULES.md)
 
 ---
 
 ## 1. Design Philosophy
 CodeX uses a crisp, tactile, architectural studio aesthetic inspired by Loopsii:
-- **Light Studio Canvas (`#F0F0F0`)** as the default public experience with pure `#000000` ink, `#FFFFFF` cards, `1px` architectural grid lines with `5px × 5px` square intersection nodes (`.loopsii-node`), and a 5-tone pastel highlight system.
-- **Coherent Dark Studio Theme (`#0C0D10`)** toggled via `ThemeContext.jsx` (`codex_theme` in `localStorage`, `.dark` on `<html>`).
-- **Editorial Contrast:** Tightly tracked geometric grotesque display typography paired with `Caveat` handwritten script eyebrows and `Geist Mono` technical labels.
-- **No generic AI-SaaS styling:** Never introduce arbitrary purple/blue gradients, heavy glassmorphism blobs, or unstyled Tailwind defaults.
+- **Light Studio Canvas (`#EFEFEF` shell, `#FFFFFF` canvas, `#F7F7F8` tinted cards)** with `#000000` ink, `#E2E2E2` active navigation pills, `#DCF2FD` soft sky accents, and `#D4F35A` lime CTAs.
+- **Coherent Dark Studio Theme (`#222222` shell, `#2A2A2A` canvas, `#323232` cards, `#4D4D4D` hairline borders)** toggled via `ThemeContext.jsx` (`codex_theme` in `localStorage`, `.dark` on `<html>`).
+- **Editorial Contrast:** Tightly tracked geometric grotesque display typography (`Plus Jakarta Sans` / `Saans VF`) paired with `Caveat` handwritten script eyebrows on public sections and `Geist Mono` technical labels.
+- **No generic AI-SaaS styling:** Never introduce `#17E1FF`, `#0B0E11`, `#2563EB` blue primary buttons, arbitrary purple/blue gradients, or unstyled Tailwind dark-only utilities.
 
 ---
 
@@ -18,6 +19,7 @@ CodeX uses a crisp, tactile, architectural studio aesthetic inspired by Loopsii:
 Every new screen, modal, or component must align visually with:
 - **Landing & Public Chrome:** `Frontend/src/views/Landing.jsx`, `Frontend/src/components/layout/Layout.jsx`, `Frontend/src/components/layout/Navigation.jsx`
 - **Authentication:** `Frontend/src/views/Auth/Login.jsx`, `Frontend/src/views/Auth/Register.jsx`, `Frontend/src/components/auth/AuthLayout.jsx`, `Frontend/src/components/auth/AuthPrimitives.jsx`, `Frontend/src/components/auth/HalftoneBackground.jsx`
+- **Authenticated App Shell & Global Overlays:** `Frontend/src/components/layout/AppShell.jsx`, `Sidebar.jsx`, `CommandSearchModal.jsx`, `Frontend/src/components/Ai/AskAIChatWidget.jsx`, `Frontend/src/components/ui/Modal.jsx`
 
 ---
 
@@ -26,22 +28,26 @@ Always use `--cx-*` CSS variables (or `--study-*` aliases inside Study workspace
 
 | Token | Light (`:root`) | Dark (`.dark`) | Intended Usage |
 |---|---|---|---|
-| `--cx-bg-canvas` | `#F0F0F0` | `#0C0D10` | Page background canvas |
-| `--cx-bg-surface` | `#FFFFFF` | `#141519` | Primary cards, inputs, panels |
-| `--cx-bg-elevated` | `#FAFAFA` | `#1C1E24` | Nested items, hover surfaces |
-| `--cx-bg-muted` | `#E6E6E6` | `#22252C` | Segmented controls, subtle wells |
-| `--cx-bg-pill` | `rgba(255,255,255,0.86)` | `rgba(20,21,25,0.86)` | Floating pill navigation |
-| `--cx-text-primary` | `#000000` | `#F4F4F5` | Headings, primary copy |
-| `--cx-text-secondary` | `#3F3F46` | `#A1A1AA` | Subtitles, descriptions |
-| `--cx-text-muted` | `#71717A` | `#71717A` | Captions, legal/meta text |
-| `--cx-text-inverse` | `#FFFFFF` | `#000000` | Text on `--cx-cta-bg` |
-| `--cx-border-subtle` | `rgba(0,0,0,0.08)` | `rgba(255,255,255,0.08)` | Card borders, dividers |
-| `--cx-border-default` | `rgba(0,0,0,0.14)` | `rgba(255,255,255,0.14)` | Inputs, interactive outlines |
-| `--cx-border-strong` | `#000000` | `rgba(255,255,255,0.35)` | Focus borders, pill badges |
+| `--cx-bg-shell` | `#EFEFEF` | `#222222` | Borderless sidebar & outer app frame |
+| `--cx-bg-canvas` | `#FFFFFF` | `#2A2A2A` | Primary floating canvas sheet |
+| `--cx-bg-canvas-muted` | `#F7F7F8` | `#323232` | Subtle tinted cards inside canvas |
+| `--cx-bg-surface` | `#FFFFFF` | `#323232` | Primary cards, inputs, panels |
+| `--cx-bg-elevated` | `#FAFAFA` | `#2A2A2A` | Nested items, sidebars, drawers |
+| `--cx-bg-muted` | `#EFEFEF` | `#323232` | Segmented controls, subtle wells |
+| `--cx-bg-nav-active` | `#E2E2E2` | `#3A3A3D` | Active navigation & filter pills |
+| `--cx-bg-nav-hover` | `rgba(0,0,0,0.05)` | `rgba(255,255,255,0.08)` | Hover state for navigation items |
+| `--cx-bg-pill` | `rgba(255,255,255,0.86)` | `rgba(42,42,42,0.88)` | Floating pill navigation |
+| `--cx-text-primary` / `--cx-ink-primary` | `#000000` / `#0E0E10` | `#FFFFFF` / `#F4F4F5` | Headings, primary copy, active tab pills |
+| `--cx-text-secondary` | `#3F3F46` | `#D6D6D6` | Subtitles, descriptions |
+| `--cx-text-muted` | `#71717A` | `#9CA3AF` | Captions, legal/meta text |
+| `--cx-text-inverse` | `#FFFFFF` | `#000000` | Text on `--cx-cta-bg` / `--cx-ink-primary` |
+| `--cx-border-subtle` | `rgba(0,0,0,0.08)` | `#4D4D4D` | Card borders, dividers |
+| `--cx-border-default` | `rgba(0,0,0,0.14)` | `rgba(255,255,255,0.18)` | Inputs, interactive outlines |
+| `--cx-border-strong` | `#000000` | `rgba(255,255,255,0.42)` | Focus borders, pill badges |
 | `--cx-cta-bg` / `--cx-cta-text` | `#000000` / `#FFFFFF` | `#F4F4F5` / `#000000` | Primary pill CTAs, active tabs |
-| `--cx-accent-sky` / `--cx-accent-sky-muted` | `#BCE6FA` / `#9EC3D5` | `#BCE6FA` / `#9EC3D5` | Pastel feature/card accents (use black ink inside) |
+| `--cx-accent-sky` / `--cx-accent-sky-soft` | `#BCE6FA` / `#DCF2FD` | `#778C96` / `rgba(119,140,150,0.28)` | Pastel feature/card accents |
 | `--cx-accent-coral` | `#FA8E66` | `#FA8E66` | Pastel highlight / warning accent |
-| `--cx-accent-lime` / `--cx-accent-lime-soft` | `#C4F041` / `#E0F661` | `#C4F041` / `#E0F661` | Primary pastel highlight & selection |
+| `--cx-accent-lime` / `--cx-accent-lime-soft` | `#D4F35A` / `#E0F661` | `#C4F041` / `#E0F661` | Primary lime CTAs & self chat bubbles (always dark `#0E0E10` ink) |
 | `--cx-accent-amber` / `--cx-accent-sage` | `#F4BF76` / `#B2C5AE` | `#F4BF76` / `#B2C5AE` | Workflow & feature card accents |
 | `--cx-status-{success,warning,error,info}` | `#16A34A` / `#D97706` / `#DC2626` / `#0284C7` | `#22C55E` / `#F59E0B` / `#EF4444` / `#38BDF8` | Semantic feedback states |
 | `--cx-auth-{periwinkle,dot,sage,peach,cream}` | `#B2CCF6`, `#9CBBF0`, `#8AA88E`, `#F5B59C`, `#EEF2F0` | Same | Halftone auth background |
@@ -76,9 +82,11 @@ Always use `--cx-*` CSS variables (or `--study-*` aliases inside Study workspace
 
 ## 7. Reusable Component Inventory
 Always inspect and reuse before creating new components:
-- `Frontend/src/components/ui/`: `Button.jsx` (`primary`, `dual`, `outline`, `ghost`), `Card.jsx` (`surface` + pastel tones), `Badge.jsx`, `input.jsx`, `select.jsx`, `ErrorBoundary.jsx`, `LoadingSpinner.jsx`, `NotFound.jsx`, `ResizableContainer.jsx`.
+- `Frontend/src/components/ui/`: `Button.jsx` (`primary`, `lime`, `dual`, `outline`, `secondary`, `ghost`), `Card.jsx`, `Badge.jsx`, `Modal.jsx`, `ConfirmModal.jsx`, `Tabs.jsx`, `EmptyState.jsx`, `Skeleton.jsx`, `input.jsx`, `select.jsx`, `ErrorBoundary.jsx`, `LoadingSpinner.jsx`, `NotFound.jsx`, `ResizableContainer.jsx`.
+- `Frontend/src/features/communication/components/`: `ConnectionPill.jsx`, `MessageBubble.jsx`, `MessageComposer.jsx`, `TypingIndicator.jsx`, `CallControlBar.jsx`.
 - `Frontend/src/components/auth/`: `AuthLayout.jsx`, `AuthPrimitives.jsx` (`AuthCard`, `AuthHeader`, `AuthDivider`, `AuthInput`, `PasswordInput`, `AuthSubmitButton`, `AuthFooter`), `HalftoneBackground.jsx`, `GoogleSignInButton.jsx`.
-- `Frontend/src/components/layout/`: `Layout.jsx`, `Navigation.jsx`, `Sidebar.jsx`.
+- `Frontend/src/components/layout/`: `AppShell.jsx`, `Layout.jsx`, `Navigation.jsx`, `Sidebar.jsx`, `CommandSearchModal.jsx`.
+- `Frontend/src/components/Ai/`: `AskAIChatWidget.jsx`, `DoubtAi.jsx`.
 - `Frontend/src/components/study/shared/StudyPrimitives.jsx`: `DifficultyBadge`, `StudyCard`, `StudyEmptyState`, `StudyErrorState`.
 
 ---
