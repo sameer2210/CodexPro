@@ -64,20 +64,22 @@ playlistRouter.post("/:id/problems", userMiddleware, async (req, res) => {
 
 playlistRouter.get("/user", userMiddleware, async (req, res) => {
   try {
-    const playlists = await Playlist.find({ user: req.result._id }).populate({
-      path: "problems",
-      select: "title difficulty tags",
-    });
+    const playlists = await Playlist.find({ user: req.result._id })
+      .sort({ updatedAt: -1 })
+      .limit(50)
+      .populate({
+        path: "problems",
+        select: "title difficulty tags",
+      });
 
     res.status(200).json({
       success: true,
       data: playlists,
     });
-  } catch (err) {
+  } catch {
     res.status(500).json({
       success: false,
       message: "Failed to fetch playlists",
-      error: err.message,
     });
   }
 });

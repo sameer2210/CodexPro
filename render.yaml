@@ -1,0 +1,86 @@
+# Render Blueprint for CodeX (Frontend + Backend)
+# NOTE: Judge0 (infra/judge0/compose.yaml) is intentionally NOT included here.
+# Render does not support privileged containers, cgroup: private, or Isolate 2.x Linux namespaces.
+# Host Judge0 on a dedicated Linux VM/VPS (https://...) or set EXECUTION_PROVIDER=rapidapi.
+
+services:
+  - type: web
+    name: codex-backend
+    runtime: node
+    rootDir: Backend
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_URLS
+        sync: false
+      - key: REDIS_STRING
+        sync: false
+      - key: REDIS_PORT_NO
+        value: "6379"
+      - key: REDIS_PASSWORD
+        sync: false
+      - key: EXECUTION_PROVIDER
+        value: auto
+      - key: JUDGE0_URL
+        sync: false
+      - key: JUDGE0_AUTH_HEADER
+        value: X-Auth-Token
+      - key: JUDGE0_AUTH_TOKEN
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: RAZORPAY_KEY
+        sync: false
+      - key: RAZORPAY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: OTP_HASH_PEPPER
+        sync: false
+      - key: APITXT_AUTH_KEY
+        sync: false
+      - key: ENABLE_TEST_OTP
+        value: "false"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false
+      - key: LOG_ENABLED
+        value: "true"
+      - key: LOG_LEVEL
+        value: info
+      - key: SECURITY_LOG_ENABLED
+        value: "true"
+
+  - type: web
+    name: codex-frontend
+    runtime: static
+    rootDir: Frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_BACKEND_URL
+        sync: false
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_SOCKET_URL
+        sync: false
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false
+      - key: VITE_ENABLE_LOGS
+        value: "false"

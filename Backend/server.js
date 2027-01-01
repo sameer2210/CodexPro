@@ -120,8 +120,8 @@ export const startServer = async () => {
     }
 
     await new Promise((resolve) => {
-      server.listen(config.PORT, () => {
-        logger.info({ port: config.PORT }, "Server running");
+      server.listen(config.PORT, "0.0.0.0", () => {
+        logger.info({ port: config.PORT, host: "0.0.0.0" }, "Server running");
         resolve();
       });
     });

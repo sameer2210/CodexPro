@@ -1,4 +1,5 @@
 import axios from "axios";
+import logger from "../../utils/logger.js";
 import { decodeSubmissionFields } from "./resultSerializer.js";
 import {
   isLanguageCacheFresh,
@@ -39,6 +40,17 @@ export const resolveJudge0Config = () => {
 
   if (providerPref === "self_hosted" || (providerPref === "auto" && hasSelfHosted)) {
     if (!hasSelfHosted) return null;
+    if (
+      process.env.NODE_ENV === "production" &&
+      selfHostedUrl.startsWith("http://") &&
+      !isLoopbackUrl(selfHostedUrl)
+    ) {
+      logger.warn(
+        { judge0Url: selfHostedUrl },
+        "Rejected plaintext non-loopback JUDGE0_URL in production; use https://",
+      );
+      return null;
+    }
     const headers = { "Content-Type": "application/json" };
     if (authToken) {
       headers[authHeader] = authToken;

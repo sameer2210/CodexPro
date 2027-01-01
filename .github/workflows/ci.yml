@@ -1,0 +1,102 @@
+name: CodeX CI & Security Pipeline
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-ci:
+    name: Backend Lint, Tests & Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Backend
+    env:
+      NODE_ENV: test
+      JWT_SECRET: codex-ci-test-jwt-secret-32chars-minimum!!
+      GOOGLE_CLIENT_ID: ci-test-google-client-id.apps.googleusercontent.com
+      FRONTEND_URLS: http://localhost:5173
+      MONGODB_URI: mongodb://127.0.0.1:27017/codex-ci-test
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca864246e84af6299d1533a7a9 # v4.4.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+      - name: Install Backend dependencies from lockfile
+        run: npm ci
+      - name: Syntax check entrypoints
+        run: node --check server.js && node --check src/app.js
+      - name: ESLint check
+        run: npm run lint
+      - name: Run Backend unit, integration, and security tests
+        run: npm test
+      - name: Dependency vulnerability audit (high/critical)
+        run: npm audit --audit-level=high
+
+  frontend-ci:
+    name: Frontend Lint, Tests, Build & Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca864246e84af6299d1533a7a9 # v4.4.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: Frontend/package-lock.json
+      - name: Install Frontend dependencies from lockfile
+        run: npm ci
+      - name: ESLint check
+        run: npm run lint
+      - name: Run Frontend Vitest suite
+        run: npm run test:run
+      - name: Production Vite build
+        run: npm run build
+      - name: Dependency vulnerability audit (high/critical)
+        run: npm audit --audit-level=high
+
+  security-scan:
+    name: Secret Scan, SAST & Config Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Verify no .env files are tracked in Git
+        run: |
+          if git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -v '\.env\.example$'; then
+            echo "ERROR: Tracked .env file detected!"
+            exit 1
+          fi
+      - name: Scan codebase for exposed secrets
+        run: |
+          if grep -rnE "(AIza[0-9A-Za-z_-]{35}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|mongodb\+srv://[^<\s]+:[^@\s]+@)" Backend/src Frontend/src .github; then
+            echo "ERROR: Potential hardcoded secret detected!"
+            exit 1
+          fi
+      - name: Static security check for unsafe code execution primitives
+        run: |
+          if grep -rnE "\b(eval|new Function)\s*\(|node:vm" Backend/src; then
+            echo "ERROR: Unsafe dynamic code execution primitive detected in Backend/src!"
+            exit 1
+          fi
+      - name: Validate .env.example templates exist
+        run: |
+          test -f Backend/.env.example
+          test -f Frontend/.env.example
+      - name: Validate infrastructure & Render configs
+        run: |
+          test -f infra/judge0/compose.yaml
+          test -f infra/judge0/judge0.conf.example
+          test -f render.yaml

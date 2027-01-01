@@ -4,8 +4,10 @@ import config from "../../config/config.js";
 
 export class TokenService {
   constructor() {
-    this.secret =
-      config.JWT_SECRET || "CodeX_Default_Development_Secret_Key_2026";
+    if (!config.JWT_SECRET) {
+      throw new Error("JWT_SECRET must be configured");
+    }
+    this.secret = config.JWT_SECRET;
     this.accessExpiresIn = process.env.ACCESS_TOKEN_EXPIRES_IN || "15m";
     this.refreshExpiresInDays = 30;
   }
@@ -33,15 +35,14 @@ export class TokenService {
       isAdmin: payload.isAdmin || payload.role === "admin",
     };
 
-    return jwt.sign(claims, this.secret, { expiresIn: this.accessExpiresIn });
+    return jwt.sign(claims, this.secret, {
+      algorithm: "HS256",
+      expiresIn: this.accessExpiresIn,
+    });
   }
 
   verifyAccessToken(token) {
-    try {
-      return jwt.verify(token, this.secret);
-    } catch (error) {
-      throw error;
-    }
+    return jwt.verify(token, this.secret, { algorithms: ["HS256"] });
   }
 
   generateRefreshToken() {

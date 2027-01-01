@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import sessionStore from "../common/utils/sessionStore.js";
 import { getIOSafe } from "../socket/index.js";
 import { disconnectSocketsByToken } from "../socket/socketAuth.middleware.js";
+import { validateStrongPassword } from "../middlewares/validate.js";
 
 class AuthController {
   // Register new team workspace
@@ -40,10 +41,11 @@ class AuthController {
         });
       }
 
-      if (password.length < 6) {
+      const passwordError = validateStrongPassword(password);
+      if (passwordError) {
         return res.status(400).json({
           success: false,
-          message: "Password must be at least 6 characters long",
+          message: passwordError,
         });
       }
 

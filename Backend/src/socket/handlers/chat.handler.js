@@ -5,19 +5,8 @@ import {
 } from "../../services/chat.service.js";
 import ChatConversation from "../../models/chatConversation.model.js";
 import { getActorSocketIds, isActorOnline } from "../socketAuth.middleware.js";
+import { checkSocketRate, clearSocketRateBuckets } from "../socketRateLimit.js";
 import logger from "../../utils/logger.js";
-
-const chatRateWindows = new Map();
-
-const checkChatSendRate = (socketId) => {
-  const now = Date.now();
-  const cutoff = now - 10_000;
-  const recent = (chatRateWindows.get(socketId) || []).filter((t) => t > cutoff);
-  if (recent.length >= 30) return false;
-  recent.push(now);
-  chatRateWindows.set(socketId, recent);
-  return true;
-};
 
 export const getChatRoomId = (conversationId) => `chat:${conversationId}`;
 export const getActorRoomId = (actorKey) => `actor:${actorKey}`;
@@ -87,19 +76,19 @@ export const registerChatHandlers = (io, socket) => {
 
   socket.join(getActorRoomId(actor.actorKey));
 
-  // Broadcast online presence for this actor
-  io.emit("chat:presence", {
-    actorKey: actor.actorKey,
-    online: true,
-    timestamp: Date.now(),
-  });
-
+  // Scope presence to joined conversation rooms rather than global io.emit (prevents cross-tenant presence leak)
   socket.on("chat:join", async ({ conversationId } = {}, ack) => {
     try {
       const { conv } = await assertConversationAccess(conversationId, actor, {
         allowArchived: true,
       });
-      await socket.join(getChatRoomId(conv._id));
+      const room = getChatRoomId(conv._id);
+      await socket.join(room);
+      socket.to(room).emit("chat:presence", {
+        actorKey: actor.actorKey,
+        online: true,
+        timestamp: Date.now(),
+      });
       respondAck(ack, {
         ok: true,
         conversationId: String(conv._id),
@@ -122,7 +111,7 @@ export const registerChatHandlers = (io, socket) => {
   });
 
   socket.on("chat:send", async (payload = {}, ack) => {
-    if (!checkChatSendRate(socket.id)) {
+    if (!(await checkSocketRate(`chat-send:${socket.id}`, 30, 10_000))) {
       respondAck(ack, {
         ok: false,
         code: "RATE_LIMIT",
@@ -202,14 +191,18 @@ export const registerChatHandlers = (io, socket) => {
   socket.on("chat:delivered", handleReceipt("delivered"));
   socket.on("chat:read", handleReceipt("read"));
 
-  socket.on("disconnect", () => {
-    chatRateWindows.delete(socket.id);
+  socket.on("disconnecting", () => {
+    clearSocketRateBuckets(`chat-send:${socket.id}`);
     if (!isActorOnline(actor.actorKey)) {
-      io.emit("chat:presence", {
-        actorKey: actor.actorKey,
-        online: false,
-        timestamp: Date.now(),
-      });
+      for (const room of socket.rooms) {
+        if (room.startsWith("chat:")) {
+          socket.to(room).emit("chat:presence", {
+            actorKey: actor.actorKey,
+            online: false,
+            timestamp: Date.now(),
+          });
+        }
+      }
     }
   });
 };

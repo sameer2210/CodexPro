@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { resolveActorFromToken } from "../services/collabAuth.service.js";
-import logger from "../utils/logger.js";
+import logger, { securityLogger } from "../utils/logger.js";
+import { checkSocketRate } from "./socketRateLimit.js";
 
 // tokenHash -> Set<socketId>
 const tokenSockets = new Map();
@@ -91,8 +92,24 @@ export const disconnectSocketsByActor = (io, actorKey) => {
 
 export const createSocketAuthMiddleware = () => async (socket, next) => {
   try {
+    const clientIp =
+      socket.handshake.headers?.["x-forwarded-for"]?.split(",")[0]?.trim() ||
+      socket.handshake.address ||
+      "unknown";
+
+    if (process.env.NODE_ENV !== "test") {
+      const allowed = await checkSocketRate(`conn:${clientIp}`, 30, 60_000);
+      if (!allowed) {
+        securityLogger.warn(
+          { event: "socket_conn_rate_limited", ip: clientIp },
+          "Socket connection rate limit exceeded",
+        );
+        return next(new Error("Too many connection attempts"));
+      }
+    }
+
     const token = socket.handshake.auth?.token;
-    if (!token) {
+    if (!token || typeof token !== "string" || token.length > 4096) {
       return next(new Error("Authentication required"));
     }
 

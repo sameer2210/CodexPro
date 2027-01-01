@@ -64,3 +64,10 @@
 
 ## Incident response
 Document credential revocation, disabling execution/AI, abuse investigation, restoration, required notifications, and service recovery.
+
+## Second-Pass Security Controls (2027-01-02)
+- **Payment Integrity (`PaymentOrder`, `paymentController.js`):** Server-persisted `PaymentOrder` binds `orderId`, `userId`, `plan`, `amountInr`, `currency`, and `status` (`created -> paid | failed | refunded`) with unique indexes (`orderId`, sparse `paymentId`), `crypto.timingSafeEqual` HMAC verification, DB rollback on partial failure, and signed `/api/payments/webhook` handling.
+- **Auth, JWT & Password Policy:** Explicit `HS256` algorithm restriction on `jwt.sign`/`jwt.verify`, `POST /api/user/logout-all` multi-session revocation, no query-string token acceptance, and `validateStrongPassword` (8 chars min, complexity, max 72 UTF-8 bytes to prevent bcrypt silent truncation) enforced across registration, `resetPassword`, and `changePassword`.
+- **Distributed Rate Limiting (`rateLimiter.js`):** Redis atomic `incrWindow` policies (`login`, `register`, `authVerify`, `general`, `aiChat`, `aiReview`, `aiStudy`, `projectWrite`, `codeExecution`, `expensiveDb`) with IPv4/IPv6 normalization, `Retry-After` headers, and fail-closed `503` on critical endpoints when Redis is unavailable in production.
+- **Socket.IO Isolation:** `checkSocketRate` across `project`, `call`, `chat`, and `collab` handlers, `ObjectId` validation on `projectId`, `call.teamName` verification, and room-scoped `chat:presence` (no global `io.emit`).
+- **Centralized AI Guardrails (`aiGuardrails.service.js`, `ai.service.js`):** Hybrid scope enforcement (English, Hindi, Hinglish technical support; fail-closed on off-topic/ambiguous), obfuscated/base64 prompt-injection detection, `<untrusted_data>` wrapping, output secret redaction, and atomic token deduction/refund in `DoubtAi`. See [AI_GUARDRAILS.md](../../AI_GUARDRAILS.md) and [SECURITY_IMPLEMENTATION_REPORT.md](../../SECURITY_IMPLEMENTATION_REPORT.md).

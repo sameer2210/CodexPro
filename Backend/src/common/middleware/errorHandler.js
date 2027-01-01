@@ -3,6 +3,7 @@ import logger from "../../utils/logger.js";
 
 export function errorHandler(err, req, res, next) {
   let error = err;
+  const isProd = process.env.NODE_ENV === "production";
 
   // Malformed JSON request body from express.json()
   if (
@@ -12,10 +13,15 @@ export function errorHandler(err, req, res, next) {
     error = new AppError("Invalid JSON request body", 400, "VALIDATION_ERROR");
   }
 
+  // Payload too large
+  if (err.type === "entity.too.large" || err.status === 413) {
+    error = new AppError("Request payload too large", 413, "PAYLOAD_TOO_LARGE");
+  }
+
   // Mongoose bad ObjectId
   if (err.name === "CastError") {
     error = new AppError(
-      `Resource not found with id of ${err.value}`,
+      isProd ? "Resource not found" : `Resource not found with id of ${err.value}`,
       404,
       "INVALID_RESOURCE_ID",
     );
@@ -26,10 +32,12 @@ export function errorHandler(err, req, res, next) {
     const field = Object.keys(err.keyValue || {})[0] || "field";
     const value = err.keyValue ? err.keyValue[field] : "";
     error = new AppError(
-      `Duplicate value entered for ${field}: "${value}". Please use another value.`,
+      isProd
+        ? "Duplicate value already exists"
+        : `Duplicate value entered for ${field}: "${value}". Please use another value.`,
       409,
       "DUPLICATE_KEY_ERROR",
-      { field, value },
+      isProd ? undefined : { field, value },
     );
   }
 
@@ -43,7 +51,7 @@ export function errorHandler(err, req, res, next) {
       "Validation failed on input data",
       400,
       "VALIDATION_ERROR",
-      details,
+      isProd ? undefined : details,
     );
   }
 
@@ -60,7 +68,10 @@ export function errorHandler(err, req, res, next) {
   }
 
   const statusCode = error.statusCode || 500;
-  const message = error.message || "Internal Server Error";
+  const message =
+    statusCode >= 500 && isProd
+      ? "Internal Server Error"
+      : error.message || "Internal Server Error";
   const code = error.code || "INTERNAL_ERROR";
 
   res.locals.errorLogged = true;

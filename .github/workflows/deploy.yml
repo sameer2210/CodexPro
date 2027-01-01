@@ -1,0 +1,141 @@
+name: CodeX Staging & Production Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target deployment environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  verify-release:
+    name: Pre-Deployment Verification Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca864246e84af6299d1533a7a9 # v4.4.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: Backend/package-lock.json
+      - name: Backend tests & lint
+        working-directory: Backend
+        env:
+          NODE_ENV: test
+          JWT_SECRET: codex-deploy-gate-jwt-secret-32chars-min!!
+          GOOGLE_CLIENT_ID: deploy-gate-google-id.apps.googleusercontent.com
+          FRONTEND_URLS: http://localhost:5173
+          MONGODB_URI: mongodb://127.0.0.1:27017/codex-deploy-gate
+        run: |
+          npm ci
+          npm run lint
+          npm test
+      - name: Frontend tests & build
+        working-directory: Frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run test:run
+          npm run build
+
+  deploy-staging:
+    name: Deploy to Staging
+    needs: verify-release
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event.inputs.environment == 'staging')
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Validate required staging secrets
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.STAGING_DEPLOY_WEBHOOK_URL }}
+          HEALTHCHECK_URL: ${{ secrets.STAGING_HEALTHCHECK_URL }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK_URL" ] || [ -z "$HEALTHCHECK_URL" ]; then
+            echo "ERROR: Required staging deployment secrets are not configured."
+            exit 1
+          fi
+      - name: Trigger staging deployment
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.STAGING_DEPLOY_WEBHOOK_URL }}
+          DEPLOY_TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+        run: |
+          curl -fsS -X POST "$DEPLOY_WEBHOOK_URL" \
+            -H "Authorization: Bearer $DEPLOY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"ref\":\"${{ github.sha }}\",\"environment\":\"staging\"}"
+      - name: Verify staging health & readiness
+        env:
+          HEALTHCHECK_URL: ${{ secrets.STAGING_HEALTHCHECK_URL }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "$HEALTHCHECK_URL/health" && curl -fsS "$HEALTHCHECK_URL/ready"; then
+              echo "Staging health check passed."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "ERROR: Staging health check failed."
+          exit 1
+
+  deploy-production:
+    name: Deploy to Production
+    needs: verify-release
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Validate required production secrets
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.PROD_DEPLOY_WEBHOOK_URL }}
+          ROLLBACK_WEBHOOK_URL: ${{ secrets.PROD_ROLLBACK_WEBHOOK_URL }}
+          HEALTHCHECK_URL: ${{ secrets.PROD_HEALTHCHECK_URL }}
+        run: |
+          if [ -z "$DEPLOY_WEBHOOK_URL" ] || [ -z "$HEALTHCHECK_URL" ]; then
+            echo "ERROR: Required production deployment secrets are not configured."
+            exit 1
+          fi
+      - name: Trigger production deployment
+        env:
+          DEPLOY_WEBHOOK_URL: ${{ secrets.PROD_DEPLOY_WEBHOOK_URL }}
+          DEPLOY_TOKEN: ${{ secrets.PROD_DEPLOY_TOKEN }}
+        run: |
+          curl -fsS -X POST "$DEPLOY_WEBHOOK_URL" \
+            -H "Authorization: Bearer $DEPLOY_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "{\"ref\":\"${{ github.sha }}\",\"environment\":\"production\"}"
+      - name: Verify production health & readiness (with automatic rollback on failure)
+        env:
+          HEALTHCHECK_URL: ${{ secrets.PROD_HEALTHCHECK_URL }}
+          ROLLBACK_WEBHOOK_URL: ${{ secrets.PROD_ROLLBACK_WEBHOOK_URL }}
+          DEPLOY_TOKEN: ${{ secrets.PROD_DEPLOY_TOKEN }}
+        run: |
+          for i in $(seq 1 15); do
+            if curl -fsS "$HEALTHCHECK_URL/health" && curl -fsS "$HEALTHCHECK_URL/ready"; then
+              echo "Production health check passed."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "ERROR: Production health check failed! Triggering rollback..."
+          if [ -n "$ROLLBACK_WEBHOOK_URL" ]; then
+            curl -fsS -X POST "$ROLLBACK_WEBHOOK_URL" \
+              -H "Authorization: Bearer $DEPLOY_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "{\"failedRef\":\"${{ github.sha }}\"}" || true
+          fi
+          exit 1

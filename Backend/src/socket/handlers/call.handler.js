@@ -1,9 +1,23 @@
 import callService from "../../services/call.service.js";
 import roomManager from "../socketRooms.js";
+import { checkSocketRate } from "../socketRateLimit.js";
+
+const MAX_SIGNAL_BYTES = 64 * 1024;
+const isSignalWithinBounds = (val) =>
+  !val || Buffer.byteLength(JSON.stringify(val), "utf8") <= MAX_SIGNAL_BYTES;
 
 export const registerCallHandlers = (io, socket) => {
   if (!socket.user) return;
   const { username, teamName } = socket.user;
+
+  const isCallParticipant = (call) =>
+    Boolean(
+      call &&
+        call.teamName === teamName &&
+        (call.caller === username ||
+          call.receiver === username ||
+          call.receivers?.includes(username)),
+    );
 
   const emitToUser = (targetUsername, event, payload) => {
     const targetSocketId = roomManager.getUserSocketId(
@@ -50,16 +64,30 @@ export const registerCallHandlers = (io, socket) => {
   const findLegacyCall = (targetUsername) =>
     callService.findActiveCallBetween(teamName, username, targetUsername);
 
-  const handleCallInitiate = ({
+  const handleCallInitiate = async ({
     to,
     targets,
     offer,
     type = "video",
     callId,
   } = {}) => {
-    const requestedTargets = Array.isArray(targets) ? targets : to ? [to] : [];
+    if (!(await checkSocketRate(`call-init:${teamName}:${username}`, 10, 60_000))) {
+      socket.emit("call:failed", {
+        reason: "rate-limit",
+        message: "Too many call attempts. Please wait.",
+      });
+      return;
+    }
+    if (!["audio", "video"].includes(type) || !isSignalWithinBounds(offer)) {
+      socket.emit("call:failed", {
+        reason: "invalid-payload",
+        message: "Invalid call parameters",
+      });
+      return;
+    }
+    const requestedTargets = Array.isArray(targets) ? targets.slice(0, 10) : to ? [to] : [];
     const uniqueTargets = Array.from(
-      new Set(requestedTargets.filter(Boolean)),
+      new Set(requestedTargets.filter((t) => typeof t === "string" && t.trim())),
     ).filter((target) => target !== username);
 
     if (uniqueTargets.length === 0) {
@@ -148,8 +176,9 @@ export const registerCallHandlers = (io, socket) => {
   socket.on("call:initiate", handleCallInitiate);
 
   const handleCallAccept = ({ callId, answer } = {}) => {
+    if (!isSignalWithinBounds(answer)) return;
     const call = callService.getCall(callId);
-    if (!call) {
+    if (!call || call.teamName !== teamName) {
       socket.emit("call:failed", {
         reason: "not-found",
         message: "Call not found",
@@ -297,9 +326,11 @@ export const registerCallHandlers = (io, socket) => {
 
   socket.on("call:end", handleCallEnd);
 
-  const handleCallIceCandidate = ({ callId, candidate } = {}) => {
+  const handleCallIceCandidate = async ({ callId, candidate } = {}) => {
+    if (!isSignalWithinBounds(candidate)) return;
+    if (!(await checkSocketRate(`call-ice:${socket.id}`, 150, 10_000))) return;
     const call = callService.getCall(callId);
-    if (!call) return;
+    if (!isCallParticipant(call)) return;
     if (call.caller !== username && call.receiver !== username) return;
     if (!call.acceptedBy && username === call.caller) {
       (call.receivers || []).forEach((receiverName) => {

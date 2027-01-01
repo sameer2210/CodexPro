@@ -1408,24 +1408,27 @@ Editor component usage and mount/commands in CodeEditor.jsx (line 2), CodeEditor
 
 ## 🚀 Deployment
 
-### Backend Deployment
+- **Render Blueprint:** [render.yaml](render.yaml) (Frontend Static Site + Backend Node Web Service)
+- **Deployment Guide:** [CodeX_OS/docs/Deployment.md](CodeX_OS/docs/Deployment.md) & [Production Deployment Checklist](PRODUCTION_DEPLOYMENT_CHECKLIST.md)
+- **Judge0 Note:** `infra/judge0/compose.yaml` requires `privileged: true` / `cgroup: private` (`Isolate 2.2.1`) and **cannot** run on Render; host Judge0 on a dedicated Linux VM/VPS behind HTTPS or use RapidAPI (`EXECUTION_PROVIDER=rapidapi`).
 
-- Deploy to Render, Railway, Heroku, or AWS
-- Set production environment variables
-- Ensure MongoDB connection is accessible
+## 🔒 Security, AI Guardrails, Rate Limiting & CI/CD
 
-### Frontend Deployment
+- [Security Audit Report](SECURITY_AUDIT_REPORT.md)
+- [Security Implementation Report](SECURITY_IMPLEMENTATION_REPORT.md)
+- [AI Guardrails & Scope Policy](AI_GUARDRAILS.md)
+- [Rate Limiting Policy](RATE_LIMITING_POLICY.md)
+- [CI/CD Documentation](CI_CD_DOCUMENTATION.md)
+- [Production Deployment Checklist](PRODUCTION_DEPLOYMENT_CHECKLIST.md)
+- [Backend Environment Template](Backend/.env.example)
+- [Frontend Environment Template](Frontend/.env.example)
 
-- Build with `npm run build`
-- Deploy to Vercel, Netlify, or any static hosting
-- Point `VITE_BACKEND_URL` to production API
-
-## 🔒 Security Considerations
-
-- JWT-based authentication
-- CORS allow-list configuration
-- Input validation in controllers
-- Secure API key storage in environment variables
+Key controls:
+- Dual-auth JWT isolation (`codex_token` for Team, `academy_token` for Individual) with token revocation (`RevokedToken` + Redis) and refresh-token reuse detection.
+- Payment IDOR & replay protection (`crypto.timingSafeEqual` + atomic `paymentHistory.paymentId` check).
+- NoSQL injection sanitization, Helmet CSP/CORP, strict production CORS allowlist, and bounded request/query limits.
+- Redis-backed distributed rate limiting (`login`, `register`, `authVerify`, `general`, `aiChat`, `aiReview`, `aiStudy`, `projectWrite`, `codeExecution`, `expensiveDb`) with fail-closed `503` behavior on critical routes.
+- Centralized AI gateway (`ai.service.js` + `aiGuardrails.service.js`) enforcing coding/CS/CodeX-only scope, prompt-injection defense, `<untrusted_data>` framing, and output secret redaction.
 
 ## 👨‍💻 Developer
 

@@ -35,13 +35,28 @@ import chatRouter from "./routes/chat.routes.js";
 import notificationRouter from "./routes/notification.routes.js";
 import redisWrapper from "./config/redis.js";
 import errorHandler from "./common/middleware/errorHandler.js";
+import mongoSanitizeMiddleware from "./middlewares/sanitize.js";
+import { rateLimiter } from "./middlewares/rateLimiter.js";
 
 const app = express();
 
+const trustProxyValue =
+  config.TRUST_PROXY === "true"
+    ? true
+    : config.TRUST_PROXY === "false"
+      ? false
+      : Number(config.TRUST_PROXY) || 1;
+app.set("trust proxy", trustProxyValue);
+
 app.use(
   helmet({
-    contentSecurityPolicy: false,
-    crossOriginResourcePolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
+    crossOriginResourcePolicy: { policy: "cross-origin" },
   }),
 );
 
@@ -96,10 +111,18 @@ app.use(
     },
   }),
 );
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
-
-app.set("trust proxy", 1);
+app.use(
+  express.json({
+    limit: "1mb",
+    verify: (req, res, buf) => {
+      if (req.originalUrl === "/api/payments/webhook") {
+        req.rawBody = buf.toString("utf8");
+      }
+    },
+  }),
+);
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use(mongoSanitizeMiddleware);
 
 app.get("/", (req, res) => {
   res.json({
@@ -139,6 +162,8 @@ app.get("/ready", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+app.use("/api", rateLimiter);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);

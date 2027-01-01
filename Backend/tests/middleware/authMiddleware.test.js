@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { verifyToken, checkTeamAccess, requireAdmin } from '../../src/middlewares/authMiddleware.js';
 import authService from '../../src/services/auth.service.js';
+import sessionStore from '../../src/common/utils/sessionStore.js';
 
 describe('Auth Middleware Unit & Security Tests', () => {
   let req;
@@ -64,12 +65,13 @@ describe('Auth Middleware Unit & Security Tests', () => {
 
     it('should return 401 when team access validation fails', async () => {
       req.headers.authorization = 'Bearer valid.jwt.token';
+      jest.spyOn(sessionStore, 'isTokenRevoked').mockResolvedValue(false);
       jest.spyOn(authService, 'verifyToken').mockReturnValue({
         teamName: 'team-alpha',
         username: 'alice',
         isAdmin: true,
       });
-      jest.spyOn(authService, 'validateTeamAccess').mockResolvedValue(false);
+      jest.spyOn(authService, 'getValidatedTeamMember').mockResolvedValue(null);
 
       await verifyToken(req, res, next);
 
@@ -85,6 +87,7 @@ describe('Auth Middleware Unit & Security Tests', () => {
 
     it('should attach user info to req and call next() on valid token and membership', async () => {
       req.headers.authorization = 'Bearer valid.jwt.token';
+      jest.spyOn(sessionStore, 'isTokenRevoked').mockResolvedValue(false);
       const decodedPayload = {
         teamName: 'team-alpha',
         username: 'alice',
@@ -92,7 +95,12 @@ describe('Auth Middleware Unit & Security Tests', () => {
         memberId: '60d0fe4f5311236168a109ca',
       };
       jest.spyOn(authService, 'verifyToken').mockReturnValue(decodedPayload);
-      jest.spyOn(authService, 'validateTeamAccess').mockResolvedValue(true);
+      jest.spyOn(authService, 'getValidatedTeamMember').mockResolvedValue({
+        username: 'alice',
+        isAdmin: true,
+        role: 'admin',
+        memberId: '60d0fe4f5311236168a109ca',
+      });
 
       await verifyToken(req, res, next);
 
@@ -100,6 +108,7 @@ describe('Auth Middleware Unit & Security Tests', () => {
         teamName: 'team-alpha',
         username: 'alice',
         isAdmin: true,
+        role: 'admin',
         memberId: '60d0fe4f5311236168a109ca',
       });
       expect(next).toHaveBeenCalledTimes(1);

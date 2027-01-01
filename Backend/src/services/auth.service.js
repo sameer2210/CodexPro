@@ -19,7 +19,7 @@ const hashInviteToken = (rawToken) =>
 class AuthService {
   constructor() {
     this.jwtSecret = config.JWT_SECRET;
-    this.saltRounds = 10;
+    this.saltRounds = process.env.NODE_ENV === "test" ? 4 : 12;
   }
 
   async hashPassword(password) {
@@ -31,13 +31,16 @@ class AuthService {
   }
 
   generateToken(payload) {
-    return jwt.sign(payload, this.jwtSecret, { expiresIn: "24h" });
+    return jwt.sign(payload, this.jwtSecret, {
+      algorithm: "HS256",
+      expiresIn: "24h",
+    });
   }
 
   verifyToken(token) {
     try {
-      return jwt.verify(token, this.jwtSecret);
-    } catch (error) {
+      return jwt.verify(token, this.jwtSecret, { algorithms: ["HS256"] });
+    } catch {
       throw new Error("Invalid token");
     }
   }

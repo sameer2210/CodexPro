@@ -13,15 +13,23 @@
 - [x] Module connectivity classification for dashboards/premium/doubt/orphans (see `docs/CurrentState.md`).
 - [x] Baseline issues updated in `planning/KnownIssues.md`.
 
-## P0 — Security blockers
-- [ ] Rotate exposed Google AI credentials and replace weak JWT secret; inspect Git history and deployment variables.
-- [ ] Verify production env validation and remove insecure fallbacks.
-- [ ] Test REST authentication and object-level authorization for projects, teams, submissions, discussions, contests and admin APIs.
-- [ ] Test socket authentication, room membership, event authorization and target recipient validation.
-- [ ] Audit CORS, CSRF/token storage trade-offs, rate limiting, payload size and proxy trust.
-- [ ] Confirm code execution is not running hostile submissions in the API process.
-- [ ] If payments are active, verify signed webhooks, idempotency, entitlement checks and replay handling.
-- [ ] Review uploads, AI endpoints, privacy/log redaction and account enumeration.
+## P0 — Security & Infrastructure Hardening (Completed Locally 2027-01-02)
+- [x] Verify production env validation and remove insecure fallbacks (`config.js`, `tokenService.js`).
+- [x] Test REST authentication and object-level authorization for projects, teams, payments, and admin APIs (`authAndAuthz.security.test.js`, `payment.security.test.js`).
+- [x] Test socket authentication, room membership, event authorization, and rate limits (`socket.security.test.js`).
+- [x] Audit CORS, CSP/Helmet, NoSQL sanitization, bcrypt 72-byte limit, distributed Redis rate limiting, and proxy trust (`rateLimit.security.test.js`).
+- [x] Confirm code execution runs via Judge0 and rejects plaintext non-loopback `JUDGE0_URL` in production (`executionService.test.js`).
+- [x] Verify payment order persistence, `timingSafeEqual`, replay protection, and signed `/api/payments/webhook` (`payment.security.test.js`).
+- [x] Centralize AI gateway with strict scope, Hindi/Hinglish support, prompt-injection defense, and atomic token deduction/refund (`aiGuardrails.security.test.js`).
+- [x] Audit `infra/` naming (preserve `infra/judge0/`), assess Render compatibility (`FAIL` for Judge0; `PASS` for FE/BE), add `render.yaml` + CI validation.
+
+## P0 — Pending Live Infrastructure & Deployment (Not Yet Verified)
+- [ ] Rotate any historical credentials if ever exposed in early Git history.
+- [ ] Live Docker Compose validation of `infra/judge0/compose.yaml` on target Linux VM/VPS.
+- [ ] Live VPS deployment of Judge0 behind HTTPS reverse proxy (or RapidAPI production key verification).
+- [ ] Live Render Blueprint (`render.yaml`) deployment for Frontend & Backend + production env verification.
+- [ ] Run `node Backend/scripts/sync-indexes.js` and `Backend/scripts/migrate-email-partial-index.js --execute` on production MongoDB.
+- [ ] Run `npm audit` in networked CI/environment and execute GitHub Actions `ci.yml` / `deploy.yml` on GitHub runners.
 
 ## P1 — DSA end-to-end vertical slice
 - [ ] Trace current problem catalog and solver screens to actual APIs.

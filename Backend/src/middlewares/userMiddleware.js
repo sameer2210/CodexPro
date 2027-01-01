@@ -64,13 +64,13 @@ const resolveOrProvisionTeamAcademyUser = async (payload) => {
 
 export const userMiddleware = async (req, res, next) => {
   try {
-    let token = req.cookies?.token || req.query?.token;
+    let token = req.cookies?.token || null;
     if (
       !token &&
       req.headers.authorization &&
       req.headers.authorization.startsWith("Bearer ")
     ) {
-      token = req.headers.authorization.substring(7);
+      token = req.headers.authorization.substring(7).trim();
     }
 
     if (!token) {
@@ -80,7 +80,9 @@ export const userMiddleware = async (req, res, next) => {
       });
     }
 
-    const payload = jwt.verify(token, config.JWT_SECRET);
+    const payload = jwt.verify(token, config.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
 
     // Check token revocation via Redis (when connected) or MongoDB RevokedToken fallback.
     // Fail closed (503) if the revocation store itself is unavailable.
@@ -159,47 +161,49 @@ export const userMiddleware = async (req, res, next) => {
       return res.status(401).json({
         success: false,
         message: "Token expired, please login again",
-        error: err.message,
       });
     } else if (err instanceof jwt.JsonWebTokenError) {
       return res.status(401).json({
         success: false,
         message: "Invalid token",
-        error: err.message,
       });
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: "Authentication failed",
-      error: err.message,
     });
   }
 };
 
 export const optionalUserMiddleware = async (req, res, next) => {
   try {
-    let token = req.cookies?.token || req.query?.token;
+    let token = req.cookies?.token || null;
     if (
       !token &&
       req.headers.authorization &&
       req.headers.authorization.startsWith("Bearer ")
     ) {
-      token = req.headers.authorization.substring(7);
+      token = req.headers.authorization.substring(7).trim();
     }
 
     if (token) {
-      const payload = jwt.verify(token, config.JWT_SECRET);
-      const { _id } = payload;
-      if (_id) {
-        const result = await User.findById(_id);
-        if (result) {
-          req.result = result;
-          req.user = result;
+      const isBlocked = await sessionStore.isTokenRevoked(token).catch(() => true);
+      if (!isBlocked) {
+        const payload = jwt.verify(token, config.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
+        const { _id } = payload;
+        if (_id) {
+          const result = await User.findById(_id);
+          if (result && (!result.status || result.status === "active")) {
+            req.result = result;
+            req.user = result;
+          }
         }
       }
     }
-  } catch (err) {
+  } catch {
     // Ignore error for optional middleware
   }
   next();

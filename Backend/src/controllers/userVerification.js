@@ -12,6 +12,7 @@ import sessionStore from "../common/utils/sessionStore.js";
 import { sendVerificationEmail } from "../services/email.service.js";
 import { normalizeIndianPhone } from "../services/otp/apitxtOtp.service.js";
 import { sendSmsOtp, verifySmsOtp } from "../services/otp/smsOtp.service.js";
+import { validateStrongPassword } from "../middlewares/validate.js";
 
 const formatMobileFromInput = (phoneNumber, countryCode = "+91") => {
   const raw = String(phoneNumber || "").trim();
@@ -560,14 +561,17 @@ export const resetPassword = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 6) {
+    const passwordError = validateStrongPassword(newPassword);
+    if (passwordError) {
       return res.status(400).json({
         success: false,
-        message: "Password must be at least 6 characters",
+        message: passwordError,
       });
     }
 
-    const decoded = jwt.verify(token, config.JWT_SECRET);
+    const decoded = jwt.verify(token, config.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
     const user = await User.findById(decoded.id);
 
     if (!user) {
@@ -585,7 +589,8 @@ export const resetPassword = async (req, res) => {
       });
     }
 
-    user.password = await bcrypt.hash(newPassword, 10);
+    const saltRounds = process.env.NODE_ENV === "test" ? 4 : 12;
+    user.password = await bcrypt.hash(newPassword, saltRounds);
     await user.save();
 
     res.status(200).json({
@@ -618,10 +623,11 @@ export const changePassword = async (req, res) => {
       });
     }
 
-    if (newPassword.length < 6) {
+    const passwordError = validateStrongPassword(newPassword);
+    if (passwordError) {
       return res.status(400).json({
         success: false,
-        message: "New password must be at least 6 characters",
+        message: passwordError,
       });
     }
 
@@ -649,7 +655,8 @@ export const changePassword = async (req, res) => {
       });
     }
 
-    user.password = await bcrypt.hash(newPassword, 10);
+    const saltRounds = process.env.NODE_ENV === "test" ? 4 : 12;
+    user.password = await bcrypt.hash(newPassword, saltRounds);
     await user.save();
 
     res.status(200).json({

@@ -1,6 +1,5 @@
 import crypto from "crypto";
-import { GoogleGenerativeAI } from "@google/generative-ai";
-import config from "../config/config.js";
+import aiService from "./ai.service.js";
 import { AppError } from "../common/errors/AppError.js";
 import Problem from "../models/problem.js";
 import StudyDailyTask from "../models/studyDailyTask.model.js";
@@ -96,14 +95,12 @@ const buildDeterministicTasks = async (ownerId, existingCompleted = []) => {
 };
 
 const tryEnrichWithAI = async (fallbackTasks) => {
-  const apiKey = config.GOOGLE_API_KEY || process.env.GOOGLE_API_KEY;
-  if (!apiKey || fallbackTasks.length === 0) {
+  const model = aiService.getModel({ useSystemInstruction: false });
+  if (!model || fallbackTasks.length === 0) {
     return { tasks: fallbackTasks, source: "deterministic_fallback", status: "FALLBACK_READY" };
   }
 
   try {
-    const ai = new GoogleGenerativeAI(apiKey);
-    const model = ai.getGenerativeModel({ model: "gemini-2.5-flash" });
     const prompt = [
       "Reorder and write concise 1-sentence study motivation descriptions for these verified tasks.",
       "Do NOT invent new targetId or targetRoute values.",

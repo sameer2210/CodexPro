@@ -1,13 +1,7 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
-import config from "../config/config.js";
+import aiService from "./ai.service.js";
 import logger from "../utils/logger.js";
 
-const getModel = () => {
-  const apiKey = config.GOOGLE_API_KEY || process.env.GOOGLE_API_KEY;
-  if (!apiKey) return null;
-  const ai = new GoogleGenerativeAI(apiKey);
-  return ai.getGenerativeModel({ model: "gemini-2.5-flash" });
-};
+const getModel = () => aiService.getModel({ useSystemInstruction: false });
 
 const extractJson = (rawText) => {
   const trimmed = String(rawText || "").trim();

@@ -45,6 +45,7 @@ Directory names show intended organization, not that every feature works. Prefer
 | Contests | `contestRoute.js`; `/user/history` before `/:id` | **Implemented** |
 | Error handler | `common/middleware/errorHandler.js` mounted | **Implemented** |
 | `src/modules/**` (future models) & `src/deferred/*` (`unifiedAuth`, `discussionSocketController`, `participation`, `geminiManager`) | Unwired | **Deferred** (obsolete `routes/user.js`, `rateLimiter.js`, `database/connection.js` removed) |
+| `infra/judge0/` & `render.yaml` | `compose.yaml`, `judge0.conf.example`, `README.md`, root `render.yaml` | **Implemented** (`render.yaml` deploys Frontend + Backend on Render; Judge0 requires external Linux VM/VPS or RapidAPI — incompatible with Render unprivileged containers) |
 
 ## Dual identity (Verified — do not unify tokens)
 

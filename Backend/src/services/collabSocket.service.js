@@ -1,27 +1,12 @@
 import * as collabService from "./collab.service.js";
 import collabDocumentManager from "./collabOt.service.js";
+import { checkSocketRate, clearSocketRateBuckets } from "../socket/socketRateLimit.js";
 import logger from "../utils/logger.js";
 
 // roomId -> Map<socketId, { socketId, actorKey, displayName, isAdmin, role, inCall, cursor, joinedAt }>
 const collabPresence = new Map();
-// socketId -> Map<bucket, number[]>
-const socketRateBuckets = new Map();
-
-const checkSocketRate = (socketId, bucket, maxCount, windowMs) => {
-  const now = Date.now();
-  const cutoff = now - windowMs;
-  if (!socketRateBuckets.has(socketId)) {
-    socketRateBuckets.set(socketId, new Map());
-  }
-  const buckets = socketRateBuckets.get(socketId);
-  const timestamps = (buckets.get(bucket) || []).filter((t) => t > cutoff);
-  if (timestamps.length >= maxCount) {
-    return false;
-  }
-  timestamps.push(now);
-  buckets.set(bucket, timestamps);
-  return true;
-};
+const MAX_COLLAB_OP_BYTES = 64 * 1024;
+const MAX_COLLAB_CURSOR_BYTES = 4 * 1024;
 
 const getRoomPresenceList = (roomId) => {
   const roomMap = collabPresence.get(String(roomId));
@@ -192,7 +177,11 @@ export const registerCollabSocketHandlers = (io, socket) => {
         ack?.({ ok: false, error: "Not joined to room" });
         return;
       }
-      if (!checkSocketRate(socket.id, "op", 150, 5000)) {
+      if (Buffer.byteLength(JSON.stringify(payload), "utf8") > MAX_COLLAB_OP_BYTES) {
+        ack?.({ ok: false, error: "Edit payload exceeds maximum size" });
+        return;
+      }
+      if (!(await checkSocketRate(`collab-op:${socket.id}`, 150, 5000))) {
         ack?.({ ok: false, error: "Edit rate limit exceeded" });
         return;
       }
@@ -249,9 +238,15 @@ export const registerCollabSocketHandlers = (io, socket) => {
     }
   });
 
-  socket.on("collab:cursor", ({ roomId, position, selection } = {}) => {
+  socket.on("collab:cursor", async ({ roomId, position, selection } = {}) => {
     if (!roomId || !getSocketRoomEntry(roomId, socket.id)) return;
-    if (!checkSocketRate(socket.id, "cursor", 80, 5000)) return;
+    if (
+      Buffer.byteLength(JSON.stringify({ position, selection }), "utf8") >
+      MAX_COLLAB_CURSOR_BYTES
+    ) {
+      return;
+    }
+    if (!(await checkSocketRate(`collab-cursor:${socket.id}`, 80, 5000))) return;
     socket.to(`collab:${roomId}`).emit("collab:cursor", {
       roomId: String(roomId),
       actorKey: actor.actorKey,
@@ -267,7 +262,7 @@ export const registerCollabSocketHandlers = (io, socket) => {
         ack?.({ ok: false, error: "Not joined to room" });
         return;
       }
-      if (!checkSocketRate(socket.id, "chat", 15, 10000)) {
+      if (!(await checkSocketRate(`collab-chat:${socket.id}`, 15, 10000))) {
         ack?.({ ok: false, error: "Chat rate limit exceeded" });
         return;
       }
@@ -385,7 +380,9 @@ export const registerCollabSocketHandlers = (io, socket) => {
   });
 
   socket.on("disconnect", () => {
-    socketRateBuckets.delete(socket.id);
+    clearSocketRateBuckets(`collab-op:${socket.id}`);
+    clearSocketRateBuckets(`collab-cursor:${socket.id}`);
+    clearSocketRateBuckets(`collab-chat:${socket.id}`);
     const roomsToLeave = [];
     for (const [roomId, roomMap] of collabPresence.entries()) {
       if (roomMap.has(socket.id)) {

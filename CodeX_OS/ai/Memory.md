@@ -1,6 +1,6 @@
 # CodeX Project Memory
 
-**Status:** Handoff after auth hardening & security remediation (2026-12-09).
+**Status:** Handoff after security hardening, AI guardrails, distributed rate limiting, and Render/Judge0 infrastructure audit (2027-01-02).
 
 ## Auth map (do not unify token domains)
 
@@ -44,11 +44,20 @@ JUDGE0_AUTH_TOKEN=<from infra/judge0/judge0.conf>
 - Global shell `AppShell.jsx` includes `Sidebar.jsx` (`Search ⌘K` → `CommandSearchModal.jsx`) and floating `AskAIChatWidget.jsx` (`⌘J` → `/ai/chat` plain-text SSE with `AbortController` & `requestSeqRef`).
 - Rules: `Frontend/docs/CODEX_DESIGN_SYSTEM.md`, `Frontend/docs/CODEX_UI_UX_DEVELOPMENT_RULES.md`, `Frontend/docs/CODEX_THEME_DEVELOPMENT_RULES.md`.
 
+## Security, AI Guardrails, Rate Limiting & Deployment (2027-01-02)
+
+- **Deployment Topology (`render.yaml`):** Frontend (Static Site) and Backend (Node Web Service bound to `0.0.0.0:$PORT`, health `/health`) deploy on Render. **Judge0 (`infra/judge0/compose.yaml`) CANNOT run on Render** (requires `privileged: true`, `cgroup: private`, `Isolate 2.2.1` namespaces); host Judge0 on a dedicated Linux VM/VPS behind HTTPS (`JUDGE0_URL=https://...`) or use `EXECUTION_PROVIDER=rapidapi`. In `NODE_ENV=production`, `judge0.provider.js` rejects non-loopback plaintext `http://` `JUDGE0_URL`.
+- **Payments:** `PaymentOrder` (`orderId` unique, `paymentId` sparse unique) + `crypto.timingSafeEqual` + `/api/payments/webhook`.
+- **Rate Limiting:** Redis-backed `Backend/src/middlewares/rateLimiter.js` (fail-closed `503` on critical routes when Redis is unavailable in production) + `socketRateLimit.js`.
+- **AI Guardrails:** Centralized `ai.service.js` + `aiGuardrails.service.js` (English/Hindi/Hinglish technical scope, obfuscated/base64 prompt-injection defense, `<untrusted_data>` wrapping, atomic token deduction/refund).
+- **Env Templates:** `Backend/.env.example` and `Frontend/.env.example` (no root `.env.example`).
+- **Production DB Indexes:** `autoIndex` is disabled in production; run `node Backend/scripts/sync-indexes.js` during deployment.
+
 ## Commands
 
 ```bash
 cd Frontend && npm run lint && npm run build && npm run test:run
-cd Backend && npm run lint && node --check src/controllers/userAuthenticate.js && npm test
+cd Backend && npm run lint && node --check server.js && node --check src/app.js && npm test -- tests/security tests/middleware/authMiddleware.test.js tests/execution/executionService.test.js
 ```
 
 ## Non-negotiables

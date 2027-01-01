@@ -11,7 +11,10 @@ import {
   uploadResume,
 } from "../controllers/interview.js";
 import { userMiddleware } from "../middlewares/userMiddleware.js";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { aiStudyRateLimiter } from "../middlewares/rateLimiter.js";
+import aiService from "../services/ai.service.js";
+import { wrapUntrustedData } from "../services/aiGuardrails.service.js";
+import logger from "../utils/logger.js";
 
 const interviewRouter = express.Router();
 
@@ -64,11 +67,13 @@ const asyncHandler = (fn) => (req, res, next) => {
 interviewRouter.post(
   "/create-session",
   userMiddleware,
+  aiStudyRateLimiter,
   asyncHandler(createSession),
 );
 interviewRouter.post(
   "/continue",
   userMiddleware,
+  aiStudyRateLimiter,
   asyncHandler(continueInterview),
 );
 interviewRouter.post("/end", userMiddleware, asyncHandler(endInterview));
@@ -82,6 +87,7 @@ interviewRouter.get(
 interviewRouter.post(
   "/upload-resume",
   userMiddleware,
+  aiStudyRateLimiter,
   upload.single("resume"),
   handleMulterError,
   asyncHandler(uploadResume),
@@ -95,6 +101,7 @@ interviewRouter.get(
 interviewRouter.post(
   "/generate-feedback/:sessionId",
   userMiddleware,
+  aiStudyRateLimiter,
   asyncHandler(async (req, res) => {
     try {
       const { sessionId } = req.params;
@@ -113,15 +120,20 @@ interviewRouter.post(
         });
       }
 
-      const apiKey =
-        process.env.GEMINI_KEY_1 ||
-        process.env.GEMINI_API_KEY ||
-        process.env.GOOGLE_API_KEY;
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-      const prompt = `Evaluate interview for session ${sessionId}. Skills: ${session.keySkills.join(", ")}`;
+      const model = aiService.getModel();
+      if (!model) {
+        return res.status(503).json({
+          success: false,
+          message: "AI feedback service is currently unavailable",
+        });
+      }
 
-      const result = await model.generateContent(prompt);
+      const prompt = [
+        "Evaluate the technical interview session below and return ONLY valid JSON with overallScore, technicalScore, communicationScore, strengths, weaknesses, improvements, detailedAnalysis.",
+        wrapUntrustedData("skills", session.keySkills.join(", "), 500),
+      ].join("\n");
+
+      const result = await aiService.withTimeout(model.generateContent(prompt));
       let feedback;
 
       try {

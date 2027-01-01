@@ -47,6 +47,25 @@ const redisWrapper = {
     client.isOpen
       ? client.zRemRangeByScore(key, min, max)
       : Promise.resolve(null),
+  /**
+   * Atomically increments a counter for `key` and sets TTL `windowMs` on first hit.
+   * Returns { count, ttlMs } or null if Redis is not open.
+   */
+  incrWindow: async (key, windowMs) => {
+    if (!client.isOpen) return null;
+    const count = await client.incr(key);
+    if (count === 1) {
+      await client.pExpire(key, windowMs);
+    }
+    let ttlMs = await client.pTTL(key);
+    if (ttlMs < 0) {
+      await client.pExpire(key, windowMs);
+      ttlMs = windowMs;
+    }
+    return { count, ttlMs };
+  },
+  decr: (key) => (client.isOpen ? client.decr(key) : Promise.resolve(null)),
+  getClient: () => client,
 };
 
 export default redisWrapper;

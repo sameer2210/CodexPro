@@ -1,29 +1,14 @@
 import fs from "fs";
 import path from "path";
 import pdfParse from "pdf-parse";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import aiService from "../services/ai.service.js";
+import {
+  enforceAiScope,
+  wrapUntrustedData,
+} from "../services/aiGuardrails.service.js";
+import logger from "../utils/logger.js";
 
-const API_KEYS = [
-  process.env.GEMINI_KEY_1,
-  process.env.GEMINI_KEY_2,
-  process.env.GEMINI_KEY_3,
-  process.env.GEMINI_KEY_4,
-  process.env.GEMINI_API_KEY,
-  process.env.GOOGLE_API_KEY,
-].filter(Boolean);
-
-let currentKeyIndex = 0;
-const getNextAPIKey = () => {
-  if (API_KEYS.length === 0) return "dummy_key";
-  const key = API_KEYS[currentKeyIndex % API_KEYS.length];
-  currentKeyIndex++;
-  return key;
-};
-
-const initializeAI = () => {
-  const apiKey = getNextAPIKey();
-  return new GoogleGenerativeAI(apiKey);
-};
+const MAX_INTERVIEW_SESSIONS = 500;
 
 export const interviewSessions = new Map();
 if (!global.interviewFeedback) global.interviewFeedback = new Map();
@@ -81,9 +66,16 @@ const generateQuestionPrompt = (session, questionNumber) => {
     keySkills[Math.min(questionNumber - 1, keySkills.length - 1)] ||
     "problem-solving";
 
-  return `Technical interviewer. Resume: ${resumeSnippet?.substring(0, 200) || "N/A"}. Skills: ${keySkills.join(", ")}. 
-Previous: ${recentContext.map((msg) => `${msg.role}: ${msg.content}`).join(" | ")}
-Ask ${difficulty} question ${questionNumber}/5 focused on ${focusSkill}. Be concise.`;
+  return [
+    `Technical interviewer. Ask ${difficulty} question ${questionNumber}/5 focused on ${focusSkill}. Be concise.`,
+    wrapUntrustedData("resume", resumeSnippet?.substring(0, 200) || "N/A", 200),
+    wrapUntrustedData("skills", keySkills.join(", "), 200),
+    wrapUntrustedData(
+      "recent_conversation",
+      recentContext.map((msg) => `${msg.role}: ${msg.content}`).join(" | "),
+      1200,
+    ),
+  ].join("\n");
 };
 
 const generateFeedbackPrompt = (session) => {
@@ -93,17 +85,13 @@ const generateFeedbackPrompt = (session) => {
     .map((msg) => msg.content)
     .join("\n");
 
-  return `Evaluate interview. Resume: ${resumeSnippet?.substring(0, 150) || "N/A"}. Skills: ${keySkills.join(", ")}.
-Responses: ${userResponses.substring(0, 500)}
-Provide JSON: {
-  "overallScore": 0-100,
-  "technicalScore": 0-100,
-  "communicationScore": 0-100,
-  "strengths": ["s1","s2"],
-  "weaknesses": ["w1","w2"],
-  "improvements": ["i1","i2"],
-  "hiringRecommendation": "string"
-}`;
+  return [
+    "Evaluate technical interview and return JSON only:",
+    '{"overallScore": 0-100, "technicalScore": 0-100, "communicationScore": 0-100, "strengths": ["s1","s2"], "weaknesses": ["w1","w2"], "improvements": ["i1","i2"], "hiringRecommendation": "string"}',
+    wrapUntrustedData("resume", resumeSnippet?.substring(0, 150) || "N/A", 150),
+    wrapUntrustedData("skills", keySkills.join(", "), 200),
+    wrapUntrustedData("responses", userResponses.substring(0, 1500), 1500),
+  ].join("\n");
 };
 
 export const uploadResume = async (req, res) => {
@@ -179,11 +167,16 @@ export const getFeedback = async (req, res) => {
       });
     }
 
-    const genAI = initializeAI();
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = aiService.getModel();
+    if (!model) {
+      return res.status(503).json({
+        success: false,
+        message: "AI interview service is currently unavailable",
+      });
+    }
     const prompt = generateFeedbackPrompt(session);
 
-    const result = await model.generateContent(prompt);
+    const result = await aiService.withTimeout(model.generateContent(prompt));
     const responseText = result.response.text().trim();
 
     let feedback;
@@ -238,14 +231,31 @@ export const createSession = async (req, res) => {
         .json({ success: false, message: "Resume too short" });
     }
 
-    const genAI = initializeAI();
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
-    const sessionId = `s_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+    if (interviewSessions.size >= MAX_INTERVIEW_SESSIONS) {
+      cleanupExpiredSessions();
+      if (interviewSessions.size >= MAX_INTERVIEW_SESSIONS) {
+        const oldestKey = interviewSessions.keys().next().value;
+        if (oldestKey) interviewSessions.delete(oldestKey);
+      }
+    }
+
+    const model = aiService.getModel();
+    if (!model) {
+      return res.status(503).json({
+        success: false,
+        message: "AI interview service is currently unavailable",
+      });
+    }
+    const sessionId = `s_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     const keySkills = extractKeySkills(resumeText);
-    const prompt = `Start technical interview. Resume: ${resumeText.substring(0, 300)}. Skills: ${keySkills.join(", ")}. Ask first question.`;
+    const prompt = [
+      "Start a concise technical interview and ask the first question.",
+      wrapUntrustedData("resume", resumeText.substring(0, 300), 300),
+      wrapUntrustedData("skills", keySkills.join(", "), 200),
+    ].join("\n");
 
-    const result = await model.generateContent(prompt);
+    const result = await aiService.withTimeout(model.generateContent(prompt));
     const question = result.response.text().trim();
 
     interviewSessions.set(sessionId, {
@@ -302,8 +312,27 @@ export const continueInterview = async (req, res) => {
         .json({ success: false, message: "Max questions reached" });
     }
 
-    const genAI = initializeAI();
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const scope = await enforceAiScope({
+      text: userAnswer,
+      contextType: "interview",
+      model: aiService.getModel({ useSystemInstruction: false }),
+      userId: getOwnerId(req),
+      feature: "interview_continue",
+    });
+    if (!scope.allowed) {
+      return res.status(400).json({
+        success: false,
+        message: scope.refusalMessage,
+      });
+    }
+
+    const model = aiService.getModel();
+    if (!model) {
+      return res.status(503).json({
+        success: false,
+        message: "AI interview service is currently unavailable",
+      });
+    }
 
     session.conversation.push({
       role: "user",
@@ -314,7 +343,7 @@ export const continueInterview = async (req, res) => {
     const nextQuestionNumber = session.questionCount + 1;
     const prompt = generateQuestionPrompt(session, nextQuestionNumber);
 
-    const result = await model.generateContent(prompt);
+    const result = await aiService.withTimeout(model.generateContent(prompt));
     const nextQuestion = result.response.text().trim();
 
     session.conversation.push({
@@ -352,11 +381,16 @@ export const endInterview = async (req, res) => {
         .json({ success: false, message: owned.message });
     const { session } = owned;
 
-    const genAI = initializeAI();
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = aiService.getModel();
+    if (!model) {
+      return res.status(503).json({
+        success: false,
+        message: "AI interview service is currently unavailable",
+      });
+    }
     const prompt = generateFeedbackPrompt(session);
 
-    const result = await model.generateContent(prompt);
+    const result = await aiService.withTimeout(model.generateContent(prompt));
     const responseText = result.response.text().trim();
 
     let feedback;

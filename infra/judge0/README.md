@@ -17,6 +17,8 @@
 4. **Healthcheck:** `docker compose -f infra/judge0/compose.yaml ps`
 5. **Safe Shutdown (Preserves DB & Redis):** `docker compose -f infra/judge0/compose.yaml down` *(do **not** run `down -v` unless wiping data)*.
 
-## Known Limitations & Testing Evidence
+## Known Limitations & Render Compatibility
+- **Render Incompatibility (`FAIL`):** Judge0 (`infra/judge0/compose.yaml`) **cannot** run on Render. Render does not support `privileged: true`, `cgroup: private`, `Isolate 2.2.1` Linux namespaces, or multi-container Docker Compose stacks.
+- **Production Hosting:** Deploy Frontend & Backend to Render via root [render.yaml](../../render.yaml), and host Judge0 on a **dedicated Linux VM/VPS** (with HTTPS + `X-Auth-Token`) or use **RapidAPI Judge0** (`EXECUTION_PROVIDER=rapidapi`). In `NODE_ENV=production`, Backend rejects non-loopback plaintext `http://` `JUDGE0_URL` values.
 - **Local Dev Only:** `workers` requires `privileged: true` (`cgroup: private`, `COUNT=1`) and is **not** production-safe.
 - **Verified:** All 4 containers healthy (`db`, `redis`, `server`, `workers`) and 11 languages compiled/executed live on `http://127.0.0.1:2358`.

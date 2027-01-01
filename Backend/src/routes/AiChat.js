@@ -5,11 +5,12 @@ import {
   checkPremiumAndTokens,
   userMiddleware,
 } from "../middlewares/userMiddleware.js";
+import { aiChatRateLimiter } from "../middlewares/rateLimiter.js";
 
 const aiRouter = express.Router();
 
-aiRouter.post("/chat", userMiddleware, checkPremiumAndTokens, DoubtAi);
-aiRouter.post("/assistant", userMiddleware, handleAssistantQuery);
+aiRouter.post("/chat", userMiddleware, aiChatRateLimiter, checkPremiumAndTokens, DoubtAi);
+aiRouter.post("/assistant", userMiddleware, aiChatRateLimiter, handleAssistantQuery);
 
 aiRouter.get("/health", (req, res) => {
   res.json({

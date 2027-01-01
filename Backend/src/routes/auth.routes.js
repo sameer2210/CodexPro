@@ -2,20 +2,25 @@ import express from "express";
 import authController from "../controllers/auth.controllers.js";
 import {
   checkTeamAccess,
-  rateLimiter,
   requireAdmin,
   verifyToken,
 } from "../middlewares/authMiddleware.js";
+import {
+  authVerifyRateLimiter,
+  loginRateLimiter,
+  rateLimiter,
+  registerRateLimiter,
+} from "../middlewares/rateLimiter.js";
 
 const router = express.Router();
+
+router.post("/register", registerRateLimiter, authController.register);
+router.post("/login", loginRateLimiter, authController.login);
+router.post("/google", loginRateLimiter, authController.googleAuth);
+router.get("/invitations/:token", authVerifyRateLimiter, authController.getInvitationPreview);
+router.post("/invitations/:token/accept", registerRateLimiter, authController.acceptInvitation);
+
 router.use(rateLimiter);
-
-router.post("/register", authController.register);
-router.post("/login", authController.login);
-router.post("/google", authController.googleAuth);
-router.get("/invitations/:token", authController.getInvitationPreview);
-router.post("/invitations/:token/accept", authController.acceptInvitation);
-
 router.use(verifyToken);
 
 router.get("/verify", authController.verifyToken);

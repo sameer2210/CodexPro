@@ -36,6 +36,10 @@ Verify constraints, indexes, uniqueness/collation, ownership checks, data retent
 - `smsOtp.model.js` (`SmsOtp`): Stores `phone`, `otpHash` (HMAC-SHA256), `status` (`pending|verified|expired|invalidated`), `resendCount`, `verifyAttempts`, `expiresAt` (TTL `expireAfterSeconds: 0`), `lastSentAt`, `verifiedAt`, `providerRequestId`, plus indexes on `{ phone: 1, status: 1 }` and `{ phone: 1, createdAt: -1 }`.
 - `smsOtpSendQuota.model.js` (`SmsOtpSendQuota`): One document per `phone` (`unique: true`) tracking `minuteWindowStart`, `minuteCount`, `hourWindowStart`, `hourCount`, `cooldownUntil`, `inFlightUntil`, and TTL `expiresAt`. Separate from Academy `OtpVerification` / `OtpRateLimit`.
 
+### Payment Order Persistence (`Backend/src/models/paymentOrder.model.js`)
+- `PaymentOrder` stores `orderId` (`unique: true`), `paymentId` (`unique: true, sparse: true`), `userId`, `plan`, `amountInr`, `currency`, and `status` (`created | paid | failed | refunded`).
+- Production index synchronization: `Backend/src/db/db.js` sets `autoIndex: !config.IS_PRODUCTION`; run `node Backend/scripts/sync-indexes.js` during production deployments.
+
 ## Proposed future entities/concepts
 Problem, Topic, Submission, ExecutionJob, LearningProgress, StudyRoom, RoomMembership, Contest, ContestEntry, ScoreEvent/LeaderboardSnapshot, AIUsage, SystemDesignExercise, and Evaluation.
 

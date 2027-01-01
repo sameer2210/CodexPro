@@ -14,7 +14,11 @@ import config from "../config/config.js";
 import logger, { securityLogger } from "../utils/logger.js";
 import { issueEmailVerificationOTP } from "./userVerification.js";
 import { getIOSafe } from "../socket/index.js";
-import { disconnectSocketsByToken } from "../socket/socketAuth.middleware.js";
+import {
+  disconnectSocketsByActor,
+  disconnectSocketsByToken,
+} from "../socket/socketAuth.middleware.js";
+import { validateStrongPassword } from "../middlewares/validate.js";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -56,6 +60,11 @@ export const register = async (req, res) => {
         .json({ success: false, message: "Passwords do not match" });
     }
 
+    const passwordError = validateStrongPassword(password);
+    if (passwordError) {
+      return res.status(400).json({ success: false, message: passwordError });
+    }
+
     const normalizedEmail = String(emailId).trim().toLowerCase();
     const existingUser = await User.findOne({ emailId: normalizedEmail });
     if (existingUser) {
@@ -69,7 +78,8 @@ export const register = async (req, res) => {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const saltRounds = process.env.NODE_ENV === "test" ? 4 : 12;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
 
     const newUser = new User({
       firstName,
@@ -199,7 +209,8 @@ export const login = async (req, res) => {
       .status(200)
       .json({ user: reply, token, message: "Logged In Successfully" });
   } catch (err) {
-    res.status(403).json({ success: false, message: "Error " + err.message });
+    logger.warn({ err, requestId: req?.id }, "Individual login error");
+    res.status(403).json({ success: false, message: "Invalid credentials" });
   }
 };
 
@@ -207,9 +218,8 @@ export const logout = async (req, res) => {
   try {
     const token =
       req.cookies?.token ||
-      req.query?.token ||
       (req.headers.authorization?.startsWith("Bearer ")
-        ? req.headers.authorization.slice(7)
+        ? req.headers.authorization.slice(7).trim()
         : null);
     if (token) {
       const payload = jwt.decode(token);
@@ -229,7 +239,45 @@ export const logout = async (req, res) => {
       .status(200)
       .json({ success: true, message: "User Logged Out Successfully" });
   } catch (err) {
-    res.status(401).json({ success: false, message: "Error: " + err.message });
+    logger.warn({ err, requestId: req?.id }, "Logout error");
+    res.status(401).json({ success: false, message: "Logout failed" });
+  }
+};
+
+export const logoutAllDevices = async (req, res) => {
+  try {
+    const userId = req.result?._id || req.user?._id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    const token =
+      req.cookies?.token ||
+      (req.headers.authorization?.startsWith("Bearer ")
+        ? req.headers.authorization.slice(7).trim()
+        : null);
+    if (token) {
+      const payload = jwt.decode(token);
+      const ttlSeconds = payload?.exp
+        ? Math.max(payload.exp - Math.floor(Date.now() / 1000), 60)
+        : 604800;
+      await sessionStore.blockToken(token, ttlSeconds, userId);
+    }
+
+    await sessionStore.revokeAllUserSessions(userId);
+    disconnectSocketsByActor(getIOSafe(), `user:${userId}`);
+    sessionStore.clearAuthCookies(res);
+
+    return res.status(200).json({
+      success: true,
+      message: "Logged out from all devices successfully",
+    });
+  } catch (err) {
+    logger.error({ err, requestId: req?.id }, "Logout all devices failed");
+    return res.status(500).json({
+      success: false,
+      message: "Failed to log out from all devices",
+    });
   }
 };
 

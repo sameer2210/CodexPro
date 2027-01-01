@@ -89,11 +89,11 @@ CodeX executes all untrusted user code through an isolated Judge0 execution pipe
 
 ```mermaid
 flowchart LR
-  FE["Frontend (CodeEditor / CollabRoom / Study / Contest)"] -->|"JWT Bearer / Cookie"| RT["Express Route + rateLimiter"]
-  RT -->|"AuthZ Middleware"| CTRL["Controller (project / collab / userSubmission / contest / problem)"]
+  Frontend["Frontend (Render Static Site: CodeEditor / CollabRoom / Study / Contest)"] -->|"HTTPS / Socket.IO"| RT["Backend Express + Socket.IO (Render Web Service)"]
+  RT -->|"AuthZ + RateLimiter"| CTRL["Controller (project / collab / userSubmission / contest / problem)"]
   CTRL -->|"Single or Batch"| EXEC["execution.service.js (validate + orchestrate)"]
   EXEC -->|"Resolve ID"| LANG["languageRegistry.js (11 keys + /languages cache)"]
-  EXEC -->|"Submit + Poll"| PROV["judge0.provider.js (JUDGE0_URL + X-Auth-Token / RapidAPI)"]
+  EXEC -->|"Submit + Poll (HTTPS + X-Auth-Token)"| PROV["judge0.provider.js (External VPS or RapidAPI)"]
   PROV -->|"POST /submissions/batch?base64_encoded=true"| J0API["Judge0 Server (:2358)"]
   J0API -->|"Enqueue (noeviction)"| REDIS["Redis (:6379)"]
   J0API -->|"Persist"| PG["PostgreSQL (:5432)"]

@@ -33,7 +33,9 @@ Reproduce before treating as active defects. Items marked **Addressed** were fix
 - Interview still uses inline SpeechRecognition (shared STT util optional).
 - Dual identity: academy JWT still cannot drive team Socket.IO rooms.
 - Payment checkout needs `VITE_RAZORPAY_KEY` / backend Razorpay config (UI only reconnected).
-- `node:vm` / in-process execution risk — **Addressed** (`executeLocalJavaScript` stub and `problemUtility.js` replaced by `Backend/src/services/execution/` + Judge0; local Docker Desktop `workers` uses `privileged: true` for dev only, production requires dedicated Linux VM/VPS).
+- `node:vm` / in-process execution risk — **Addressed** (`executeLocalJavaScript` stub and `problemUtility.js` replaced by `Backend/src/services/execution/` + Judge0; local Docker Desktop `workers` uses `privileged: true` for dev only).
+- **Judge0 on Render (`FAIL`):** `infra/judge0/compose.yaml` **cannot** run on Render because Render does not support `privileged: true`, `cgroup: private`, `Isolate 2.2.1` Linux namespaces, or multi-container Docker Compose. Frontend and Backend deploy to Render via `render.yaml`, while Judge0 must be hosted on a dedicated Linux VM/VPS behind HTTPS or via RapidAPI (`EXECUTION_PROVIDER=rapidapi`).
+- **Offline `npm audit` & CI Runner:** `npm audit` was blocked (403) in the offline sandbox, and `.github/workflows/{ci,deploy}.yml` have not yet run on GitHub Actions runners.
 - Credential rotation if secrets were ever committed — security follow-up (do not paste secrets into docs).
 
 ## Architecture risks still open

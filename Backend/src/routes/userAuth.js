@@ -10,6 +10,7 @@ import {
   googleLogin,
   login,
   logout,
+  logoutAllDevices,
   refreshSession,
   register,
   updateAllProfileImages,
@@ -35,38 +36,45 @@ import {
 } from "../controllers/userVerification.js";
 import adminMiddleware from "../middlewares/adminMiddleware.js";
 import { userMiddleware } from "../middlewares/userMiddleware.js";
-import { rateLimiter } from "../middlewares/authMiddleware.js";
+import {
+  authVerifyRateLimiter,
+  expensiveDbRateLimiter,
+  loginRateLimiter,
+  rateLimiter,
+  registerRateLimiter,
+} from "../middlewares/rateLimiter.js";
 
 const authRouter = express.Router();
 
-authRouter.post("/register", rateLimiter, register);
-authRouter.post("/login", rateLimiter, login);
+authRouter.post("/register", registerRateLimiter, register);
+authRouter.post("/login", loginRateLimiter, login);
 authRouter.post("/logout", userMiddleware, logout);
-authRouter.post("/refresh", rateLimiter, refreshSession);
-authRouter.post("/admin/register", rateLimiter, adminMiddleware, adminRegister);
+authRouter.post("/logout-all", userMiddleware, logoutAllDevices);
+authRouter.post("/refresh", authVerifyRateLimiter, refreshSession);
+authRouter.post("/admin/register", registerRateLimiter, adminMiddleware, adminRegister);
 authRouter.get("/getProfile", userMiddleware, getProfile);
 authRouter.put("/updateProfile", userMiddleware, updateProfile);
 authRouter.delete("/deleteProfile", userMiddleware, deleteProfile);
-authRouter.get("/activeuser", adminMiddleware, activeUsers);
-authRouter.get("/users", adminMiddleware, getAllUsers);
-authRouter.get("/platform-stats", adminMiddleware, getPlatformStats);
+authRouter.get("/activeuser", expensiveDbRateLimiter, adminMiddleware, activeUsers);
+authRouter.get("/users", expensiveDbRateLimiter, adminMiddleware, getAllUsers);
+authRouter.get("/platform-stats", expensiveDbRateLimiter, adminMiddleware, getPlatformStats);
 authRouter.put(
   "/admin/update-all-profile-images",
   adminMiddleware,
   updateAllProfileImages,
 );
 
-authRouter.post("/googleLogin", rateLimiter, googleLogin);
+authRouter.post("/googleLogin", loginRateLimiter, googleLogin);
 
 authRouter.post(
   "/requestEmailVerificationOTP",
-  rateLimiter,
+  authVerifyRateLimiter,
   requestEmailVerificationOTP,
 );
-authRouter.post("/verifyEmailOTP", rateLimiter, verifyEmailOTP);
-authRouter.post("/requestEmailLoginOTP", rateLimiter, requestEmailLoginOTP);
-authRouter.post("/verifyEmailLoginOTP", rateLimiter, verifyEmailLoginOTP);
-authRouter.post("/verifyMobileOTP", rateLimiter, verifyMobileOTP);
+authRouter.post("/verifyEmailOTP", authVerifyRateLimiter, verifyEmailOTP);
+authRouter.post("/requestEmailLoginOTP", authVerifyRateLimiter, requestEmailLoginOTP);
+authRouter.post("/verifyEmailLoginOTP", authVerifyRateLimiter, verifyEmailLoginOTP);
+authRouter.post("/verifyMobileOTP", authVerifyRateLimiter, verifyMobileOTP);
 authRouter.post(
   "/link/mobile/request",
   rateLimiter,

@@ -169,24 +169,24 @@ describe("Project Execution API Integration (/api/projects/:id/execute)", () => 
     await request(app).post("/api/auth/register").send({
       teamName: "exec-alpha",
       username: "alice",
-      password: "password123",
+      password: "Password123!",
     });
     const loginA = await request(app).post("/api/auth/login").send({
       teamName: "exec-alpha",
       username: "alice",
-      password: "password123",
+      password: "Password123!",
     });
     teamAToken = loginA.body.token;
 
     await request(app).post("/api/auth/register").send({
       teamName: "exec-beta",
       username: "bob",
-      password: "password123",
+      password: "Password123!",
     });
     const loginB = await request(app).post("/api/auth/login").send({
       teamName: "exec-beta",
       username: "bob",
-      password: "password123",
+      password: "Password123!",
     });
     teamBToken = loginB.body.token;
 
@@ -247,5 +247,71 @@ describe("Project Execution API Integration (/api/projects/:id/execute)", () => 
     expect(ok.body.data.stdout).toBe("42\n");
     expect(ok.body.data.exitCode).toBe(0);
     expect(ok.body.data.provider).toBe("judge0");
+  });
+
+  test("rejects plaintext non-loopback JUDGE0_URL in production and handles compile/runtime/TLE errors", async () => {
+    process.env.NODE_ENV = "production";
+    process.env.EXECUTION_PROVIDER = "self_hosted";
+    process.env.JUDGE0_URL = "http://judge.internal.example.com:2358";
+    expect(resolveJudge0Config()).toBeNull();
+
+    process.env.JUDGE0_URL = "https://judge.example.com";
+    expect(resolveJudge0Config()?.mode).toBe("self_hosted");
+    process.env.NODE_ENV = "test";
+
+    // Compilation error (status 6)
+    jest.spyOn(axios, "request").mockImplementation((opts) => {
+      if (opts.method === "POST") {
+        return Promise.resolve({ data: [{ token: "comp-err-1" }] });
+      }
+      return Promise.resolve({
+        data: {
+          submissions: [
+            {
+              token: "comp-err-1",
+              status: { id: 6, description: "Compilation Error" },
+              stdout: null,
+              stderr: null,
+              compile_output: Buffer.from("SyntaxError: expected ';'", "utf8").toString("base64"),
+              exit_code: 1,
+            },
+          ],
+        },
+      });
+    });
+    const compRes = await executionService.executeSingle({
+      code: "int main() { return 0 ",
+      language: "cpp",
+    });
+    expect(compRes.statusId).toBe(6);
+    expect(compRes.compileOutput).toContain("SyntaxError");
+
+    // Time Limit Exceeded / Infinite loop (status 5)
+    jest.restoreAllMocks();
+    jest.spyOn(axios, "request").mockImplementation((opts) => {
+      if (opts.method === "POST") {
+        return Promise.resolve({ data: [{ token: "tle-1" }] });
+      }
+      return Promise.resolve({
+        data: {
+          submissions: [
+            {
+              token: "tle-1",
+              status: { id: 5, description: "Time Limit Exceeded" },
+              stdout: null,
+              stderr: Buffer.from("Time limit exceeded", "utf8").toString("base64"),
+              compile_output: null,
+              exit_code: 124,
+            },
+          ],
+        },
+      });
+    });
+    const tleRes = await executionService.executeSingle({
+      code: "while True: pass",
+      language: "python",
+    });
+    expect(tleRes.statusId).toBe(5);
+    expect(tleRes.status).toBe("Time Limit Exceeded");
   });
 });

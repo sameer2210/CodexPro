@@ -1,19 +1,12 @@
+import mongoose from "mongoose";
 import authService from "../../services/auth.service.js";
 import messageService from "../../services/message.service.js";
 import { getProjectById } from "../../services/project.service.js";
 import roomManager from "../socketRooms.js";
+import { checkSocketRate, clearSocketRateBuckets } from "../socketRateLimit.js";
 
-const projectChatRates = new Map();
-
-const checkProjectChatRate = (socketId) => {
-  const now = Date.now();
-  const cutoff = now - 10_000;
-  const list = (projectChatRates.get(socketId) || []).filter((t) => t > cutoff);
-  if (list.length >= 20) return false;
-  list.push(now);
-  projectChatRates.set(socketId, list);
-  return true;
-};
+const MAX_CODE_BYTES = 200 * 1024;
+const MAX_DELTA_BYTES = 32 * 1024;
 
 export const registerProjectHandlers = (io, socket) => {
   if (!socket.user) return;
@@ -33,7 +26,7 @@ export const registerProjectHandlers = (io, socket) => {
   socket.join(teamRoom);
 
   const authorizeProject = async (projectId) => {
-    if (!projectId) return null;
+    if (!projectId || !mongoose.Types.ObjectId.isValid(projectId)) return null;
     return getProjectById(projectId, teamName);
   };
 
@@ -108,10 +101,9 @@ export const registerProjectHandlers = (io, socket) => {
         projectId,
         success: true,
       });
-    } catch (error) {
+    } catch {
       socket.emit("error", {
         message: "Failed to join project",
-        error: error.message,
       });
     }
   });
@@ -135,11 +127,11 @@ export const registerProjectHandlers = (io, socket) => {
   });
 
   socket.on("chat-message", async ({ projectId, text, clientMessageId } = {}) => {
-    if (!projectId || !text?.trim() || text.trim().length > 5000) {
+    if (!projectId || typeof text !== "string" || !text.trim() || text.trim().length > 5000) {
       socket.emit("error", { message: "Invalid message data" });
       return;
     }
-    if (!checkProjectChatRate(socket.id)) {
+    if (!(await checkSocketRate(`proj-chat:${socket.id}`, 20, 10_000))) {
       socket.emit("error", { message: "Message rate limit exceeded" });
       return;
     }
@@ -172,10 +164,9 @@ export const registerProjectHandlers = (io, socket) => {
           createdAt: message.createdAt,
         },
       });
-    } catch (error) {
+    } catch {
       socket.emit("error", {
         message: "Failed to send message",
-        error: error.message,
       });
     }
   });
@@ -204,10 +195,21 @@ export const registerProjectHandlers = (io, socket) => {
     });
   });
 
-  socket.on("code-change", ({ projectId, delta, code, cursorPos } = {}) => {
-    if (!projectId) return;
+  socket.on("code-change", async ({ projectId, delta, code, cursorPos } = {}) => {
+    if (!projectId || typeof projectId !== "string") return;
     const connection = roomManager.getConnection(socket.id);
     if (connection?.currentProjectId !== projectId) return;
+    if (typeof code === "string" && Buffer.byteLength(code, "utf8") > MAX_CODE_BYTES) {
+      socket.emit("error", { message: "Code payload exceeds maximum size" });
+      return;
+    }
+    if (delta && Buffer.byteLength(JSON.stringify(delta), "utf8") > MAX_DELTA_BYTES) {
+      socket.emit("error", { message: "Delta payload exceeds maximum size" });
+      return;
+    }
+    if (!(await checkSocketRate(`proj-code:${socket.id}`, 80, 5_000))) {
+      return;
+    }
     const projectRoom = roomManager.getProjectRoomId(teamName, projectId);
 
     socket.to(projectRoom).emit("code-change", {
@@ -220,8 +222,16 @@ export const registerProjectHandlers = (io, socket) => {
   });
 
   socket.on("get-review", async ({ projectId, code, language } = {}) => {
-    if (!projectId || !code) {
+    if (!projectId || typeof code !== "string" || !code.trim()) {
       socket.emit("error", { message: "Invalid review request" });
+      return;
+    }
+    if (Buffer.byteLength(code, "utf8") > MAX_CODE_BYTES) {
+      socket.emit("error", { message: "Code payload too large for review" });
+      return;
+    }
+    if (!(await checkSocketRate(`proj-review:${teamName}:${username}`, 5, 300_000))) {
+      socket.emit("error", { message: "AI review rate limit exceeded. Please wait." });
       return;
     }
 
@@ -254,7 +264,8 @@ export const registerProjectHandlers = (io, socket) => {
   });
 
   socket.on("disconnect", () => {
-    projectChatRates.delete(socket.id);
+    clearSocketRateBuckets(`proj-chat:${socket.id}`);
+    clearSocketRateBuckets(`proj-code:${socket.id}`);
     const connection = roomManager.getConnection(socket.id);
     roomManager.removeConnection(socket.id);
     const isStillOnline = roomManager.hasUserConnection(teamName, username);

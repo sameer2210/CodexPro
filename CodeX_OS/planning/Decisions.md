@@ -73,6 +73,13 @@
 - **Decision:** Team uses `codex_token`; Academy uses `academy_token` / `academy_user`. Axios picks token by API path prefix. 401 clears only the failing domain. `Routes.jsx` validates JWT structure/expiry (`isTokenValid`) before redirecting, and `Sidebar.jsx` resolves the active auth context (`resolveActiveAuthContext` via route ownership + `codex_active_auth_context`) so logout clears only the active session.
 - **Evidence:** `Frontend/src/api/authTokens.js`, `api/config.jsx`.
 
+### ADR-009: Preserve `infra/judge0/` and Separate Render Hosting from External Judge0 Execution
+- **Status:** Accepted
+- **Date:** 2027-01-02
+- **Context:** Audited `infra/` to determine whether to rename it (`JudgeEngine/`) and whether Judge0 (`infra/judge0/compose.yaml`) can be deployed on Render alongside Frontend and Backend.
+- **Decision:** Preserve `infra/` (`infra/judge0/`) because it is a Docker Compose infrastructure stack (`server`, `workers`, `postgres`, `redis`), not a custom Node/Go microservice. Deploy Frontend (Static Site) and Backend (Node Web Service, `0.0.0.0:$PORT`) on Render via `render.yaml`, and host Judge0 externally on a dedicated Linux VM/VPS behind HTTPS (`JUDGE0_URL=https://...`) or RapidAPI (`EXECUTION_PROVIDER=rapidapi`). Backend rejects non-loopback plaintext `http://` `JUDGE0_URL` in `NODE_ENV=production`.
+- **Evidence:** `render.yaml`, `infra/judge0/compose.yaml`, `Backend/server.js`, `Backend/src/services/execution/judge0.provider.js`, `Backend/tests/execution/executionService.test.js`.
+
 ## Decisions still open
 1. Code execution provider vs self-managed isolated workers.
 2. Collaboration protocol and persistence model evolution.

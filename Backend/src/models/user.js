@@ -181,6 +181,10 @@ userScehma.index(
     partialFilterExpression: { phoneNumber: { $type: "string" } },
   },
 );
+userScehma.index(
+  { "paymentHistory.paymentId": 1 },
+  { sparse: true },
+);
 
 userScehma.post("findOneAndDelete", async (userInfo) => {
   if (userInfo) {

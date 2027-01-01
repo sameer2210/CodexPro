@@ -16,8 +16,12 @@ export async function createProject(projectData) {
   return project;
 }
 
-export async function getAllProjects(scopeOrTeamName) {
-  const projects = await projectModel.find(normalizeScope(scopeOrTeamName));
+export async function getAllProjects(scopeOrTeamName, { limit = 100 } = {}) {
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 100));
+  const projects = await projectModel
+    .find(normalizeScope(scopeOrTeamName))
+    .sort({ updatedAt: -1 })
+    .limit(safeLimit);
   return projects;
 }
 

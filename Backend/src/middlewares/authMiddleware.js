@@ -28,6 +28,22 @@ export const verifyToken = async (req, res, next) => {
 
     const decoded = authService.verifyToken(token);
 
+    let isBlocked;
+    try {
+      isBlocked = await sessionStore.isTokenRevoked(token);
+    } catch {
+      return res.status(503).json({
+        success: false,
+        message: "Authentication service temporarily unavailable",
+      });
+    }
+    if (isBlocked) {
+      return res.status(401).json({
+        success: false,
+        message: "Session expired",
+      });
+    }
+
     const validatedMember = await authService.getValidatedTeamMember(
       decoded.teamName,
       decoded.username,
@@ -122,7 +138,9 @@ export const authenticateProjectAccess = async (req, res, next) => {
 
     let decoded;
     try {
-      decoded = jwt.verify(token, config.JWT_SECRET);
+      decoded = jwt.verify(token, config.JWT_SECRET, {
+        algorithms: ["HS256"],
+      });
     } catch {
       return res.status(401).json({
         success: false,
@@ -190,60 +208,4 @@ export const authenticateProjectAccess = async (req, res, next) => {
   }
 };
 
-// Rate limiting middleware (basic implementation)
-const requestCounts = new Map();
-const RATE_LIMIT_WINDOW = 15 * 60 * 1000; // 15 minutes
-const MAX_REQUESTS = 50; // Max requests per window
-export const rateLimiter = (req, res, next) => {
-  if (process.env.NODE_ENV === "test") {
-    return next();
-  }
-  const clientIP =
-    req.ip ||
-    req.connection.remoteAddress ||
-    req.headers["x-forwarded-for"]?.split(",")[0]?.trim();
-  const now = Date.now();
-  const windowStart = now - RATE_LIMIT_WINDOW;
-
-  if (!requestCounts.has(clientIP)) {
-    requestCounts.set(clientIP, []);
-  }
-  const requests = requestCounts.get(clientIP);
-
-  const recentRequests = requests.filter((timestamp) => timestamp > windowStart);
-  requestCounts.set(clientIP, recentRequests);
-
-  if (recentRequests.length >= MAX_REQUESTS) {
-    return res.status(429).json({
-      success: false,
-      message: "Too many requests. Please try again later.",
-      retryAfter: Math.ceil(RATE_LIMIT_WINDOW / 1000),
-    });
-  }
-
-  recentRequests.push(now);
-  next();
-};
-
-const cleanupInterval = setInterval(
-  () => {
-    const now = Date.now();
-    const windowStart = now - RATE_LIMIT_WINDOW;
-
-    for (const [clientIP, requests] of requestCounts.entries()) {
-      const recentRequests = requests.filter(
-        (timestamp) => timestamp > windowStart,
-      );
-      if (recentRequests.length === 0) {
-        requestCounts.delete(clientIP);
-      } else {
-        requestCounts.set(clientIP, recentRequests);
-      }
-    }
-  },
-  5 * 60 * 1000,
-);
-
-if (cleanupInterval && typeof cleanupInterval.unref === "function") {
-  cleanupInterval.unref();
-}
+export { rateLimiter } from "./rateLimiter.js";

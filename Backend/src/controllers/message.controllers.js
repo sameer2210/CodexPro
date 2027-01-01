@@ -1,4 +1,5 @@
 import messageService from "../services/message.service.js";
+import logger from "../utils/logger.js";
 
 export const getProjectMessages = async (req, res) => {
   try {
@@ -6,11 +7,12 @@ export const getProjectMessages = async (req, res) => {
     const { limit, before, after } = req.query;
     const { teamName } = req.user;
 
+    const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 100));
     const messages = await messageService.getProjectMessages(
       teamName,
       projectId,
       {
-        limit: limit ? parseInt(limit) : 100,
+        limit: safeLimit,
         before,
         after,
       },
@@ -22,11 +24,10 @@ export const getProjectMessages = async (req, res) => {
       count: messages.length,
     });
   } catch (error) {
-    console.error("Get messages error:", error);
+    logger.error({ err: error, requestId: req?.id }, "Get messages error");
     res.status(500).json({
       success: false,
       message: "Failed to fetch messages",
-      error: error.message,
     });
   }
 };
@@ -48,11 +49,10 @@ export const getUnreadCount = async (req, res) => {
       count,
     });
   } catch (error) {
-    console.error("Get unread count error:", error);
+    logger.error({ err: error, requestId: req?.id }, "Get unread count error");
     res.status(500).json({
       success: false,
       message: "Failed to get unread count",
-      error: error.message,
     });
   }
 };
