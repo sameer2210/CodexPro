@@ -20,6 +20,9 @@ const ACADEMY_PREFIXES = [
   "/video",
   "/study",
   "/arena",
+  "/arena/dsa",
+  "/arena/problems",
+  "/arena/discuss",
 ];
 
 export const normalizeApiPath = (url = "") => {
@@ -88,6 +91,9 @@ const ACADEMY_OWNED_ROUTES = [
   "/interview",
   "/doubt-ai",
   "/arena",
+  "/arena/dsa",
+  "/arena/problems",
+  "/arena/discuss",
   "/contests",
   "/contest/",
   "/discuss",

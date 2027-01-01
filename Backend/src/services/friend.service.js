@@ -104,6 +104,83 @@ export const searchUsersForFriend = async (userId, query) => {
     }));
 };
 
+export const discoverCommunityUsers = async (
+  userId,
+  { q = "", page = 1, limit = 12 } = {},
+) => {
+  const safePage = Math.max(1, parseInt(page, 10) || 1);
+  const safeLimit = Math.min(24, Math.max(1, parseInt(limit, 10) || 12));
+  const skip = (safePage - 1) * safeLimit;
+  const trimmedQ = String(q || "").trim();
+
+  const existing = await Friendship.find({
+    $or: [{ requesterId: userId }, { recipientId: userId }],
+  })
+    .select("requesterId recipientId status")
+    .lean();
+
+  const relationMap = new Map();
+  const blockedIds = [];
+  for (const f of existing) {
+    const isRequester = String(f.requesterId) === String(userId);
+    const otherId = isRequester ? String(f.recipientId) : String(f.requesterId);
+    relationMap.set(otherId, {
+      friendshipId: f._id,
+      status: f.status,
+      direction: isRequester ? "outgoing" : "incoming",
+    });
+    if (f.status === "blocked") blockedIds.push(otherId);
+  }
+
+  const andClauses = [
+    { $or: [{ status: "active" }, { status: { $exists: false } }] },
+  ];
+
+  if (trimmedQ.length > 0) {
+    const escaped = trimmedQ.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(escaped, "i");
+    andClauses.push({
+      $or: [{ firstName: regex }, { lastName: regex }, { username: regex }],
+    });
+  }
+
+  const filter = {
+    _id: { $ne: userId, $nin: blockedIds },
+    $and: andClauses,
+  };
+
+  const [users, total] = await Promise.all([
+    User.find(filter)
+      .select("_id firstName lastName username bio skills profileImage")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(safeLimit)
+      .lean(),
+    User.countDocuments(filter),
+  ]);
+
+  const sanitizedUsers = users.map((u) => ({
+    _id: u._id,
+    firstName: u.firstName || "",
+    lastName: u.lastName || "",
+    username: u.username || "",
+    bio: u.bio || "",
+    skills: Array.isArray(u.skills) ? u.skills : [],
+    profileImage: u.profileImage || null,
+    relation: relationMap.get(String(u._id)) || null,
+  }));
+
+  return {
+    users: sanitizedUsers,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      hasMore: skip + sanitizedUsers.length < total,
+    },
+  };
+};
+
 export const sendFriendRequest = async (requesterId, recipientId) => {
   if (!mongoose.Types.ObjectId.isValid(recipientId)) {
     throw new AppError("Valid recipient user ID is required", 400, "VALIDATION_ERROR");

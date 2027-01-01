@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Editor from "@monaco-editor/react";
 import { useParams, NavLink } from "react-router-dom";
+import BrandLogo from "../ui/BrandLogo";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchSolvedProblems } from "../../store/slices/problemSlice";
 import { toast } from "sonner";
@@ -299,7 +300,7 @@ const ProblemPage = () => {
         <div className="flex items-center space-x-4">
           <NavLink to="/" className="hover:opacity-80 transition-opacity">
             <div className="flex items-center space-x-2">
-              <img src="/logo.png" alt="CodeX" className="h-8 object-contain" />
+              <BrandLogo sizeClass="w-8 h-8" alt="CodeX" />
               <h1 className="text-xl font-bold text-white tracking-tight">
                 CodeX
               </h1>

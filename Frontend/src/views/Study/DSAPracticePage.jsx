@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+import ArenaLayout from "../../components/arena/layout/ArenaLayout";
 import StudyLayout from "../../components/study/layout/StudyLayout";
 import {
   DifficultyBadge,
@@ -23,7 +24,7 @@ import { getProblemTags, isProblemSolved } from "../../utils/problemFilters";
 import api from "../../api/config";
 import { notify } from "../../lib/notify";
 
-const DSAPracticePage = () => {
+const DSAPracticePage = ({ layoutMode = "study" }) => {
   const navigate = useNavigate();
   const {
     allProblems,
@@ -98,8 +99,10 @@ const DSAPracticePage = () => {
   const progressPct =
     stats.total > 0 ? Math.round((stats.solved / stats.total) * 100) : 0;
 
+  const LayoutWrapper = layoutMode === "arena" ? ArenaLayout : StudyLayout;
+
   return (
-    <StudyLayout>
+    <LayoutWrapper>
       <div className="max-w-[1400px] mx-auto p-4 sm:p-6 lg:p-8">
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Left Main Column */}
@@ -462,7 +465,7 @@ const DSAPracticePage = () => {
           </StudyCard>
         </div>
       </div>
-    </StudyLayout>
+    </LayoutWrapper>
   );
 };
 

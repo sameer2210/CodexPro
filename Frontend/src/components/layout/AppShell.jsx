@@ -16,6 +16,8 @@ const AppShell = ({
   subtitle,
   actions = null,
   showHeaderUtilities = true,
+  hideSidebar = false,
+  onOpenMobileSidebar = null,
   children,
   maxWidthClass = "max-w-[1200px]",
 }) => {
@@ -69,41 +71,50 @@ const AppShell = ({
 
   return (
     <div className="min-h-screen bg-[var(--cx-bg-shell)] text-[var(--cx-text-primary)] font-sans flex transition-colors duration-200">
-      {isLargeScreen ? (
-        <Sidebar
-          isCollapsed={isSidebarCollapsed}
-          onHoverExpand={() => setIsSidebarCollapsed(false)}
-          onHoverCollapse={() => setIsSidebarCollapsed(true)}
-        />
-      ) : (
-        <>
-          {isMobileSidebarOpen && (
-            <div
-              onClick={() => setIsMobileSidebarOpen(false)}
-              className="fixed inset-0 bg-black/25 backdrop-blur-xs z-40"
-              aria-hidden="true"
-            />
-          )}
+      {!hideSidebar &&
+        (isLargeScreen ? (
           <Sidebar
-            isMobile
-            isOpen={isMobileSidebarOpen}
-            onClose={() => setIsMobileSidebarOpen(false)}
+            isCollapsed={isSidebarCollapsed}
+            onHoverExpand={() => setIsSidebarCollapsed(false)}
+            onHoverCollapse={() => setIsSidebarCollapsed(true)}
           />
-        </>
-      )}
+        ) : (
+          <>
+            {isMobileSidebarOpen && (
+              <div
+                onClick={() => setIsMobileSidebarOpen(false)}
+                className="fixed inset-0 bg-black/25 backdrop-blur-xs z-40"
+                aria-hidden="true"
+              />
+            )}
+            <Sidebar
+              isMobile
+              isOpen={isMobileSidebarOpen}
+              onClose={() => setIsMobileSidebarOpen(false)}
+            />
+          </>
+        ))}
 
       {/* Floating Rounded Content Sheet matching Loopsii's app shell */}
       <div
         className={`flex-1 min-w-0 flex flex-col bg-[var(--cx-bg-canvas)] lg:my-2 lg:mr-2 lg:rounded-[16px] lg:border lg:border-[var(--cx-border-subtle)] lg:shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-[margin] duration-300 overflow-x-clip ${
-          isLargeScreen ? (isSidebarCollapsed ? "lg:ml-20" : "lg:ml-64") : ""
+          !hideSidebar && isLargeScreen
+            ? isSidebarCollapsed
+              ? "lg:ml-20"
+              : "lg:ml-64"
+            : ""
         }`}
       >
         <header className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            {!isLargeScreen && (
+            {!isLargeScreen && (!hideSidebar || onOpenMobileSidebar) && (
               <button
                 type="button"
-                onClick={() => setIsMobileSidebarOpen(true)}
+                onClick={() =>
+                  onOpenMobileSidebar
+                    ? onOpenMobileSidebar()
+                    : setIsMobileSidebarOpen(true)
+                }
                 aria-label="Open navigation menu"
                 className="w-9 h-9 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-primary)] flex items-center justify-center cursor-pointer"
               >

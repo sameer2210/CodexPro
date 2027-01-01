@@ -15,6 +15,7 @@ import { resolveActiveAuthContext, resolveIsAdmin } from "../../api/authTokens";
 import { useAuth } from "../../context/AuthContext";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { logout } from "../../store/slices/authSlice";
+import BrandLogo from "../ui/BrandLogo";
 import SidebarFooter from "./SidebarFooter";
 
 const Sidebar = ({
@@ -186,11 +187,7 @@ const Sidebar = ({
             }`}
             aria-label="Go to Main Dashboard"
           >
-            <img
-              src="/logo.png"
-              alt="CodeX logo"
-              className="w-10 h-10 rounded-full object-contain"
-            />
+            <BrandLogo sizeClass="w-10 h-10" alt="CodeX logo" />
           </motion.button>
           {isMobile ? (
             <button

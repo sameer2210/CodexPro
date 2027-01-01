@@ -49,6 +49,19 @@ export const searchUsers = async (req, res, next) => {
   }
 };
 
+export const discoverUsers = async (req, res, next) => {
+  try {
+    const data = await friendService.discoverCommunityUsers(req.result._id, {
+      q: req.query.q,
+      page: req.query.page,
+      limit: req.query.limit,
+    });
+    return res.json({ success: true, ...data });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 export const sendRequest = async (req, res, next) => {
   try {
     const friendship = await friendService.sendFriendRequest(

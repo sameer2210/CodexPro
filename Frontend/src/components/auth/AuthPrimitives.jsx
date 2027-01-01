@@ -1,6 +1,7 @@
-import { Eye, EyeOff, Terminal } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import BrandLogo from "../ui/BrandLogo";
 
 export const AuthCard = ({ children, className = "" }) => (
   <div
@@ -11,22 +12,14 @@ export const AuthCard = ({ children, className = "" }) => (
 );
 
 export const AuthHeader = ({ title, linkPrompt, linkText, linkTo }) => {
-  const [logoFailed, setLogoFailed] = useState(false);
-
   return (
     <div className="text-center space-y-2 mb-6">
       <div className="w-10 h-10 rounded-full border border-black/10 bg-[#F7F7F7] flex items-center justify-center mx-auto overflow-hidden">
-        {!logoFailed ? (
-          <img
-            src="/logo.png"
-            alt="CodeX"
-            className="w-7 h-7 object-contain"
-            onError={() => setLogoFailed(true)}
-            draggable="false"
-          />
-        ) : (
-          <Terminal className="w-4 h-4 text-black" />
-        )}
+        <BrandLogo
+          sizeClass="w-10 h-10"
+          alt="CodeX"
+          fallbackIconClass="w-4 h-4 text-black"
+        />
       </div>
       <h1 className="text-2xl sm:text-[28px] font-semibold tracking-[-0.03em] text-black">
         {title}

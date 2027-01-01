@@ -15,12 +15,14 @@ import {
   NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
+  Trophy,
   X,
 } from "lucide-react";
 import { resolveActiveAuthContext } from "../../../api/authTokens";
 import { useAuth } from "../../../context/AuthContext";
 import { useAppDispatch, useAppSelector } from "../../../store/hooks";
 import { logout } from "../../../store/slices/authSlice";
+import BrandLogo from "../../ui/BrandLogo";
 import SidebarFooter from "../../layout/SidebarFooter";
 
 const StudySidebar = ({
@@ -101,11 +103,7 @@ const StudySidebar = ({
             isCompact ? "w-11 h-11" : "w-10 h-10"
           }`}
         >
-          <img
-            src="/logo.png"
-            alt="CodeX logo"
-            className="w-10 h-10 rounded-full object-contain"
-          />
+          <BrandLogo sizeClass="w-10 h-10" alt="CodeX logo" />
         </motion.button>
 
         {onToggleCollapse && !mobileOpen && !isCompact && (
@@ -160,6 +158,20 @@ const StudySidebar = ({
           >
             <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
             {!isCompact && <span>Main Dashboard</span>}
+          </button>
+          <button
+            type="button"
+            onClick={() => go("/arena")}
+            aria-label="Open Arena Dashboard"
+            title={isCompact ? "Arena Dashboard" : undefined}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              isActive("/arena")
+                ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)] border border-[var(--cx-border-subtle)]"
+                : "text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-bg-nav-hover)]"
+            }`}
+          >
+            <Trophy className="w-4 h-4 flex-shrink-0" />
+            {!isCompact && <span>Arena Dashboard</span>}
           </button>
         </div>
 

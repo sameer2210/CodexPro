@@ -9,6 +9,7 @@ friendRouter.use(userMiddleware);
 
 friendRouter.get("/", friendController.listFriends);
 friendRouter.get("/search", friendController.searchUsers);
+friendRouter.get("/discover", friendController.discoverUsers);
 friendRouter.post("/request", rateLimiter, friendController.sendRequest);
 friendRouter.post("/:friendshipId/accept", friendController.acceptRequest);
 friendRouter.post("/:friendshipId/reject", friendController.rejectRequest);

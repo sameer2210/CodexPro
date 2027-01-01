@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../../api/config";
+import ArenaLayout from "../arena/layout/ArenaLayout";
 import CodeEditor from "../project/CodeEditor";
 import ContestTopBar from "./ContestTopBar";
 import ContestProblemPane from "./ContestProblemPane";
@@ -279,7 +280,8 @@ const ContestWorkspace = () => {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-[#1A1A1A] text-white overflow-hidden">
+    <ArenaLayout>
+      <div className="h-screen flex flex-col bg-[#1A1A1A] text-white overflow-hidden">
       <ContestTopBar
         contestName={contest?.name || "Contest Workspace"}
         problems={problems}
@@ -399,6 +401,7 @@ const ContestWorkspace = () => {
         </div>
       </div>
     </div>
+    </ArenaLayout>
   );
 };
 

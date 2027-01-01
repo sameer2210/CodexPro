@@ -225,10 +225,10 @@ describe("CodeX Study Experience Views & Components", () => {
       </MemoryRouter>,
     );
 
-    // CodeX Study text removed; Codex logo renders and navigates to /dashboard
+    // CodeX Study text removed; circular Codex logo renders and navigates to /dashboard
     expect(screen.queryByText(/CodeX Study/i)).not.toBeInTheDocument();
     const logoImg = screen.getByAltText("CodeX logo");
-    expect(logoImg).toHaveAttribute("src", "/logo.png");
+    expect(logoImg).toHaveAttribute("src", "/logo-circle.png");
 
     const studyNav = screen.getByRole("navigation", { name: /study navigation/i });
     const navButtons = studyNav.querySelectorAll("button");
@@ -239,6 +239,11 @@ describe("CodeX Study Experience Views & Components", () => {
     expect(navButtons[0]).toBe(dashboardBtns[0]);
     fireEvent.click(dashboardBtns[0]);
     expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
+
+    const arenaBtn = screen.getByRole("button", { name: /open arena dashboard/i });
+    expect(arenaBtn).toBeInTheDocument();
+    fireEvent.click(arenaBtn);
+    expect(mockNavigate).toHaveBeenCalledWith("/arena");
 
     // Hover expand / collapse
     const aside = studyNav.closest("aside");

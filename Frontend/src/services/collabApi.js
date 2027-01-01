@@ -40,6 +40,8 @@ export const collabApi = {
   listFriends: () => api.get("/friends").then((r) => r.data),
   searchUsers: (q) =>
     api.get("/friends/search", { params: { q } }).then((r) => r.data),
+  discoverUsers: (params) =>
+    api.get("/friends/discover", { params }).then((r) => r.data),
   sendFriendRequest: (recipientId) =>
     api.post("/friends/request", { recipientId }).then((r) => r.data),
   acceptFriendRequest: (friendshipId) =>

@@ -1,14 +1,13 @@
 import { motion } from "framer-motion";
-import { ArrowUpRight, Moon, Sun, Terminal } from "lucide-react";
-import { useState } from "react";
+import { ArrowUpRight, Moon, Sun } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import BrandLogo from "../ui/BrandLogo";
 import { useTheme } from "../../context/ThemeContext";
 import { MOTION_DURATION, MOTION_EASE, pillButtonMotion } from "../../lib/motion";
 
 const Navigation = () => {
   const navigate = useNavigate();
   const { isDarkMode, toggleTheme } = useTheme();
-  const [logoFailed, setLogoFailed] = useState(false);
 
   const sectionLinks = [
     { label: "Why CodeX", href: "#why-codex" },
@@ -31,17 +30,7 @@ const Navigation = () => {
           className="flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-full cursor-pointer group focus-visible:outline-2 focus-visible:outline-[var(--cx-border-strong)]"
         >
           <div className="w-7 h-7 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] flex items-center justify-center overflow-hidden">
-            {!logoFailed ? (
-              <img
-                src="/logo.png"
-                alt="CodeX"
-                className="w-5 h-5 object-contain"
-                onError={() => setLogoFailed(true)}
-                draggable="false"
-              />
-            ) : (
-              <Terminal className="w-3.5 h-3.5 text-[var(--cx-text-primary)]" />
-            )}
+            <BrandLogo sizeClass="w-7 h-7" alt="CodeX" />
           </div>
           <span className="text-sm font-bold tracking-[-0.03em] text-[var(--cx-text-primary)] uppercase">
             CodeX

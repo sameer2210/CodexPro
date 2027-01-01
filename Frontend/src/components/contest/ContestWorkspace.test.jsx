@@ -16,6 +16,10 @@ vi.mock("../../context/ThemeContext", () => ({
   useTheme: () => ({ isDarkMode: true }),
 }));
 
+vi.mock("../arena/layout/ArenaSidebar", () => ({
+  default: () => <div data-testid="arena-sidebar" />,
+}));
+
 vi.mock("../project/CodeEditor", () => ({
   default: ({ contestMode, hideActionButtons, value, onRun, onSubmit, disabled }) => (
     <div data-testid="reused-code-editor" data-contest-mode={String(contestMode)}>

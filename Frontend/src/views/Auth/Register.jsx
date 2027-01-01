@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../../api/config";
 import {
   AuthCard,
@@ -294,6 +295,16 @@ const Register = () => {
       className="w-full flex justify-center"
     >
       <AuthCard>
+        <div className="mb-3">
+          <Link
+            to="/"
+            aria-label="Back to landing page"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-black/60 hover:text-black transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Home</span>
+          </Link>
+        </div>
         <AuthHeader
           title="Welcome to CodeX"
           linkPrompt="Already have an account?"

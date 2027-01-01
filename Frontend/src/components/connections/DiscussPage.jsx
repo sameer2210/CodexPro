@@ -3,25 +3,39 @@ import { useNavigate } from "react-router-dom";
 import axiosClient from "../../utils/axiosClient";
 import { useToast } from "../../hooks/useToast";
 import { useSelector } from "react-redux";
+import {
+  getValidAcademyToken,
+  getValidTeamToken,
+} from "../../api/authTokens";
+import { useAuth } from "../../context/AuthContext";
 import { initializeSocket, getSocket } from "../../utils/socket";
 
 import Chat from "../../components/discuss/Chat";
 
 // Components
+import CommunityDiscovery from "../../components/discuss/CommunityDiscovery";
 import DiscussHeader from "../../components/discuss/DiscussHeader";
 import DiscussionCard from "../../components/discuss/DiscussionCard";
 import DiscussSidebar from "../../components/discuss/DiscussSidebar";
 import CreateDiscussionModal from "../../components/discuss/CreateDiscussionModal";
+import ArenaLayout from "../arena/layout/ArenaLayout";
 import AppShell from "../layout/AppShell";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import EmptyState from "../ui/EmptyState";
 import LoadingSpinner from "../ui/LoadingSpinner";
 
-const DiscussPage = () => {
+const DiscussPage = ({ layoutMode = "default" }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { user, isAuthenticated, token } = useSelector((state) => state.auth);
+  const { user: reduxUser, isAuthenticated: reduxIsAuth, token: reduxToken } =
+    useSelector((state) => state.auth);
+  const { user: academyUser, isAuthenticated: academyAuth } = useAuth();
+  const isAuthenticated = Boolean(
+    reduxIsAuth || academyAuth || getValidAcademyToken() || getValidTeamToken(),
+  );
+  const user = academyUser || reduxUser;
+  const token = reduxToken || getValidAcademyToken() || getValidTeamToken();
 
   // State for discussions
   const [discussions, setDiscussions] = useState([]);
@@ -344,12 +358,14 @@ const DiscussPage = () => {
     }
   };
 
-  return (
+  const renderShell = (openMobileSidebar = null) => (
     <AppShell
       eyebrow="Community"
       title="Discussions & Live Chat"
       subtitle="Share problem-solving approaches, interview experiences, and collaborate with peers."
       maxWidthClass="max-w-7xl"
+      hideSidebar={layoutMode === "arena"}
+      onOpenMobileSidebar={openMobileSidebar}
       actions={
         <Button
           variant="secondary"
@@ -457,6 +473,9 @@ const DiscussPage = () => {
               />
             </Card>
           )}
+
+          {/* Community User Discovery */}
+          <CommunityDiscovery />
         </div>
       </div>
 
@@ -468,6 +487,16 @@ const DiscussPage = () => {
       />
     </AppShell>
   );
+
+  if (layoutMode === "arena") {
+    return (
+      <ArenaLayout>
+        {({ openMobileSidebar }) => renderShell(openMobileSidebar)}
+      </ArenaLayout>
+    );
+  }
+
+  return renderShell();
 };
 
 export default DiscussPage;

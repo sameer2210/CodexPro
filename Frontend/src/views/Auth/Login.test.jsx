@@ -334,4 +334,15 @@ describe("Unified Login", () => {
     ).toBeInTheDocument();
     expect(requestMobileOtp).not.toHaveBeenCalled();
   });
+
+  it("renders a Back to Home link pointing to the landing page (/)", () => {
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    );
+
+    const backLink = screen.getByRole("link", { name: /back to landing page/i });
+    expect(backLink).toHaveAttribute("href", "/");
+  });
 });

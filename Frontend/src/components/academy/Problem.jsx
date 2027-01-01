@@ -29,6 +29,7 @@ import {
 import { fetchSolvedProblems } from "../../store/slices/problemSlice";
 import axiosClient from "../../utils/axiosClient";
 import computeDsaProgress from "../../utils/dsaProgress";
+import ArenaLayout from "../arena/layout/ArenaLayout";
 import AppShell from "../layout/AppShell";
 import Card from "../ui/Card";
 import Button from "../ui/Button";
@@ -43,7 +44,7 @@ const formatShortDate = (value) => {
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
 
-const Problem = ({ embedded = false }) => {
+const Problem = ({ embedded = false, layoutMode = "default" }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
@@ -1154,12 +1155,14 @@ const Problem = ({ embedded = false }) => {
     return content;
   }
 
-  return (
+  const renderShell = (openMobileSidebar = null) => (
     <AppShell
       eyebrow="Learning Analytics"
       title="DSA Progress"
       subtitle="Track your problem-solving mastery, topic coverage, accuracy, and explore practice problems"
       maxWidthClass="max-w-6xl"
+      hideSidebar={layoutMode === "arena"}
+      onOpenMobileSidebar={openMobileSidebar}
       actions={
         <Button
           variant="outline"
@@ -1174,6 +1177,16 @@ const Problem = ({ embedded = false }) => {
       {content}
     </AppShell>
   );
+
+  if (layoutMode === "arena") {
+    return (
+      <ArenaLayout>
+        {({ openMobileSidebar }) => renderShell(openMobileSidebar)}
+      </ArenaLayout>
+    );
+  }
+
+  return renderShell();
 };
 
 export default Problem;

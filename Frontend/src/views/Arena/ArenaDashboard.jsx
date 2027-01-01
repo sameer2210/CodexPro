@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Menu, Trophy } from "lucide-react";
-import Sidebar from "../../components/layout/Sidebar";
+import ArenaLayout from "../../components/arena/layout/ArenaLayout";
 import ArenaContestBannerStrip from "../../components/arena/ArenaContestBannerStrip";
 import ArenaTopicBar from "../../components/arena/ArenaTopicBar";
 import ArenaProblemTable from "../../components/arena/ArenaProblemTable";
@@ -170,54 +170,24 @@ const ArenaDashboard = () => {
     handleSelectProblem(random);
   };
 
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-
   const serverNow = nowTick + serverOffsetMs;
 
   return (
-    <div className="min-h-screen flex bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] transition-colors">
-      <div className="hidden lg:block fixed inset-y-0 left-0 z-40">
-        <Sidebar
-          isCollapsed={isSidebarCollapsed}
-          onHoverExpand={() => setIsSidebarCollapsed(false)}
-          onHoverCollapse={() => setIsSidebarCollapsed(true)}
-        />
-      </div>
-
-      {/* Mobile Drawer */}
-      {isMobileSidebarOpen && (
-        <div
-          onClick={() => setIsMobileSidebarOpen(false)}
-          className="fixed inset-0 bg-black/25 backdrop-blur-xs z-40 lg:hidden"
-          aria-hidden="true"
-        />
-      )}
-      <div className="lg:hidden">
-        <Sidebar
-          isMobile
-          isOpen={isMobileSidebarOpen}
-          onClose={() => setIsMobileSidebarOpen(false)}
-        />
-      </div>
-
-      <main
-        className={`flex-1 p-4 sm:p-6 lg:p-8 min-w-0 transition-[margin] duration-300 ${
-          isSidebarCollapsed ? "lg:ml-20" : "lg:ml-64"
-        }`}
-      >
-        <div className="max-w-[1440px] mx-auto space-y-6">
-          {/* Compact Arena Header */}
-          <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--cx-border-subtle)]">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setIsMobileSidebarOpen(true)}
-                aria-label="Open navigation menu"
-                className="lg:hidden w-9 h-9 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-primary)] flex items-center justify-center cursor-pointer"
-              >
-                <Menu className="w-4 h-4" />
-              </button>
+    <ArenaLayout>
+      {({ openMobileSidebar }) => (
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">
+          <div className="max-w-[1440px] mx-auto space-y-6">
+            {/* Compact Arena Header */}
+            <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--cx-border-subtle)]">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={openMobileSidebar}
+                  aria-label="Open navigation menu"
+                  className="lg:hidden w-9 h-9 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-primary)] flex items-center justify-center cursor-pointer"
+                >
+                  <Menu className="w-4 h-4" />
+                </button>
               <div className="w-9 h-9 rounded-full bg-[var(--cx-accent-amber)] text-black flex items-center justify-center">
                 <Trophy className="w-4 h-4" />
               </div>
@@ -310,8 +280,9 @@ const ArenaDashboard = () => {
             </div>
           </div>
         </div>
-      </main>
-    </div>
+        </main>
+      )}
+    </ArenaLayout>
   );
 };
 

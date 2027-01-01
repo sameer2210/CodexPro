@@ -253,6 +253,18 @@ const Routes = () => {
 
             {/* Arena & Contest Workspace */}
             <Route path="/arena" element={<ArenaDashboard />} />
+            <Route
+              path="/arena/dsa"
+              element={<DSAPracticePage layoutMode="arena" />}
+            />
+            <Route
+              path="/arena/problems"
+              element={<Problem layoutMode="arena" />}
+            />
+            <Route
+              path="/arena/discuss"
+              element={<DiscussPage layoutMode="arena" />}
+            />
             <Route path="/contests" element={<ArenaDashboard />} />
             <Route path="/contest/:contestId" element={<ContestWorkspace />} />
             <Route
