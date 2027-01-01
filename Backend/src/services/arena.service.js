@@ -10,6 +10,7 @@ import TeamArenaAssignmentStatus from "../models/teamArenaAssignmentStatus.model
 import User from "../models/user.js";
 import { publicProblemSelect, toPublicProblem } from "./problemSerializer.js";
 import { generateArenaRecommendationsWithAI } from "./aiRecommendation.service.js";
+import logger from "../utils/logger.js";
 
 export const ARENA_TIMEZONE = "Asia/Kolkata";
 
@@ -30,16 +31,24 @@ const validateObjectId = (id, label = "ID") => {
 
 export const getDailyProblem = async (userId, now = new Date()) => {
   const dateKey = getKolkataDateKey(now);
+  const yesterdayKey = getKolkataDateKey(new Date(now.getTime() - 86400000));
 
   let daily = await ArenaDailyProblem.findOne({ dateKey }).lean();
+  let problemDoc = daily?.problemId
+    ? await Problem.findById(daily.problemId).select(publicProblemSelect).lean()
+    : null;
 
-  if (!daily) {
+  if (!daily || !problemDoc) {
     const problems = await Problem.find({})
       .select("_id")
       .sort({ _id: 1 })
       .lean();
 
     if (problems.length === 0) {
+      logger.warn(
+        { dateKey, timezone: ARENA_TIMEZONE },
+        "No eligible DSA problems available for Problem of the Day; run npm run seed:dsa",
+      );
       return {
         dateKey,
         timezone: ARENA_TIMEZONE,
@@ -48,34 +57,60 @@ export const getDailyProblem = async (userId, now = new Date()) => {
       };
     }
 
+    const yesterdayDaily = await ArenaDailyProblem.findOne({
+      dateKey: yesterdayKey,
+    })
+      .select("problemId")
+      .lean();
+
+    const candidates =
+      problems.length > 1 && yesterdayDaily?.problemId
+        ? problems.filter(
+            (p) => String(p._id) !== String(yesterdayDaily.problemId),
+          )
+        : problems;
+
+    const pool = candidates.length > 0 ? candidates : problems;
     // Deterministic index from dateKey so concurrent nodes pick the same problem
     const numericSeed = Number(dateKey.replace(/-/g, "")) || 0;
-    const chosen = problems[numericSeed % problems.length];
+    const chosen = pool[numericSeed % pool.length];
 
-    try {
-      daily = await ArenaDailyProblem.findOneAndUpdate(
-        { dateKey },
-        {
-          $setOnInsert: {
-            dateKey,
-            problemId: chosen._id,
-            timezonePolicy: ARENA_TIMEZONE,
+    if (!daily) {
+      try {
+        daily = await ArenaDailyProblem.findOneAndUpdate(
+          { dateKey },
+          {
+            $setOnInsert: {
+              dateKey,
+              problemId: chosen._id,
+              timezonePolicy: ARENA_TIMEZONE,
+            },
           },
-        },
-        { upsert: true, new: true },
+          { upsert: true, new: true },
+        ).lean();
+      } catch (err) {
+        if (err?.code === 11000) {
+          daily = await ArenaDailyProblem.findOne({ dateKey }).lean();
+        } else {
+          throw err;
+        }
+      }
+    } else if (!problemDoc) {
+      // Repair orphaned assignment if the previously assigned problem was deleted
+      daily = await ArenaDailyProblem.findOneAndUpdate(
+        { dateKey, problemId: daily.problemId },
+        { $set: { problemId: chosen._id } },
+        { new: true },
       ).lean();
-    } catch (err) {
-      if (err?.code === 11000) {
+      if (!daily) {
         daily = await ArenaDailyProblem.findOne({ dateKey }).lean();
-      } else {
-        throw err;
       }
     }
-  }
 
-  const problemDoc = await Problem.findById(daily.problemId)
-    .select(publicProblemSelect)
-    .lean();
+    problemDoc = daily?.problemId
+      ? await Problem.findById(daily.problemId).select(publicProblemSelect).lean()
+      : null;
+  }
 
   if (!problemDoc) {
     return {

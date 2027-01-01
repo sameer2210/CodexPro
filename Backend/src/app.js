@@ -32,6 +32,7 @@ import arenaRouter from "./routes/arena.routes.js";
 import collabRouter from "./routes/collab.routes.js";
 import friendRouter from "./routes/friend.routes.js";
 import chatRouter from "./routes/chat.routes.js";
+import notificationRouter from "./routes/notification.routes.js";
 import redisWrapper from "./config/redis.js";
 import errorHandler from "./common/middleware/errorHandler.js";
 
@@ -161,6 +162,7 @@ app.use("/api/arena", arenaRouter);
 app.use("/api/collab", collabRouter);
 app.use("/api/friends", friendRouter);
 app.use("/api/chat", chatRouter);
+app.use("/api/notifications", notificationRouter);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });

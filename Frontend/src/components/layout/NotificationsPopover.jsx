@@ -7,15 +7,34 @@ import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { MOTION_DURATION, MOTION_EASE } from "../../lib/motion";
 
+const formatRelativeTime = (value) => {
+  if (!value) return "";
+  const ts = new Date(value).getTime();
+  if (Number.isNaN(ts)) return "";
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  return `${diffDay}d ago`;
+};
+
 const NotificationsPopover = ({
   popoverRef,
   coords,
   notifications = [],
+  loading = false,
+  error = null,
+  onRetry,
   onMarkAllRead,
   onMarkOneRead,
+  onRespond,
   onOpenFullScreen,
 }) => {
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const [busyId, setBusyId] = useState(null);
   const headingActionRef = useRef(null);
 
   useEffect(() => {
@@ -112,8 +131,30 @@ const NotificationsPopover = ({
       </div>
 
       {/* Body */}
-      <div className="max-h-72 overflow-y-auto p-2">
-        {notifications.length === 0 ? (
+      <div className="max-h-80 overflow-y-auto p-2">
+        {loading ? (
+          <div className="space-y-2 p-2">
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="h-12 rounded-[10px] bg-[var(--cx-bg-muted)] animate-pulse"
+              />
+            ))}
+          </div>
+        ) : error ? (
+          <div className="py-8 px-4 text-center space-y-2">
+            <p className="text-xs text-[var(--cx-status-error)]">{error}</p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="px-3 py-1 rounded-full border border-[var(--cx-border-default)] text-xs font-medium text-[var(--cx-text-primary)] cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        ) : notifications.length === 0 ? (
           <div className="py-10 px-4 text-center flex flex-col items-center justify-center gap-2">
             <div className="w-10 h-10 rounded-full bg-[var(--cx-bg-muted)] text-[var(--cx-text-secondary)] flex items-center justify-center">
               <BellIcon className="w-5 h-5" />
@@ -127,46 +168,93 @@ const NotificationsPopover = ({
           </div>
         ) : (
           <ul className="space-y-1">
-            {notifications.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onMarkOneRead?.(item.id);
-                    if (item.route) {
-                      onOpenFullScreen(item.route);
-                    }
-                  }}
-                  className={`w-full text-left px-3 py-2.5 rounded-[10px] transition-colors cursor-pointer flex items-start gap-2.5 ${
+            {notifications.slice(0, 10).map((item) => {
+              const itemId = item._id || item.id;
+              const isActionable =
+                item.actionStatus === "pending" &&
+                (item.entityType === "friendship" ||
+                  item.entityType === "collab_invitation");
+              const relativeTime =
+                item.time || formatRelativeTime(item.createdAt);
+              const desc = item.message || item.description;
+
+              return (
+                <li
+                  key={itemId}
+                  className={`rounded-[10px] transition-colors ${
                     item.read
                       ? "hover:bg-[var(--cx-bg-nav-hover)] text-[var(--cx-text-secondary)]"
                       : "bg-[var(--cx-bg-elevated)] hover:bg-[var(--cx-bg-nav-hover)] text-[var(--cx-text-primary)]"
                   }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
-                      item.read
-                        ? "bg-transparent border border-[var(--cx-border-default)]"
-                        : "bg-[var(--cx-accent-coral)]"
-                    }`}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium truncate">{item.title}</p>
-                    {item.description && (
-                      <p className="text-[11px] text-[var(--cx-text-muted)] line-clamp-2 mt-0.5">
-                        {item.description}
-                      </p>
-                    )}
-                    {item.time && (
-                      <span className="text-[10px] font-mono text-[var(--cx-text-muted)] mt-1 block">
-                        {item.time}
-                      </span>
-                    )}
-                  </div>
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!item.read) onMarkOneRead?.(itemId);
+                      if (item.route) {
+                        onOpenFullScreen(item.route);
+                      }
+                    }}
+                    className="w-full text-left px-3 py-2.5 flex items-start gap-2.5 cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                        item.read
+                          ? "bg-transparent border border-[var(--cx-border-default)]"
+                          : "bg-[var(--cx-accent-coral)]"
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-medium truncate">
+                          {item.title}
+                        </p>
+                        {relativeTime && (
+                          <span className="text-[10px] font-mono text-[var(--cx-text-muted)] shrink-0">
+                            {relativeTime}
+                          </span>
+                        )}
+                      </div>
+                      {desc && (
+                        <p className="text-[11px] text-[var(--cx-text-muted)] line-clamp-2 mt-0.5">
+                          {desc}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+
+                  {isActionable && onRespond && (
+                    <div className="px-3 pb-2.5 pl-7 flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busyId === itemId}
+                        onClick={async () => {
+                          setBusyId(itemId);
+                          await onRespond(item, true);
+                          setBusyId(null);
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] text-[11px] font-medium disabled:opacity-50 cursor-pointer"
+                      >
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === itemId}
+                        onClick={async () => {
+                          setBusyId(itemId);
+                          await onRespond(item, false);
+                          setBusyId(null);
+                        }}
+                        className="px-2.5 py-1 rounded-full border border-[var(--cx-border-default)] text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] text-[11px] disabled:opacity-50 cursor-pointer"
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

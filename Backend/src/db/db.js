@@ -2,22 +2,27 @@ import mongoose from "mongoose";
 import config from "../config/config.js";
 import logger from "../utils/logger.js";
 
-const connectToDb = async () => {
+const connectToDb = async ({ throwOnError = false } = {}) => {
   try {
     if (process.env.SKIP_MONGODB === "true") {
       logger.info(
         "Skipping MongoDB connection as per SKIP_MONGODB configuration",
       );
-      return;
+      return false;
     }
     const mongoURI = config.MONGODB_URI;
     await mongoose.connect(mongoURI);
     logger.info("MongoDB connected successfully");
+    return true;
   } catch (error) {
     logger.warn(
       { err: error },
       "MongoDB Connection Warning (server continuing without MongoDB)",
     );
+    if (throwOnError) {
+      throw error;
+    }
+    return false;
   }
 };
 

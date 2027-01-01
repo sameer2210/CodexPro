@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
 import Routes from "./routes/Routes";
 import EmailVerificationPopup from "./components/auth/EmailVerificationPopup";
+import { NotificationProvider } from "./context/NotificationContext";
 import { useTheme } from "./context/ThemeContext";
 import { useAppDispatch, useAppSelector } from "./store/hooks";
 import { getUserProfile } from "./utils/apis/userApi";
@@ -131,30 +132,32 @@ const App = () => {
 
   return (
     <MotionConfig reducedMotion="user">
-      <ErrorBoundary>
-      <Routes />
-      {showEmailVerificationPopup && (
-        <EmailVerificationPopup user={academyUser} />
-      )}
-      <Toaster
-        position="top-right"
-        theme={isDarkMode ? "dark" : "light"}
-        richColors
-        duration={4500}
-        closeButton
-        expand={false}
-        visibleToasts={3}
-        gap={10}
-        offset={16}
-        toastOptions={{
-          style: toastStyle,
-          className: toastClassName,
-          descriptionClassName: isDarkMode
-            ? "text-[12px] text-white/60"
-            : "text-[12px] text-black/60",
-        }}
-      />
-    </ErrorBoundary>
+      <NotificationProvider>
+        <ErrorBoundary>
+          <Routes />
+          {showEmailVerificationPopup && (
+            <EmailVerificationPopup user={academyUser} />
+          )}
+          <Toaster
+            position="top-right"
+            theme={isDarkMode ? "dark" : "light"}
+            richColors
+            duration={4500}
+            closeButton
+            expand={false}
+            visibleToasts={3}
+            gap={10}
+            offset={16}
+            toastOptions={{
+              style: toastStyle,
+              className: toastClassName,
+              descriptionClassName: isDarkMode
+                ? "text-[12px] text-white/60"
+                : "text-[12px] text-black/60",
+            }}
+          />
+        </ErrorBoundary>
+      </NotificationProvider>
     </MotionConfig>
   );
 };

@@ -171,6 +171,7 @@ const MainDashboard = () => {
       eyebrow={workspaceEyebrow}
       title={`Welcome back, ${displayName}`}
       subtitle="Manage your collaborative rooms, projects, invitations, and learning tracks."
+      showHeaderUtilities={false}
       actions={
         <>
           {hasTeamSession && user?.teamName && isTeamAdmin && (
@@ -206,7 +207,7 @@ const MainDashboard = () => {
             onClick={() => navigate("/create-project")}
           >
             <CodeBracketSquareIcon className="w-3.5 h-3.5 mr-1.5" />
-            New Project
+            New Collaboration Space
           </Button>
         </>
       }
@@ -464,7 +465,7 @@ const MainDashboard = () => {
               onClick={() => navigate("/create-project")}
               className="text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] underline underline-offset-4 cursor-pointer"
             >
-              Create Project →
+              Create Collaboration Space →
             </button>
           </div>
           {projects.length === 0 ? (

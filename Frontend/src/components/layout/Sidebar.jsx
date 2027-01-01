@@ -281,8 +281,16 @@ const Sidebar = ({
           openMenu={openMenu}
           setOpenMenu={setOpenMenu}
           notifications={notifications}
-          onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-          onMarkNotificationRead={handleMarkNotificationRead}
+          onMarkAllNotificationsRead={
+            initialNotifications.length > 0
+              ? handleMarkAllNotificationsRead
+              : undefined
+          }
+          onMarkNotificationRead={
+            initialNotifications.length > 0
+              ? handleMarkNotificationRead
+              : undefined
+          }
         />
       </div>
     </motion.aside>

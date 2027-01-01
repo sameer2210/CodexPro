@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 import { AppError } from "../common/errors/AppError.js";
 import Friendship from "../models/friendship.model.js";
 import User from "../models/user.js";
+import {
+  createNotificationSafe,
+  updateNotificationActionStatus,
+} from "./notification.service.js";
 
 const buildPairKey = (a, b) => [String(a), String(b)].sort().join("_");
 
@@ -118,6 +122,7 @@ export const sendFriendRequest = async (requesterId, recipientId) => {
   const pairKey = buildPairKey(requesterId, recipientId);
   const existing = await Friendship.findOne({ pairKey });
 
+  let savedDoc;
   if (existing) {
     if (existing.status === "blocked") {
       throw new AppError("Unable to send friend request", 403, "USER_BLOCKED");
@@ -134,23 +139,50 @@ export const sendFriendRequest = async (requesterId, recipientId) => {
     existing.status = "pending";
     existing.blockedBy = null;
     await existing.save();
-    return existing.toObject();
+    savedDoc = existing.toObject();
+  } else {
+    try {
+      const created = await Friendship.create({
+        requesterId,
+        recipientId,
+        pairKey,
+        status: "pending",
+      });
+      savedDoc = created.toObject();
+    } catch (err) {
+      if (err?.code === 11000) {
+        throw new AppError("Friend request already exists", 409, "DUPLICATE_REQUEST");
+      }
+      throw err;
+    }
   }
 
-  try {
-    const created = await Friendship.create({
-      requesterId,
-      recipientId,
-      pairKey,
-      status: "pending",
-    });
-    return created.toObject();
-  } catch (err) {
-    if (err?.code === 11000) {
-      throw new AppError("Friend request already exists", 409, "DUPLICATE_REQUEST");
-    }
-    throw err;
-  }
+  const requesterUser = await User.findById(requesterId)
+    .select("firstName lastName emailId")
+    .lean();
+  const requesterName =
+    [requesterUser?.firstName, requesterUser?.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim() ||
+    requesterUser?.emailId ||
+    "Someone";
+
+  await createNotificationSafe({
+    recipientActorKey: `user:${recipientId}`,
+    actorKey: `user:${requesterId}`,
+    actorName: requesterName,
+    type: "friend_request",
+    title: "New Friend Request",
+    message: `${requesterName} sent you a friend request.`,
+    entityType: "friendship",
+    entityId: String(savedDoc._id),
+    route: "/collab",
+    actionStatus: "pending",
+    idempotencyKey: `friend_req:${savedDoc._id}:${new Date(savedDoc.updatedAt || Date.now()).getTime()}`,
+  });
+
+  return savedDoc;
 };
 
 export const respondToFriendRequest = async (userId, friendshipId, action) => {
@@ -191,6 +223,45 @@ export const respondToFriendRequest = async (userId, friendshipId, action) => {
 
   doc.status = action === "accept" ? "accepted" : "rejected";
   await doc.save();
+
+  await updateNotificationActionStatus({
+    recipientActorKey: `user:${userId}`,
+    entityType: "friendship",
+    entityId: String(doc._id),
+    actionStatus: doc.status,
+  });
+
+  const responder = await User.findById(userId)
+    .select("firstName lastName emailId")
+    .lean();
+  const responderName =
+    [responder?.firstName, responder?.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim() ||
+    responder?.emailId ||
+    "Your peer";
+
+  await createNotificationSafe({
+    recipientActorKey: `user:${doc.requesterId}`,
+    actorKey: `user:${userId}`,
+    actorName: responderName,
+    type: "friend_response",
+    title:
+      action === "accept"
+        ? "Friend Request Accepted"
+        : "Friend Request Declined",
+    message:
+      action === "accept"
+        ? `${responderName} accepted your friend request.`
+        : `${responderName} declined your friend request.`,
+    entityType: "friendship",
+    entityId: String(doc._id),
+    route: "/collab",
+    actionStatus: doc.status,
+    idempotencyKey: `friend_resp:${doc._id}:${doc.status}:${new Date(doc.updatedAt || Date.now()).getTime()}`,
+  });
+
   return doc.toObject();
 };
 

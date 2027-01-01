@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { resolveActiveAuthContext, resolveIsAdmin } from "../../api/authTokens";
 import { useAuth } from "../../context/AuthContext";
+import { useNotifications } from "../../context/NotificationContext";
 import { useTheme } from "../../context/ThemeContext";
 import { notify } from "../../lib/notify";
 import { useAppSelector } from "../../store/hooks";
@@ -33,6 +34,28 @@ const SidebarFooter = ({
     user: academyUser,
     isAuthenticated: academyAuthenticated,
   } = useAuth();
+
+  const {
+    notifications: ctxNotifications,
+    unreadCount: ctxUnreadCount,
+    loading: ctxLoading,
+    error: ctxError,
+    refresh: ctxRefresh,
+    markAllAsRead: ctxMarkAllAsRead,
+    markAsRead: ctxMarkAsRead,
+    respondToNotification,
+  } = useNotifications();
+
+  const hasLocalNotificationsOverride =
+    Array.isArray(notifications) && notifications.length > 0;
+  const effectiveNotifications = hasLocalNotificationsOverride
+    ? notifications
+    : ctxNotifications;
+  const unreadNotificationsCount = hasLocalNotificationsOverride
+    ? effectiveNotifications.filter((n) => !n.read).length
+    : ctxUnreadCount;
+  const handleMarkAll = onMarkAllNotificationsRead || ctxMarkAllAsRead;
+  const handleMarkOne = onMarkNotificationRead || ctxMarkAsRead;
 
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [hasUnreadWhatsNew, setHasUnreadWhatsNew] = useState(() => {
@@ -87,7 +110,7 @@ const SidebarFooter = ({
     };
   }, [activeContext, teamUser, academyUser]);
 
-  const unreadNotificationsCount = notifications.filter((n) => !n.read).length;
+  const unreadNotificationsCountComputed = unreadNotificationsCount;
 
   const returnFocusOnEscape = useCallback((closedMenu) => {
     if (closedMenu === "profile") {
@@ -184,9 +207,13 @@ const SidebarFooter = ({
           key="notifications-popover"
           popoverRef={popoverRef}
           coords={popoverCoords}
-          notifications={notifications}
-          onMarkAllRead={onMarkAllNotificationsRead}
-          onMarkOneRead={onMarkNotificationRead}
+          notifications={effectiveNotifications}
+          loading={!hasLocalNotificationsOverride && ctxLoading}
+          error={!hasLocalNotificationsOverride ? ctxError : null}
+          onRetry={ctxRefresh}
+          onMarkAllRead={handleMarkAll}
+          onMarkOneRead={handleMarkOne}
+          onRespond={respondToNotification}
           onOpenFullScreen={openFullScreen}
         />
       )}
@@ -264,9 +291,9 @@ const SidebarFooter = ({
             }`}
           >
             <BellIcon className="w-5 h-5" />
-            {unreadNotificationsCount > 0 && (
+            {unreadNotificationsCountComputed > 0 && (
               <span
-                aria-label={`${unreadNotificationsCount} unread notifications`}
+                aria-label={`${unreadNotificationsCountComputed} unread notifications`}
                 className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--cx-accent-coral)]"
               />
             )}

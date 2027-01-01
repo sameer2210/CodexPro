@@ -185,6 +185,10 @@ describe("Three Dashboard Architecture Views", () => {
     expect(screen.getByText("Friends & Connections")).toBeInTheDocument();
     expect(screen.getByText("Pending Invitations")).toBeInTheDocument();
 
+    // Main Dashboard top-right Notification & Theme icons are removed
+    expect(screen.queryByRole("button", { name: /^Notifications$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Switch to (light|dark) mode/i })).not.toBeInTheDocument();
+
     // Study and Arena are in their own dedicated 2-column section without Meetings
     const studyArenaSection = screen.getByRole("region", {
       name: /Study and Arena Workspaces/i,

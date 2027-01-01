@@ -15,6 +15,7 @@ const AppShell = ({
   eyebrow,
   subtitle,
   actions = null,
+  showHeaderUtilities = true,
   children,
   maxWidthClass = "max-w-[1200px]",
 }) => {
@@ -118,26 +119,30 @@ const AppShell = ({
 
           <div className="flex items-center gap-2">
             {actions}
-            <button
-              type="button"
-              onClick={() => navigate("/notifications")}
-              aria-label="Notifications"
-              className="w-9 h-9 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:border-[var(--cx-border-default)] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <Bell className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
-              className="w-9 h-9 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:border-[var(--cx-border-default)] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              {isDarkMode ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
-            </button>
+            {showHeaderUtilities && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigate("/notifications")}
+                  aria-label="Notifications"
+                  className="w-9 h-9 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:border-[var(--cx-border-default)] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+                  className="w-9 h-9 rounded-full border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:border-[var(--cx-border-default)] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  {isDarkMode ? (
+                    <Sun className="w-4 h-4" />
+                  ) : (
+                    <Moon className="w-4 h-4" />
+                  )}
+                </button>
+              </>
+            )}
           </div>
         </header>
 

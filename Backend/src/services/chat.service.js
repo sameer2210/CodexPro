@@ -4,6 +4,7 @@ import ChatConversation from "../models/chatConversation.model.js";
 import ChatMessage from "../models/chatMessage.model.js";
 import Team from "../models/team.model.js";
 import User from "../models/user.js";
+import { createNotificationSafe } from "./notification.service.js";
 import Friendship from "../models/friendship.model.js";
 import { areAcceptedFriends } from "./friend.service.js";
 import { isActorOnline } from "../socket/socketAuth.middleware.js";
@@ -678,8 +679,9 @@ export const sendMessage = async (
     }
   }
 
+  let result;
   try {
-    return await runWithOptionalTransaction(async (session) => {
+    result = await runWithOptionalTransaction(async (session) => {
       const conv = await ChatConversation.findOneAndUpdate(
         {
           _id: conversationId,
@@ -759,7 +761,7 @@ export const sendMessage = async (
         session ? { session } : undefined,
       );
 
-      return { message: createdDoc, duplicate: false };
+      return { message: createdDoc, duplicate: false, conv };
     });
   } catch (err) {
     if (err?.code === 11000 && safeClientId) {
@@ -772,6 +774,35 @@ export const sendMessage = async (
     }
     throw err;
   }
+
+  if (result && !result.duplicate && result.conv) {
+    const recipients = (result.conv.participants || []).filter(
+      (p) => p.status === "active" && p.actorKey !== actor.actorKey,
+    );
+    const title =
+      result.conv.type === "group" && result.conv.name
+        ? `${actor.displayName} in ${result.conv.name}`
+        : `New message from ${actor.displayName}`;
+
+    await Promise.all(
+      recipients.map((p) =>
+        createNotificationSafe({
+          recipientActorKey: p.actorKey,
+          actorKey: actor.actorKey,
+          actorName: actor.displayName,
+          type: "chat_message",
+          title,
+          message: trimmed.slice(0, 140),
+          entityType: "conversation",
+          entityId: String(conversationId),
+          route: "/chat",
+          idempotencyKey: `chat_msg:${result.message._id}:${p.actorKey}`,
+        }),
+      ),
+    );
+  }
+
+  return { message: result.message, duplicate: result.duplicate };
 };
 
 export const updateReceipt = async (conversationId, actor, kind, requestedSeq) => {

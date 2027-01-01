@@ -9,11 +9,10 @@ import { setIO } from "./src/config/socket.js";
 import redisWrapper from "./src/config/redis.js";
 import { assertSmsOtpProductionConfig } from "./src/config/smsOtpConfig.js";
 import { autoFinalizeContestRankings } from "./src/controllers/leaderboardController.js";
+import { initializePlatformProblems } from "./src/services/problemInitialization.service.js";
 import { initSocketServer, roomManager } from "./src/socket/index.js";
 
 assertSmsOtpProductionConfig();
-
-connectToDb();
 
 const server = http.createServer(app);
 const io = initSocketServer(server, {
@@ -113,8 +112,28 @@ process.on("SIGTERM", () => {
   gracefulShutdown({ signal: "SIGTERM", exitCode: 0 });
 });
 
-server.listen(config.PORT, () => {
-  logger.info({ port: config.PORT }, "Server running");
-});
+export const startServer = async () => {
+  try {
+    const dbConnected = await connectToDb({ throwOnError: true });
+    if (dbConnected) {
+      await initializePlatformProblems();
+    }
+
+    await new Promise((resolve) => {
+      server.listen(config.PORT, () => {
+        logger.info({ port: config.PORT }, "Server running");
+        resolve();
+      });
+    });
+  } catch (err) {
+    await gracefulShutdown({
+      signal: "startupFailure",
+      exitCode: 1,
+      fatalError: err instanceof Error ? err : new Error(String(err)),
+    });
+  }
+};
+
+startServer();
 
 export { io, roomManager, server };

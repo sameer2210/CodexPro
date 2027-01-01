@@ -171,6 +171,8 @@ const ProblemSchema = new Schema(
   { timestamps: true },
 );
 
+ProblemSchema.index({ title: 1 });
+
 const Problem =
   mongoose.models.problem || mongoose.model("problem", ProblemSchema);
 export default Problem;

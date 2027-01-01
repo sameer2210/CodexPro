@@ -20,6 +20,9 @@ export const registerAuthenticatedSocket = (socket) => {
     actorSockets.set(actor.actorKey, new Set());
   }
   actorSockets.get(actor.actorKey).add(socket.id);
+  if (typeof socket.join === "function") {
+    socket.join(`actor:${actor.actorKey}`);
+  }
 
   if (tokenHash) {
     if (!tokenSockets.has(tokenHash)) {

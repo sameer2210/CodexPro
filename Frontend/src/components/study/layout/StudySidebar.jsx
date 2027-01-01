@@ -15,9 +15,13 @@ import {
   NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
-  Sparkles,
   X,
 } from "lucide-react";
+import { resolveActiveAuthContext } from "../../../api/authTokens";
+import { useAuth } from "../../../context/AuthContext";
+import { useAppDispatch, useAppSelector } from "../../../store/hooks";
+import { logout } from "../../../store/slices/authSlice";
+import SidebarFooter from "../../layout/SidebarFooter";
 
 const StudySidebar = ({
   collapsed = false,
@@ -27,11 +31,16 @@ const StudySidebar = ({
   mobileOpen = false,
   onCloseMobile,
   onOpenNoteSpace,
-  userProfile = { name: "Learner", initials: "L", tier: "Free" },
+  userProfile: _userProfile = { name: "Learner", initials: "L", tier: "Free" },
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const reduxIsAuth = useAppSelector((state) => state.auth.isAuthenticated);
+  const { logout: logoutAcademy, isAuthenticated: academyAuthenticated } =
+    useAuth();
   const [practiceOpen, setPracticeOpen] = useState(true);
+  const [openMenu, setOpenMenu] = useState(null);
   const expandedWidth = 256;
   const collapsedWidth = 80;
 
@@ -45,6 +54,20 @@ const StudySidebar = ({
     onCloseMobile?.();
   };
 
+  const handleLogout = async (redirectTo = "/") => {
+    const activeContext = resolveActiveAuthContext(location.pathname, {
+      teamAuthenticated: reduxIsAuth,
+      academyAuthenticated,
+    });
+    if (activeContext === "team") {
+      dispatch(logout());
+    } else if (activeContext === "academy") {
+      await logoutAcademy();
+    }
+    navigate(redirectTo, { replace: true });
+    onCloseMobile?.();
+  };
+
   const handleHoverExpand = () => {
     if (!mobileOpen && onHoverExpand) {
       onHoverExpand();
@@ -52,7 +75,7 @@ const StudySidebar = ({
   };
 
   const handleHoverCollapse = () => {
-    if (!mobileOpen && onHoverCollapse) {
+    if (!mobileOpen && !openMenu && onHoverCollapse) {
       onHoverCollapse();
     }
   };
@@ -297,34 +320,16 @@ const StudySidebar = ({
         </div>
       </nav>
 
-      {/* Sticky Profile Footer */}
-      <div className="p-3 border-t border-[var(--cx-border-subtle)] flex items-center justify-between gap-2 flex-shrink-0 bg-[var(--cx-bg-canvas)]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-[var(--cx-bg-nav-active)] border border-[var(--cx-border-subtle)] flex items-center justify-center text-xs font-semibold text-[var(--cx-text-primary)] flex-shrink-0">
-            {userProfile.initials}
-          </div>
-          {!isCompact && (
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-[var(--cx-text-primary)] truncate">
-                {userProfile.name}
-              </div>
-              <div className="text-[11px] text-[var(--cx-text-muted)]">
-                {userProfile.tier}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {!isCompact && userProfile.tier !== "Plus" && (
-          <button
-            type="button"
-            onClick={() => go("/premium")}
-            className="px-2.5 py-1 rounded-full bg-[#EAB308]/12 border border-[#EAB308]/35 text-[#EAB308] text-[11px] font-semibold flex items-center gap-1 hover:bg-[#EAB308]/20 cursor-pointer flex-shrink-0"
-          >
-            <Sparkles className="w-3 h-3" />
-            <span>Upgrade</span>
-          </button>
-        )}
+      {/* Shared Anchored Profile & Notifications Footer */}
+      <div className="px-3 pb-3">
+        <SidebarFooter
+          isCollapsedView={isCompact}
+          isMobile={mobileOpen}
+          onCloseMobile={onCloseMobile}
+          onLogout={handleLogout}
+          openMenu={openMenu}
+          setOpenMenu={setOpenMenu}
+        />
       </div>
     </div>
   );

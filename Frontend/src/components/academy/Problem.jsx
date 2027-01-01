@@ -89,6 +89,36 @@ const Problem = ({ embedded = false }) => {
   const [allProblems, setAllProblems] = useState([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const [potd, setPotd] = useState(null);
+  const [potdLoading, setPotdLoading] = useState(!embedded);
+  const [potdError, setPotdError] = useState(null);
+
+  useEffect(() => {
+    if (embedded) return undefined;
+    let cancelled = false;
+    setPotdLoading(true);
+    setPotdError(null);
+    axiosClient
+      .get("/arena/daily")
+      .then((res) => {
+        if (!cancelled) {
+          setPotd(res?.data?.problem || null);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPotdError(
+            err?.response?.data?.message || "Unable to load Problem of the Day",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPotdLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [embedded]);
 
   // Get unique tags from problems
   const uniqueTags = React.useMemo(() => {
@@ -509,6 +539,67 @@ const Problem = ({ embedded = false }) => {
                   </div>
                 </div>
               </div>
+              )}
+
+              {/* Problem of the Day Banner */}
+              {!embedded && (
+                <section
+                  aria-label="Problem of the Day"
+                  className="mb-8 rounded-[18px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] p-5 shadow-[var(--cx-shadow-card)]"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Flame className="w-4 h-4 text-[var(--cx-accent-coral)] shrink-0" />
+                        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--cx-text-muted)]">
+                          Problem of the Day
+                        </span>
+                      </div>
+                      {potdLoading ? (
+                        <div className="h-6 w-52 rounded-[8px] bg-[var(--cx-bg-muted)] animate-pulse" />
+                      ) : potdError ? (
+                        <p className="text-xs text-[var(--cx-status-error)]">
+                          {potdError}
+                        </p>
+                      ) : potd ? (
+                        <>
+                          <h2 className="text-lg font-medium tracking-[-0.02em] text-[var(--cx-text-primary)] truncate">
+                            {potd.title}
+                          </h2>
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="px-2.5 py-0.5 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] font-medium capitalize text-[var(--cx-text-primary)]">
+                              {potd.difficulty}
+                            </span>
+                            {(Array.isArray(potd.tags) ? potd.tags : [])
+                              .slice(0, 3)
+                              .map((tag) => (
+                                <span
+                                  key={tag}
+                                  className="px-2 py-0.5 rounded-full bg-[var(--cx-bg-muted)] text-[var(--cx-text-secondary)] text-[11px]"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-xs text-[var(--cx-text-secondary)]">
+                          No Problem of the Day assigned yet.
+                        </p>
+                      )}
+                    </div>
+
+                    {potd && !potdLoading && !potdError && (
+                      <NavLink
+                        to={`/problem/${potd._id}`}
+                        className="h-9 px-4 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] hover:bg-[var(--cx-cta-hover-bg)] text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0 self-start sm:self-auto"
+                      >
+                        <span>Solve Now</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </NavLink>
+                    )}
+                  </div>
+                </section>
               )}
 
               {/* Stats Cards */}

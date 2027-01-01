@@ -5,10 +5,15 @@ import CollabInvitation from "../models/collabInvitation.model.js";
 import CollabMessage from "../models/collabMessage.model.js";
 import CollabRoom from "../models/collabRoom.model.js";
 import Project from "../models/project.model.js";
+import User from "../models/user.js";
 import { areAcceptedFriends } from "./friend.service.js";
 import { getProjectById } from "./project.service.js";
 import executionService from "./execution/execution.service.js";
 import collabDocumentManager from "./collabOt.service.js";
+import {
+  createNotificationSafe,
+  updateNotificationActionStatus,
+} from "./notification.service.js";
 
 const ALLOWED_LANGUAGES = ["javascript", "typescript", "python", "cpp", "java"];
 
@@ -488,9 +493,66 @@ export const createRoomInvitation = async (roomId, actor, payload = {}) => {
     ? String(payload.inviteeEmail).trim().toLowerCase()
     : null;
 
+  if (inviteeEmail) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(inviteeEmail)) {
+      throw new AppError(
+        "Please provide a valid email address",
+        400,
+        "INVALID_EMAIL",
+      );
+    }
+
+    const matchedByEmail = await User.findOne({ emailId: inviteeEmail })
+      .select("_id")
+      .lean();
+    if (matchedByEmail?._id) {
+      const isAlreadyMember = (room.participants || []).some(
+        (p) =>
+          p.status === "active" &&
+          p.userId &&
+          String(p.userId) === String(matchedByEmail._id),
+      );
+      if (isAlreadyMember) {
+        throw new AppError(
+          "User is already a member of this collaboration space",
+          409,
+          "ALREADY_MEMBER",
+        );
+      }
+    }
+
+    const dupEmail = await CollabInvitation.findOne({
+      roomId: room._id,
+      inviteeEmail,
+      status: "pending",
+      expiresAt: { $gt: new Date() },
+    }).lean();
+    if (dupEmail) {
+      throw new AppError(
+        "Active invitation already exists for this email",
+        409,
+        "DUPLICATE_INVITATION",
+      );
+    }
+  }
+
   if (room.roomType === "individual" && payload.inviteeUserId) {
     if (!mongoose.Types.ObjectId.isValid(payload.inviteeUserId)) {
       throw new AppError("Invalid friend user ID", 400, "VALIDATION_ERROR");
+    }
+    const isAlreadyMember = (room.participants || []).some(
+      (p) =>
+        p.status === "active" &&
+        p.userId &&
+        String(p.userId) === String(payload.inviteeUserId),
+    );
+    if (isAlreadyMember) {
+      throw new AppError(
+        "User is already a member of this collaboration space",
+        409,
+        "ALREADY_MEMBER",
+      );
     }
     const isFriend = await areAcceptedFriends(
       actor.userId,
@@ -545,6 +607,33 @@ export const createRoomInvitation = async (roomId, actor, payload = {}) => {
     tokenHash,
     expiresAt,
   });
+
+  let targetUserId = inviteeUserId;
+  if (!targetUserId && inviteeEmail) {
+    const matchedUser = await User.findOne({ emailId: inviteeEmail })
+      .select("_id")
+      .lean();
+    if (matchedUser?._id) {
+      targetUserId = matchedUser._id;
+    }
+  }
+
+  if (targetUserId) {
+    await createNotificationSafe({
+      recipientActorKey: `user:${targetUserId}`,
+      actorKey: actor.actorKey,
+      actorName: actor.displayName,
+      type: "collab_invitation",
+      title: `Collab Invite: ${room.name}`,
+      message: `${actor.displayName} invited you to collaborate in ${room.name}.`,
+      entityType: "collab_invitation",
+      entityId: String(invitation._id),
+      route: `/collab/invite/${rawToken}`,
+      actionStatus: "pending",
+      metadata: { roomId: String(room._id), roomName: room.name },
+      idempotencyKey: `collab_inv:${invitation._id}`,
+    });
+  }
 
   return {
     invitation: {
@@ -822,6 +911,29 @@ const acceptInvitationDocument = async (inv, actor) => {
     await syncProjectCollaborator(room.linkedProjectId, actor, session);
   });
 
+  await updateNotificationActionStatus({
+    recipientActorKey: actor.actorKey,
+    entityType: "collab_invitation",
+    entityId: String(inv._id),
+    actionStatus: "accepted",
+  });
+
+  if (inv.invitedByActorKey && inv.invitedByActorKey !== actor.actorKey) {
+    await createNotificationSafe({
+      recipientActorKey: inv.invitedByActorKey,
+      actorKey: actor.actorKey,
+      actorName: actor.displayName,
+      type: "collab_invitation",
+      title: "Collab Invite Accepted",
+      message: `${actor.displayName} joined your collab room.`,
+      entityType: "collab_invitation",
+      entityId: String(inv._id),
+      route: `/collab/${room._id}`,
+      actionStatus: "accepted",
+      idempotencyKey: `collab_acc:${inv._id}:${actor.actorKey}`,
+    });
+  }
+
   return joinRoom(room._id, actor);
 };
 
@@ -877,6 +989,14 @@ export const rejectRoomInvitationById = async (invitationId, actor) => {
   if (!updated) {
     throw new AppError("Pending invitation not found", 409, "INVALID_STATE");
   }
+
+  await updateNotificationActionStatus({
+    recipientActorKey: actor.actorKey,
+    entityType: "collab_invitation",
+    entityId: String(inv._id),
+    actionStatus: "rejected",
+  });
+
   return updated;
 };
 

@@ -22,7 +22,15 @@ vi.mock("../../store/hooks", () => ({
 }));
 
 vi.mock("../../context/AuthContext", () => ({
-  useAuth: () => ({ logout: vi.fn(), isAuthenticated: true }),
+  useAuth: () => {
+    let user = null;
+    try {
+      user = JSON.parse(localStorage.getItem("academy_user") || "null");
+    } catch {
+      user = null;
+    }
+    return { logout: vi.fn(), isAuthenticated: true, user };
+  },
 }));
 
 vi.mock("../../components/project/CodeEditor", () => ({
@@ -244,6 +252,13 @@ describe("CodeX Study Experience Views & Components", () => {
     expect(onToggleCollapse).toHaveBeenCalled();
 
     expect(screen.getByText("Sameer")).toBeInTheDocument();
+    expect(screen.getByText("sam@example.com")).toBeInTheDocument();
+
+    // Clicking profile footer opens shared ProfilePopover
+    fireEvent.click(screen.getByRole("button", { name: /open profile menu/i }));
+    expect(screen.getByRole("menu", { name: /profile menu/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: /settings/i }));
+    expect(mockNavigate).toHaveBeenCalledWith("/settings");
   });
 
   it("StudyDashboard renders DSA Progress, Today's Learning Tasks, POTD, Pinned Subjects, and Team Assignments when in team mode", async () => {
