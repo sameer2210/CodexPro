@@ -311,11 +311,11 @@ const StudySidebar = ({
           </button>
           <button
             type="button"
-            onClick={() => go("/problems")}
+            onClick={() => go("/dsa-progress")}
             className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] hover:bg-[var(--cx-bg-elevated)] cursor-pointer"
           >
             <BookOpen className="w-4 h-4 flex-shrink-0" />
-            {!isCompact && <span>All Problems</span>}
+            {!isCompact && <span>DSA Progress</span>}
           </button>
         </div>
       </nav>

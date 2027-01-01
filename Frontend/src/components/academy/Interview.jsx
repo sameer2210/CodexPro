@@ -1,71 +1,218 @@
-import React, { useState, useEffect, useRef } from "react";
-import Navbar from "../layout/Navbar";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import {
-  Upload,
+  AlertCircle,
+  ArrowRight,
+  Award,
+  BookOpen,
+  Bot,
+  Brain,
+  CheckCircle2,
+  Clock,
+  Flame,
+  Layers,
+  Loader2,
   Mic,
   MicOff,
-  Clock,
-  User,
-  Bot,
-  FileText,
-  Target,
-  Award,
-  TrendingUp,
-  CheckCircle,
-  AlertCircle,
   Play,
-  Pause,
   RotateCcw,
   Send,
-  Loader2,
-  Star,
-  MessageCircle,
-  Timer,
-  Zap,
-  Brain,
-  Users,
+  Sparkles,
+  Target,
+  TrendingUp,
+  Upload,
+  User,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-
-// Import your API functions
+import AppShell from "../layout/AppShell";
+import Card from "../ui/Card";
+import Button from "../ui/Button";
+import Badge from "../ui/Badge";
+import Tabs from "../ui/Tabs";
+import axiosClient from "../../utils/axiosClient";
+import computeDsaProgress from "../../utils/dsaProgress";
 import {
   useInterviewAPI,
   handleAPIError,
-  createInterviewSession,
 } from "../../utils/interviewAPI";
 import { speakText, stopSpeaking } from "../../utils/Ai/speakText";
+import { fadeUpVariant, staggerContainerVariant } from "../../lib/motion";
+
+const SESSION_HISTORY_KEY = "codex_interview_session_history";
+
+const readSessionHistory = () => {
+  try {
+    const raw = sessionStorage.getItem(SESSION_HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
 
 const Interview = () => {
   const navigate = useNavigate();
-  const [stage, setStage] = useState("upload");
+  const [activeTab, setActiveTab] = useState("overview");
+
+  // Preparation data from existing backend APIs
+  const [prepLoading, setPrepLoading] = useState(true);
+  const [prepError, setPrepError] = useState(null);
+  const [problems, setProblems] = useState([]);
+  const [submissions, setSubmissions] = useState([]);
+  const [streaks, setStreaks] = useState({ currentStreak: 0, maxStreak: 0 });
+  const [mockHistory, setMockHistory] = useState(() => readSessionHistory());
+
+  // Live AI Mock Interview state
+  const [stage, setStage] = useState("setup"); // setup | interview | results
   const [sessionId, setSessionId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [isRecording, setIsRecording] = useState(false);
   const [timeLeft, setTimeLeft] = useState(120);
   const [isInterviewActive, setIsInterviewActive] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [interviewLoading, setInterviewLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [currentQuestion, setCurrentQuestion] = useState("");
   const [questionCount, setQuestionCount] = useState(0);
   const [keySkills, setKeySkills] = useState([]);
   const [textInput, setTextInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
-  const [interviewProgress, setInterviewProgress] = useState(0);
   const [sessionStats, setSessionStats] = useState(null);
-  const [error, setError] = useState(null);
+  const [interviewError, setInterviewError] = useState(null);
   const [responseStartTime, setResponseStartTime] = useState(null);
   const [isEnding, setIsEnding] = useState(false);
 
   const messagesEndRef = useRef(null);
   const recognitionRef = useRef(null);
   const timerRef = useRef(null);
-  const textareaRef = useRef(null);
 
-  // Initialize API hooks
   const { continueInterview, endInterview, getFeedback, generateFeedback } =
     useInterviewAPI();
 
-  // Timer management
+  const loadPreparationData = useCallback(async () => {
+    try {
+      setPrepLoading(true);
+      setPrepError(null);
+      const [allProblemsRes, submissionsRes, streaksRes] =
+        await Promise.allSettled([
+          axiosClient.get("/problem/profile/allProblems"),
+          axiosClient.get("/user/submissions"),
+          axiosClient.get("/user/streaks"),
+        ]);
+
+      if (
+        allProblemsRes.status === "rejected" &&
+        submissionsRes.status === "rejected"
+      ) {
+        setPrepError("Failed to load interview preparation progress.");
+      }
+
+      if (allProblemsRes.status === "fulfilled") {
+        setProblems(
+          Array.isArray(allProblemsRes.value?.data?.problems)
+            ? allProblemsRes.value.data.problems
+            : [],
+        );
+      }
+      if (submissionsRes.status === "fulfilled") {
+        setSubmissions(
+          Array.isArray(submissionsRes.value?.data?.submissions)
+            ? submissionsRes.value.data.submissions
+            : [],
+        );
+      }
+      if (streaksRes.status === "fulfilled" && streaksRes.value?.data) {
+        setStreaks({
+          currentStreak: streaksRes.value.data.currentStreak || 0,
+          maxStreak: streaksRes.value.data.maxStreak || 0,
+        });
+      }
+    } finally {
+      setPrepLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPreparationData();
+  }, [loadPreparationData]);
+
+  const progress = useMemo(
+    () =>
+      computeDsaProgress({
+        problems,
+        submissions,
+        streaks,
+      }),
+    [problems, submissions, streaks],
+  );
+
+  // Readiness indicator derived strictly from actual DSA completion & accuracy
+  const readinessScore = useMemo(() => {
+    if (progress.overall.total === 0) return 0;
+    const completionPart = progress.overall.completionPct * 0.7;
+    const accuracyPart = (progress.overall.accuracyPct ?? 0) * 0.3;
+    return Math.min(100, Math.round(completionPart + accuracyPart));
+  }, [progress]);
+
+  const readinessLabel = useMemo(() => {
+    if (progress.overall.solved === 0) return "Getting Started";
+    if (readinessScore >= 75) return "Interview Ready";
+    if (readinessScore >= 40) return "Building Momentum";
+    return "Foundation Stage";
+  }, [progress.overall.solved, readinessScore]);
+
+  // Interview timer
+  const handleEndInterview = useCallback(async () => {
+    if (isEnding || !sessionId) return;
+    setIsEnding(true);
+    setIsInterviewActive(false);
+    stopSpeaking();
+
+    try {
+      setInterviewLoading(true);
+      await endInterview(sessionId);
+      let feedbackData = await getFeedback(sessionId);
+      if (!feedbackData) {
+        feedbackData = await generateFeedback(sessionId);
+      }
+      const resolvedData = feedbackData?.data || feedbackData || {
+        feedback: "Interview completed. Review your transcript below.",
+      };
+      setResult(resolvedData);
+      setSessionStats(resolvedData.sessionStats || null);
+      setStage("results");
+
+      const entry = {
+        sessionId,
+        completedAt: new Date().toISOString(),
+        questionsAnswered:
+          resolvedData.sessionStats?.questionsAnswered ?? questionCount,
+        keySkills: keySkills.slice(0, 5),
+      };
+      setMockHistory((prev) => {
+        const next = [entry, ...prev].slice(0, 5);
+        try {
+          sessionStorage.setItem(SESSION_HISTORY_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage limits
+        }
+        return next;
+      });
+    } catch (err) {
+      setInterviewError(handleAPIError(err));
+    } finally {
+      setInterviewLoading(false);
+      setIsEnding(false);
+    }
+  }, [
+    endInterview,
+    generateFeedback,
+    getFeedback,
+    isEnding,
+    keySkills,
+    questionCount,
+    sessionId,
+  ]);
+
   useEffect(() => {
     if (isInterviewActive && timeLeft > 0) {
       timerRef.current = setTimeout(() => {
@@ -75,140 +222,103 @@ const Interview = () => {
       handleEndInterview();
     }
     return () => clearTimeout(timerRef.current);
-  }, [timeLeft, isInterviewActive]);
+  }, [timeLeft, isInterviewActive, handleEndInterview]);
 
-  // Progress calculation
-  useEffect(() => {
-    setInterviewProgress((questionCount / 5) * 100);
-  }, [questionCount]);
-
-  // Auto-scroll messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  // Speech recognition setup
   useEffect(() => {
     if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
       const SpeechRecognition =
         window.SpeechRecognition || window.webkitSpeechRecognition;
       recognitionRef.current = new SpeechRecognition();
-      recognitionRef.current.continuous = true; // Enable continuous listening
-      recognitionRef.current.interimResults = true; // Enable interim results for real-time feedback
+      recognitionRef.current.continuous = true;
+      recognitionRef.current.interimResults = true;
       recognitionRef.current.lang = "en-US";
 
-      // Store the complete transcript from all final results
       let finalTranscript = "";
-
       recognitionRef.current.onresult = (event) => {
         let interimTranscript = "";
-
-        // Process all results, both final and interim
         for (let i = 0; i < event.results.length; i++) {
-          const result = event.results[i];
-          if (result.isFinal) {
-            finalTranscript += result[0].transcript + " ";
+          const item = event.results[i];
+          if (item.isFinal) {
+            finalTranscript += `${item[0].transcript} `;
           } else {
-            interimTranscript += result[0].transcript;
+            interimTranscript += item[0].transcript;
           }
         }
-
-        // Update the text input with both final and interim transcripts
-        // Final transcript contains all completed sentences
-        // Interim transcript contains the current in-progress speech
         setTextInput(finalTranscript + interimTranscript);
-
-        // For debugging
-        console.log("Final transcript:", finalTranscript);
-        console.log("Interim transcript:", interimTranscript);
       };
-
-      recognitionRef.current.onerror = (event) => {
-        console.error("Speech recognition error:", event.error);
-        setIsRecording(false);
-      };
-
-      // Only set isRecording to false when recognition actually ends
-      recognitionRef.current.onend = () => {
-        setIsRecording(false);
-      };
+      recognitionRef.current.onerror = () => setIsRecording(false);
+      recognitionRef.current.onend = () => setIsRecording(false);
     }
+    return () => {
+      stopSpeaking();
+    };
   }, []);
 
-  // Track response time
   useEffect(() => {
     if (currentQuestion && !responseStartTime) {
       setResponseStartTime(Date.now());
     }
-  }, [currentQuestion]);
+  }, [currentQuestion, responseStartTime]);
 
   const handleFileUpload = async (event) => {
-    const file = event.target.files[0];
-    if (!file) {
-      setError("Please select a file");
-      return;
-    }
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-    // Validate file type
-    const validTypes = ["application/pdf", "text/plain"];
+    const validTypes = [
+      "application/pdf",
+      "text/plain",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ];
     if (!validTypes.includes(file.type)) {
-      setError("Please upload a PDF or TEXT file");
+      setInterviewError("Please upload a PDF, TXT, DOC, or DOCX resume.");
       return;
     }
 
-    setLoading(true);
-    setError(null);
+    setInterviewLoading(true);
+    setInterviewError(null);
 
     try {
-      // Get candidate info (you should have these from form inputs)
-      const candidateInfo = {
-        name: "Candidate Name", // Replace with actual input
-        email: "candidate@example.com", // Replace with actual input
-      };
-
-      // Use the corrected createInterviewSession function
-      const sessionData = await createInterviewSession(file, candidateInfo);
-
-      // DEBUG: Log session data
-      console.log("Session created:", sessionData);
+      const formData = new FormData();
+      formData.append("resume", file);
+      const res = await axiosClient.post("/ai/upload-resume", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const sessionData = res.data?.data || res.data;
+      if (!sessionData?.sessionId) {
+        throw new Error("Unable to initialize mock interview session.");
+      }
 
       setSessionId(sessionData.sessionId);
       setCurrentQuestion(sessionData.question);
       setKeySkills(sessionData.keySkills || []);
-
-      const firstMessage = {
-        role: "ai",
-        content: sessionData.question,
-        timestamp: Date.now(),
-      };
-      setMessages([firstMessage]);
-
+      setMessages([
+        {
+          role: "ai",
+          content: sessionData.question,
+          timestamp: Date.now(),
+        },
+      ]);
       setStage("interview");
       setIsInterviewActive(true);
       setQuestionCount(1);
       setTimeLeft(sessionData.timeLimit || 120);
-
+      setResponseStartTime(Date.now());
       speakText(sessionData.question);
-    } catch (error) {
-      console.error("Error creating session:", error);
-
-      // More user-friendly error messages
-      let errorMessage = error.message || "Failed to create interview session";
-
-      if (error.message.includes("Resume text")) {
-        errorMessage =
-          "Failed to extract text from your resume. Please try a different file format.";
-      }
-
-      setError(errorMessage);
+    } catch (err) {
+      setInterviewError(handleAPIError(err));
     } finally {
-      setLoading(false);
+      setInterviewLoading(false);
     }
   };
 
   const handleUserAnswer = async (answer) => {
     if (!answer.trim() || answer.trim().length < 5) {
-      setError("Please provide a more detailed answer (at least 5 characters)");
+      setInterviewError("Please provide a more detailed answer (at least 5 characters).");
       return;
     }
 
@@ -216,977 +326,748 @@ const Interview = () => {
       ? Math.round((Date.now() - responseStartTime) / 1000)
       : 0;
 
-    const userMessage = {
-      role: "user",
-      content: answer.trim(),
-      timestamp: Date.now(),
-    };
-    setMessages((prev) => [...prev, userMessage]);
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: answer.trim(), timestamp: Date.now() },
+    ]);
     setTextInput("");
     setIsTyping(true);
-    setError(null);
+    setInterviewError(null);
 
     try {
-      setLoading(true);
+      setInterviewLoading(true);
       const response = await continueInterview(sessionId, answer, responseTime);
-
       setIsTyping(false);
 
       if (response.question) {
-        const aiMessage = {
-          role: "ai",
-          content: response.question,
-          timestamp: Date.now(),
-        };
-        setMessages((prev) => [...prev, aiMessage]);
+        setMessages((prev) => [
+          ...prev,
+          { role: "ai", content: response.question, timestamp: Date.now() },
+        ]);
         setCurrentQuestion(response.question);
         setQuestionCount((prev) => prev + 1);
-
-        // Reset response time tracking
         setResponseStartTime(Date.now());
-
-        // Update time if provided
         if (response.timeRemaining !== undefined) {
           setTimeLeft(response.timeRemaining);
         }
-
-        // Check if interview should end
         if (response.isComplete || response.isLastQuestion) {
-          setTimeout(() => handleEndInterview(), 1000);
+          setTimeout(() => handleEndInterview(), 800);
         } else {
           speakText(response.question);
         }
       } else if (response.isComplete) {
         handleEndInterview();
       }
-    } catch (error) {
-      console.error("Error continuing interview:", error);
-      const errorDetails = handleAPIError(error);
-      setError(errorDetails.message);
+    } catch (err) {
       setIsTyping(false);
+      setInterviewError(handleAPIError(err));
     } finally {
-      setLoading(false);
+      setInterviewLoading(false);
     }
   };
 
-  const handleEndInterview = async () => {
-    setIsInterviewActive(false);
-    setLoading(true);
-    setIsEnding(true);
-    setError(null);
-
-    try {
-      // End the interview session
-      const endResponse = await endInterview(sessionId);
-
-      // Get detailed feedback
-      const feedbackResponse = await getFeedback(sessionId);
-
-      // Check if feedback response was successful and contains data
-      if (feedbackResponse.success && feedbackResponse.data) {
-        // Extract feedback and sessionStats from the response
-        const feedbackData = feedbackResponse.data;
-
-        // Check if feedback is nested inside a feedback property or directly in the data
-        if (feedbackData.feedback) {
-          // New structure: { feedback: {...}, sessionStats: {...} }
-          setResult(feedbackData.feedback);
-          setSessionStats(feedbackData.sessionStats);
-        } else {
-          // Old structure or direct data object
-          setResult(feedbackData);
-          setSessionStats(feedbackData.sessionStats);
-        }
-      } else {
-        // Use feedback from endResponse if available
-        if (endResponse && endResponse.data) {
-          const endData = endResponse.data;
-          if (endData.feedback) {
-            setResult(endData.feedback);
-            setSessionStats(endData.sessionStats);
-          } else {
-            setResult(endData);
-            setSessionStats(endData.sessionStats);
-          }
-        } else {
-          // Fallback to default feedback if nothing is available
-          setResult({
-            overallScore: 65,
-            technicalScore: 60,
-            communicationScore: 70,
-            strengths: ["Completed the interview", "Showed engagement"],
-            weaknesses: [
-              "Could provide more detailed responses",
-              "Technical depth needs improvement",
-            ],
-            improvements: [
-              "Practice explaining technical concepts with examples",
-              "Prepare STAR method responses",
-              "Study fundamental concepts more deeply",
-            ],
-            detailedAnalysis:
-              "Good participation in the interview. Focus on providing more specific examples and deeper technical explanations.",
-          });
-
-          // Set default session stats
-          setSessionStats({
-            duration: 0,
-            questionsAnswered: 0,
-            averageResponseTime: 0,
-            completionRate: 0,
-            keySkillsEvaluated: keySkills,
-          });
-        }
-      }
-      setStage("result");
-    } catch (error) {
-      console.error("Error ending interview:", error);
-      const errorDetails = handleAPIError(error);
-      setError(errorDetails.message);
-
-      // Show basic results even if API fails
-      setResult({
-        overallScore: 0,
-        technicalScore: 0,
-        communicationScore: 0,
-        strengths: ["Interview completed"],
-        weaknesses: [
-          "Unable to generate detailed feedback due to technical issues",
-        ],
-        improvements: ["Please try again later for detailed analysis"],
-        detailedAnalysis:
-          "Technical issues prevented detailed analysis. Your responses were recorded.",
-      });
-      setStage("result");
-    } finally {
-      setLoading(false);
-      setIsEnding(false);
+  const toggleRecording = () => {
+    if (!recognitionRef.current) {
+      setInterviewError("Speech recognition is not supported in this browser.");
+      return;
     }
-  };
-
-  const startRecording = () => {
-    if (recognitionRef.current) {
-      // Reset the text input when starting a new recording
-      setTextInput("");
-
-      // Reset the finalTranscript in the recognition handler
-      if (typeof recognitionRef.current.onresult === "function") {
-        recognitionRef.current.onresult = function (event) {
-          // Create a new closure with a fresh finalTranscript
-          let finalTranscript = "";
-
-          // Process all results, both final and interim
-          let interimTranscript = "";
-          for (let i = 0; i < event.results.length; i++) {
-            const result = event.results[i];
-            if (result.isFinal) {
-              finalTranscript += result[0].transcript + " ";
-            } else {
-              interimTranscript += result[0].transcript;
-            }
-          }
-
-          // Update the text input with both final and interim transcripts
-          setTextInput(finalTranscript + interimTranscript);
-
-          // For debugging
-          console.log("Final transcript:", finalTranscript);
-          console.log("Interim transcript:", interimTranscript);
-        };
-      }
-
-      setIsRecording(true);
-      recognitionRef.current.start();
-    }
-  };
-
-  const stopRecording = () => {
-    if (recognitionRef.current) {
+    if (isRecording) {
       recognitionRef.current.stop();
       setIsRecording(false);
+    } else {
+      setInterviewError(null);
+      recognitionRef.current.start();
+      setIsRecording(true);
     }
-  };
-
-  const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
   const resetInterview = () => {
     stopSpeaking();
-    setStage("upload");
+    setStage("setup");
     setSessionId(null);
     setMessages([]);
-    setTimeLeft(120);
-    setIsInterviewActive(false);
     setResult(null);
     setCurrentQuestion("");
     setQuestionCount(0);
     setKeySkills([]);
     setTextInput("");
-    setInterviewProgress(0);
     setSessionStats(null);
-    setError(null);
-    setResponseStartTime(null);
+    setInterviewError(null);
+    setTimeLeft(120);
+    setIsInterviewActive(false);
   };
 
-  const handleSubmit = () => {
-    if (textInput.trim()) {
-      // Stop recording if it's active before submitting
-      if (isRecording) {
-        stopRecording();
-      }
-      handleUserAnswer(textInput);
-    }
-  };
+  const tabs = [
+    { id: "overview", label: "Overview & Prep", icon: Target },
+    { id: "mock", label: "AI Mock Interview", icon: Bot },
+    { id: "dsa", label: "DSA Readiness", icon: Brain },
+  ];
 
-  const handleKeyPress = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit();
-    }
-  };
+  const interviewProgressPct = Math.min(100, Math.round((questionCount / 5) * 100));
 
-  const dismissError = () => {
-    setError(null);
-  };
-
-  // Error Display Component
-  const ErrorDisplay = ({ message, onDismiss }) => (
-    <div className="bg-red-500/20 border border-red-500/50 text-red-200 px-4 py-3 rounded-lg mb-4 flex items-center justify-between">
-      <div className="flex items-center space-x-2">
-        <AlertCircle className="w-5 h-5" />
-        <span>{message}</span>
-      </div>
-      <button onClick={onDismiss} className="text-red-200 hover:text-white">
-        ×
-      </button>
-    </div>
-  );
-
-  // Upload Stage
-  if (stage === "upload") {
-    return (
-      <>
-        <div className="cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)]">
-          <Navbar />
-          <div className="max-w-7xl mx-auto px-6 flex items-center justify-center min-h-screen p-4">
-            <div className="max-w-md w-full">
-              <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-8 shadow-2xl border border-gray-700/50">
-                <div className="text-center mb-8">
-                  <div className="w-20 h-20 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-                    <Brain className="w-10 h-10 text-white" />
-                  </div>
-                  <h1 className="text-3xl font-bold mb-3 bg-gradient-to-r from-orange-400 to-red-400 bg-clip-text text-transparent">
-                    AI Interview Assistant
-                  </h1>
-                  <p className="text-gray-300 text-lg">
-                    Upload your resume to begin your personalized interview
-                  </p>
-                </div>
-
-                <div className="space-y-6">
-                  {error && (
-                    <ErrorDisplay message={error} onDismiss={dismissError} />
-                  )}
-
-                  <div className="border-2 border-dashed border-gray-600 rounded-xl p-8 text-center hover:border-orange-500 transition-all duration-300 hover:bg-gray-700/20">
-                    <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                    <p className="text-gray-300 mb-2 font-medium">
-                      Upload Resume
-                    </p>
-                    <p className="text-gray-500 text-sm mb-4">
-                      PDF format, max 5MB
-                    </p>
-                    <input
-                      type="file"
-                      accept=".pdf"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                      id="resume-upload"
-                      disabled={loading}
-                    />
-                    <label
-                      htmlFor="resume-upload"
-                      className={`bg-gradient-to-r from-orange-500 to-red-500 text-white px-6 py-3 rounded-lg cursor-pointer hover:from-orange-600 hover:to-red-600 transition-all duration-300 inline-flex items-center space-x-2 font-medium shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 ${
-                        loading ? "opacity-50 cursor-not-allowed" : ""
-                      }`}
-                    >
-                      <FileText className="w-5 h-5" />
-                      <span>Choose File</span>
-                    </label>
-                  </div>
-
-                  {loading && (
-                    <div className="flex items-center justify-center py-6">
-                      <Loader2 className="w-6 h-6 animate-spin text-orange-500 mr-3" />
-                      <span className="text-gray-300">
-                        Analyzing your resume...
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="bg-gray-700/30 rounded-lg p-4 border border-gray-600/50">
-                    <div className="flex items-center space-x-3 mb-3">
-                      <Zap className="w-5 h-5 text-orange-500" />
-                      <h3 className="font-semibold text-gray-200">
-                        What to Expect
-                      </h3>
-                    </div>
-                    <ul className="space-y-2 text-sm text-gray-400">
-                      <li className="flex items-center space-x-2">
-                        <div className="w-1.5 h-1.5 bg-orange-500 rounded-full"></div>
-                        <span>Personalized technical questions</span>
-                      </li>
-                      <li className="flex items-center space-x-2">
-                        <div className="w-1.5 h-1.5 bg-orange-500 rounded-full"></div>
-                        <span>Timed interview session</span>
-                      </li>
-                      <li className="flex items-center space-x-2">
-                        <div className="w-1.5 h-1.5 bg-orange-500 rounded-full"></div>
-                        <span>Detailed feedback and scoring</span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+  return (
+    <AppShell
+      eyebrow="Interview Preparation"
+      title="Interview Workspace"
+      subtitle="Track technical readiness, strengthen weak DSA topics, and run live AI mock interviews"
+      maxWidthClass="max-w-6xl"
+      actions={
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/dsa-progress")}
+          >
+            <BookOpen className="w-3.5 h-3.5 mr-1.5" />
+            DSA Progress
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setActiveTab("mock")}
+          >
+            <Play className="w-3.5 h-3.5 mr-1.5" />
+            AI Mock Interview
+          </Button>
         </div>
-      </>
-    );
-  }
-
-  // Interview Stage
-  if (stage === "interview") {
-    return (
-      <div className="cx-studio-scope h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] flex flex-col">
-        {isEnding && (
-          <div className="absolute inset-0 bg-gray-900 bg-opacity-75 flex flex-col items-center justify-center z-50">
-            <Loader2 className="w-12 h-12 animate-spin text-orange-500 mb-4" />
-            <p className="text-xl text-white">
-              Ending interview and generating your results...
-            </p>
+      }
+    >
+      <motion.div
+        variants={staggerContainerVariant}
+        initial="hidden"
+        animate="visible"
+        className="space-y-6"
+      >
+        {prepError && (
+          <div
+            role="alert"
+            className="rounded-[15px] border border-[#EF4444]/30 bg-[#EF4444]/10 p-4 flex items-center justify-between gap-4"
+          >
+            <p className="text-xs text-[var(--cx-status-error)]">{prepError}</p>
+            <Button variant="outline" size="sm" onClick={loadPreparationData}>
+              Retry
+            </Button>
           </div>
         )}
-        {/* Enhanced Header */}
-        <div className="bg-gray-800/50 backdrop-blur-lg border-b border-gray-700/50 p-4">
-          <div className="max-w-6xl mx-auto">
-            {error && <ErrorDisplay message={error} onDismiss={dismissError} />}
 
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center shadow-lg">
-                  <Bot className="w-7 h-7 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-bold">AI Technical Interview</h1>
-                  <p className="text-gray-400 text-sm">
-                    Question {questionCount}
-                  </p>
-                </div>
-              </div>
+        <Tabs items={tabs} activeId={activeTab} onChange={setActiveTab} />
 
-              <div className="flex items-center space-x-6">
-                <div className="flex items-center space-x-2">
-                  <Clock className="w-5 h-5 text-orange-500" />
-                  <span
-                    className={`font-mono text-lg font-bold ${
-                      timeLeft < 30
-                        ? "text-red-400 animate-pulse"
-                        : "text-orange-400"
-                    }`}
-                  >
-                    {formatTime(timeLeft)}
+        {/* TAB 1: OVERVIEW & PREP */}
+        {activeTab === "overview" && (
+          <div className="space-y-6">
+            {/* Preparation Overview Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+                    Interview Readiness
                   </span>
+                  <Target className="w-4 h-4 text-[var(--cx-accent-lime)]" />
                 </div>
-                <button
-                  onClick={() => navigate("/")}
-                  className="bg-gray-600 hover:bg-gray-700 px-4 py-2 rounded-lg transition-colors font-medium shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 flex items-center space-x-2"
-                  disabled={loading}
-                  title="Back to Home"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-5 w-5 text-white"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3 12l2-2m0 0l7-7 7 7M13 5v6h6"
-                    />
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M13 19h6"
-                    />
-                  </svg>
-                  <span>Home</span>
-                </button>
-                <button
-                  onClick={handleEndInterview}
-                  className="bg-red-500 hover:bg-red-600 px-4 py-2 rounded-lg transition-colors font-medium shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 flex items-center space-x-2"
-                  disabled={loading || isEnding}
-                >
-                  {isEnding ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Ending...</span>
-                    </>
-                  ) : (
-                    "End Interview"
-                  )}
-                </button>
-              </div>
-            </div>
+                {prepLoading ? (
+                  <div className="h-8 w-20 rounded bg-[var(--cx-bg-surface)] animate-pulse" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+                      {readinessScore}%
+                    </div>
+                    <p className="text-[11px] text-[var(--cx-text-muted)] mt-1">
+                      {readinessLabel}
+                    </p>
+                  </>
+                )}
+              </Card>
 
-            {/* Progress Bar */}
-            <div className="w-full bg-gray-700 rounded-full h-2">
-              <div
-                className="bg-gradient-to-r from-orange-500 to-red-500 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${interviewProgress}%` }}
-              ></div>
-            </div>
-
-            {/* Skills Tags */}
-            {keySkills.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-3">
-                {keySkills.map((skill, index) => (
-                  <span
-                    key={index}
-                    className="bg-gray-700/50 text-orange-400 px-3 py-1 rounded-full text-sm font-medium border border-orange-500/30"
-                  >
-                    {skill}
+              <Card>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+                    DSA Coverage
                   </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Chat Area */}
-        <div className="flex-1 max-w-5xl mx-auto w-full p-6 overflow-y-auto">
-          <div className="bg-gray-800/30 backdrop-blur-lg rounded-2xl h-full flex flex-col border border-gray-700/50 shadow-2xl">
-            {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4">
-              {messages.map((message, index) => (
-                <div
-                  key={index}
-                  className={`flex ${
-                    message.role === "user" ? "justify-end" : "justify-start"
-                  } animate-fade-in`}
-                >
-                  <div
-                    className={`max-w-xs lg:max-w-md px-5 py-4 rounded-2xl shadow-lg ${
-                      message.role === "user"
-                        ? "bg-gradient-to-r from-orange-500 to-red-500 text-white"
-                        : "bg-gray-700/50 text-white backdrop-blur-lg border border-gray-600/50"
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2 mb-2">
-                      {message.role === "user" ? (
-                        <User className="w-4 h-4" />
-                      ) : (
-                        <Bot className="w-4 h-4" />
-                      )}
-                      <span className="text-xs opacity-75 font-medium">
-                        {message.role === "user" ? "You" : "AI Interviewer"}
-                      </span>
-                    </div>
-                    <p className="text-sm leading-relaxed">{message.content}</p>
-                  </div>
+                  <CheckCircle2 className="w-4 h-4 text-[var(--cx-status-success)]" />
                 </div>
-              ))}
+                {prepLoading ? (
+                  <div className="h-8 w-20 rounded bg-[var(--cx-bg-surface)] animate-pulse" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+                      {progress.overall.solved} / {progress.overall.total}
+                    </div>
+                    <p className="text-[11px] text-[var(--cx-text-muted)] mt-1">
+                      {progress.overall.completionPct}% completed
+                    </p>
+                  </>
+                )}
+              </Card>
 
-              {/* Typing indicator */}
-              {isTyping && (
-                <div className="flex justify-start">
-                  <div className="bg-gray-700/50 backdrop-blur-lg border border-gray-600/50 px-5 py-4 rounded-2xl shadow-lg">
-                    <div className="flex items-center space-x-2">
-                      <Bot className="w-4 h-4" />
-                      <span className="text-xs opacity-75 font-medium">
-                        AI Interviewer
-                      </span>
-                    </div>
-                    <div className="flex items-center space-x-1 mt-2">
-                      <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce"></div>
-                      <div
-                        className="w-2 h-2 bg-orange-500 rounded-full animate-bounce"
-                        style={{ animationDelay: "0.1s" }}
-                      ></div>
-                      <div
-                        className="w-2 h-2 bg-orange-500 rounded-full animate-bounce"
-                        style={{ animationDelay: "0.2s" }}
-                      ></div>
-                    </div>
-                  </div>
+              <Card>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+                    Submission Accuracy
+                  </span>
+                  <TrendingUp className="w-4 h-4 text-[var(--cx-accent-sky)]" />
                 </div>
-              )}
+                {prepLoading ? (
+                  <div className="h-8 w-20 rounded bg-[var(--cx-bg-surface)] animate-pulse" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+                      {progress.overall.accuracyPct !== null
+                        ? `${progress.overall.accuracyPct}%`
+                        : "—"}
+                    </div>
+                    <p className="text-[11px] text-[var(--cx-text-muted)] mt-1">
+                      {progress.overall.totalSubmissions > 0
+                        ? `${progress.overall.acceptedSubmissions} / ${progress.overall.totalSubmissions} accepted`
+                        : "No submissions yet"}
+                    </p>
+                  </>
+                )}
+              </Card>
 
-              <div ref={messagesEndRef} />
+              <Card>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+                    Prep Streak
+                  </span>
+                  <Flame className="w-4 h-4 text-[var(--cx-accent-coral)]" />
+                </div>
+                {prepLoading ? (
+                  <div className="h-8 w-20 rounded bg-[var(--cx-bg-surface)] animate-pulse" />
+                ) : (
+                  <>
+                    <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+                      {progress.activity.streaks.currentStreak} day
+                      {progress.activity.streaks.currentStreak === 1 ? "" : "s"}
+                    </div>
+                    <p className="text-[11px] text-[var(--cx-text-muted)] mt-1">
+                      Best: {progress.activity.streaks.maxStreak} day
+                      {progress.activity.streaks.maxStreak === 1 ? "" : "s"}
+                    </p>
+                  </>
+                )}
+              </Card>
             </div>
 
-            {/* Input Area */}
-            <div className="p-6 border-t border-gray-700/50">
-              <div className="flex items-end space-x-3">
-                <div className="flex-1 relative">
-                  <textarea
-                    ref={textareaRef}
-                    value={textInput}
-                    onChange={(e) => setTextInput(e.target.value)}
-                    onKeyPress={handleKeyPress}
-                    placeholder="Type your answer here... (or use voice recording)"
-                    className="w-full bg-gray-700/50 backdrop-blur-lg border border-gray-600/50 rounded-xl px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent resize-none min-h-[60px] max-h-32"
-                    rows="2"
-                    disabled={loading}
-                  />
-                  <div className="absolute right-3 top-3 flex items-center space-x-2">
-                    <button
-                      onClick={isRecording ? stopRecording : startRecording}
-                      className={`p-2 rounded-lg transition-all duration-300 ${
-                        isRecording
-                          ? "bg-red-500 hover:bg-red-600 animate-pulse"
-                          : "bg-gray-600 hover:bg-gray-500"
-                      }`}
-                      disabled={loading}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Topic-wise Interview Progress */}
+              <motion.div variants={fadeUpVariant} className="lg:col-span-7">
+                <Card>
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h2 className="text-sm font-semibold text-[var(--cx-text-primary)]">
+                        Technical Interview Topics
+                      </h2>
+                      <p className="text-xs text-[var(--cx-text-secondary)]">
+                        Topic completion derived from your solved DSA problems.
+                      </p>
+                    </div>
+                    <NavLink
+                      to="/dsa-progress"
+                      className="text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] underline underline-offset-4"
                     >
-                      {isRecording ? (
-                        <MicOff className="w-4 h-4 text-white" />
-                      ) : (
-                        <Mic className="w-4 h-4 text-white" />
-                      )}
-                    </button>
+                      Full Breakdown →
+                    </NavLink>
                   </div>
-                </div>
 
-                <button
-                  onClick={handleSubmit}
-                  disabled={!textInput.trim() || loading}
-                  className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 disabled:from-gray-600 disabled:to-gray-600 text-white p-3 rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 disabled:transform-none"
-                >
-                  {loading ? (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  ) : (
-                    <Send className="w-5 h-5" />
-                  )}
-                </button>
-              </div>
-
-              {/* Recording indicator */}
-              {isRecording && (
-                <div className="flex items-center justify-center mt-3 text-red-400 text-sm font-medium">
-                  <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse mr-2"></div>
-                  Recording... Speak clearly into your microphone. Click the
-                  microphone button again or the send button when finished.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Results Stage
-  if (stage === "result") {
-    return (
-      <div
-        id="results-section"
-        className="cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)]"
-      >
-        <div className="max-w-6xl mx-auto p-6">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="w-20 h-20 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-lg">
-              <Award className="w-10 h-10 text-white" />
-            </div>
-            <h1 className="text-3xl font-bold mb-3 bg-gradient-to-r from-orange-400 to-red-400 bg-clip-text text-transparent">
-              Interview Complete!
-            </h1>
-            <p className="text-gray-300 text-lg">
-              Here's your detailed performance analysis
-            </p>
-          </div>
-
-          {error && <ErrorDisplay message={error} onDismiss={dismissError} />}
-
-          {loading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-8 h-8 animate-spin text-orange-500 mr-3" />
-              <span className="text-gray-300 text-lg">
-                Analyzing your performance...
-              </span>
-            </div>
-          ) : (
-            <div className="space-y-8">
-              {/* Score Overview */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center space-x-3">
-                      <Target className="w-6 h-6 text-orange-500" />
-                      <h3 className="font-semibold text-lg">Overall Score</h3>
-                    </div>
-                    <div className="text-3xl font-bold text-orange-400">
-                      {result?.overallScore || 0}%
-                    </div>
-                  </div>
-                  <div className="w-full bg-gray-700 rounded-full h-2">
-                    <div
-                      className="bg-gradient-to-r from-orange-500 to-red-500 h-2 rounded-full transition-all duration-1000"
-                      style={{ width: `${result?.overallScore || 0}%` }}
-                    ></div>
-                  </div>
-                </div>
-
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center space-x-3">
-                      <Brain className="w-6 h-6 text-blue-500" />
-                      <h3 className="font-semibold text-lg">Technical</h3>
-                    </div>
-                    <div className="text-3xl font-bold text-blue-400">
-                      {result?.technicalScore || 0}%
-                    </div>
-                  </div>
-                  <div className="w-full bg-gray-700 rounded-full h-2">
-                    <div
-                      className="bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-1000"
-                      style={{ width: `${result?.technicalScore || 0}%` }}
-                    ></div>
-                  </div>
-                </div>
-
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center space-x-3">
-                      <MessageCircle className="w-6 h-6 text-green-500" />
-                      <h3 className="font-semibold text-lg">Communication</h3>
-                    </div>
-                    <div className="text-3xl font-bold text-green-400">
-                      {result?.communicationScore || 0}%
-                    </div>
-                  </div>
-                  <div className="w-full bg-gray-700 rounded-full h-2">
-                    <div
-                      className="bg-gradient-to-r from-green-500 to-green-600 h-2 rounded-full transition-all duration-1000"
-                      style={{ width: `${result?.communicationScore || 0}%` }}
-                    ></div>
-                  </div>
-                </div>
-
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center space-x-3">
-                      <FileText className="w-6 h-6 text-purple-500" />
-                      <h3 className="font-semibold text-lg">ATS Score</h3>
-                    </div>
-                    <div className="text-3xl font-bold text-purple-400">
-                      {result?.atsScore || 0}%
-                    </div>
-                  </div>
-                  <div className="w-full bg-gray-700 rounded-full h-2">
-                    <div
-                      className="bg-gradient-to-r from-purple-500 to-purple-600 h-2 rounded-full transition-all duration-1000"
-                      style={{ width: `${result?.atsScore || 0}%` }}
-                    ></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Hiring Recommendation */}
-              {result?.hiringRecommendation && (
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center space-x-3 mb-6">
-                    <Award className="w-6 h-6 text-amber-500" />
-                    <h3 className="font-semibold text-lg">
-                      Hiring Recommendation
-                    </h3>
-                  </div>
-                  <div className="prose prose-invert max-w-none">
-                    <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">
-                      {result.hiringRecommendation}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Career Advice */}
-              {result?.careerAdvice && (
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center space-x-3 mb-6">
-                    <TrendingUp className="w-6 h-6 text-emerald-500" />
-                    <h3 className="font-semibold text-lg">
-                      Career Development Advice
-                    </h3>
-                  </div>
-                  <div className="prose prose-invert max-w-none">
-                    <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">
-                      {result.careerAdvice}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Session Statistics */}
-              {sessionStats && (
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center space-x-3 mb-6">
-                    <TrendingUp className="w-6 h-6 text-orange-500" />
-                    <h3 className="font-semibold text-xl">
-                      Session Statistics
-                    </h3>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-orange-400">
-                        {sessionStats.duration
-                          ? formatTime(sessionStats.duration)
-                          : "N/A"}
-                      </div>
-                      <div className="text-sm text-gray-400">Duration</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-orange-400">
-                        {sessionStats.questionsAnswered || 0}
-                      </div>
-                      <div className="text-sm text-gray-400">
-                        Questions Answered
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-orange-400">
-                        {sessionStats.averageResponseTime || 0}s
-                      </div>
-                      <div className="text-sm text-gray-400">
-                        Avg Response Time
-                      </div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-orange-400">
-                        {sessionStats.completionRate || 0}%
-                      </div>
-                      <div className="text-sm text-gray-400">
-                        Completion Rate
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Detailed Feedback */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center space-x-3 mb-4">
-                    <CheckCircle className="w-6 h-6 text-green-500" />
-                    <h3 className="font-semibold text-lg">Strengths</h3>
-                  </div>
-                  <ul className="space-y-2">
-                    {result?.strengths?.map((strength, index) => (
-                      <li key={index} className="flex items-start space-x-2">
-                        <Star className="w-4 h-4 text-green-400 mt-0.5 flex-shrink-0" />
-                        <span className="text-gray-300 text-sm">
-                          {strength}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center space-x-3 mb-4">
-                    <TrendingUp className="w-6 h-6 text-yellow-500" />
-                    <h3 className="font-semibold text-lg">
-                      Areas for Improvement
-                    </h3>
-                  </div>
-                  <ul className="space-y-2">
-                    {result?.weaknesses?.map((weakness, index) => (
-                      <li key={index} className="flex items-start space-x-2">
-                        <AlertCircle className="w-4 h-4 text-yellow-400 mt-0.5 flex-shrink-0" />
-                        <span className="text-gray-300 text-sm">
-                          {weakness}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-
-              {/* Recommendations */}
-              <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                <div className="flex items-center space-x-3 mb-4">
-                  <Target className="w-6 h-6 text-purple-500" />
-                  <h3 className="font-semibold text-lg">Recommendations</h3>
-                </div>
-                <ul className="space-y-3">
-                  {result?.improvements?.map((improvement, index) => (
-                    <li key={index} className="flex items-start space-x-3">
-                      <div className="w-6 h-6 bg-purple-500/20 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <span className="text-purple-400 text-sm font-bold">
-                          {index + 1}
-                        </span>
-                      </div>
-                      <span className="text-gray-300">{improvement}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Detailed Analysis */}
-              {result?.detailedAnalysis && (
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center space-x-3 mb-4">
-                    <Brain className="w-6 h-6 text-indigo-500" />
-                    <h3 className="font-semibold text-lg">Detailed Analysis</h3>
-                  </div>
-                  <div className="prose prose-invert max-w-none">
-                    <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">
-                      {result.detailedAnalysis}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Key Skills Assessment */}
-              {keySkills.length > 0 && result?.skillsAssessment && (
-                <div className="bg-gray-800/50 backdrop-blur-lg rounded-2xl p-6 border border-gray-700/50 shadow-2xl">
-                  <div className="flex items-center space-x-3 mb-6">
-                    <Users className="w-6 h-6 text-cyan-500" />
-                    <h3 className="font-semibold text-lg">Skills Assessment</h3>
-                  </div>
-                  <div className="space-y-4">
-                    {keySkills.map((skill, index) => {
-                      const skillScore = result.skillsAssessment[skill] || 0;
-                      return (
+                  {prepLoading ? (
+                    <div className="space-y-3">
+                      {[1, 2, 3, 4].map((i) => (
                         <div
-                          key={index}
-                          className="flex items-center justify-between"
-                        >
-                          <span className="text-gray-300 font-medium">
-                            {skill}
-                          </span>
-                          <div className="flex items-center space-x-3">
-                            <div className="w-32 bg-gray-700 rounded-full h-2">
-                              <div
-                                className="bg-gradient-to-r from-cyan-500 to-blue-500 h-2 rounded-full transition-all duration-1000"
-                                style={{ width: `${skillScore}%` }}
-                              ></div>
-                            </div>
-                            <span className="text-cyan-400 font-bold text-sm w-10">
-                              {skillScore}%
+                          key={i}
+                          className="h-10 rounded-xl bg-[var(--cx-bg-surface)] animate-pulse"
+                        />
+                      ))}
+                    </div>
+                  ) : progress.topics.length === 0 ? (
+                    <p className="text-xs text-[var(--cx-text-secondary)]">
+                      No problem topics available yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {progress.topics.slice(0, 6).map((item) => (
+                        <div key={item.topic} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-[var(--cx-text-primary)] capitalize">
+                              {item.topic}
+                            </span>
+                            <span className="text-[var(--cx-text-secondary)]">
+                              {item.solved}/{item.total} solved ({item.pct}%)
                             </span>
                           </div>
+                          <div className="h-2 rounded-full bg-[var(--cx-bg-surface)] overflow-hidden">
+                            <motion.div
+                              initial={{ width: 0 }}
+                              animate={{ width: `${item.pct}%` }}
+                              transition={{ duration: 0.45 }}
+                              className="h-full rounded-full bg-[var(--cx-accent-lime)]"
+                            />
+                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </motion.div>
 
-              {/* Feedback Status Message */}
-              {error && (
-                <div className="mb-6 bg-red-500/20 border border-red-500/50 rounded-xl p-4 text-center">
-                  <div className="flex items-center justify-center space-x-2 mb-2">
-                    <AlertCircle className="w-5 h-5 text-red-500" />
-                    <span className="font-medium text-red-400">{error}</span>
-                  </div>
-                  <button
-                    onClick={dismissError}
-                    className="text-xs text-gray-400 hover:text-white transition-colors"
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              )}
+              {/* Recommended Next Activities */}
+              <motion.div variants={fadeUpVariant} className="lg:col-span-5 space-y-6">
+                <Card>
+                  <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] flex items-center gap-2 mb-3">
+                    <Sparkles className="w-4 h-4 text-[var(--cx-accent-lime)]" />
+                    Recommended Next Steps
+                  </h2>
 
-              {/* Action Buttons */}
-              <div className="flex justify-center space-x-4 flex-wrap gap-4">
-                <button
-                  onClick={resetInterview}
-                  className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white px-8 py-3 rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 flex items-center space-x-2 font-medium"
-                >
-                  <RotateCcw className="w-5 h-5" />
-                  <span>Start New Interview</span>
-                </button>
-
-                <button
-                  onClick={() => window.print()}
-                  className="bg-gray-700 hover:bg-gray-600 text-white px-8 py-3 rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 flex items-center space-x-2 font-medium"
-                >
-                  <FileText className="w-5 h-5" />
-                  <span>Save Results</span>
-                </button>
-
-                {/* Regenerate Feedback Button */}
-                {!result || Object.keys(result).length === 0 ? (
-                  <button
-                    onClick={async () => {
-                      setLoading(true);
-                      setError(""); // Clear any previous errors
-                      try {
-                        const feedbackResponse =
-                          await generateFeedback(sessionId);
-                        if (feedbackResponse.success && feedbackResponse.data) {
-                          const feedbackData = feedbackResponse.data;
-
-                          if (feedbackData.feedback) {
-                            setResult(feedbackData.feedback);
-                            setSessionStats(feedbackData.sessionStats);
-                          } else {
-                            setResult(feedbackData);
-                            setSessionStats(feedbackData.sessionStats);
-                          }
-
-                          // Scroll to top of results section
-                          document
-                            .getElementById("results-section")
-                            ?.scrollIntoView({ behavior: "smooth" });
-                        } else {
-                          setError(
-                            feedbackResponse.error ||
-                              "Failed to generate feedback. Please try again.",
-                          );
-                        }
-                      } catch (error) {
-                        console.error("Error generating feedback:", error);
-                        setError(
-                          "Failed to generate feedback. Please try again.",
-                        );
-                      } finally {
-                        setLoading(false);
-                      }
-                    }}
-                    disabled={loading}
-                    className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl transition-all duration-300 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 flex items-center space-x-2 font-medium disabled:opacity-70 disabled:cursor-not-allowed"
-                  >
-                    {loading ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                        <span>Generating...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Zap className="w-5 h-5" />
-                        <span>Generate Feedback</span>
-                      </>
+                  <div className="space-y-3">
+                    {progress.roadmap.recommendedTopic && (
+                      <div className="rounded-xl border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--cx-text-primary)] capitalize">
+                            Focus Topic: {progress.roadmap.recommendedTopic.topic}
+                          </span>
+                          <Badge variant="amber" size="sm">
+                            {progress.roadmap.recommendedTopic.remaining} left
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] text-[var(--cx-text-secondary)] mt-1">
+                          {progress.roadmap.recommendedTopic.failedAttempts > 0
+                            ? "Recent failed attempts detected in this topic—review and retry."
+                            : "Continue building coverage in this core interview topic."}
+                        </p>
+                      </div>
                     )}
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
 
-  return null;
+                    {progress.roadmap.recommendedProblems.slice(0, 3).map((prob) => (
+                      <NavLink
+                        key={prob._id}
+                        to={`/problem/${prob._id}`}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] p-3 transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[var(--cx-text-primary)] truncate">
+                            {prob.title}
+                          </p>
+                          <p className="text-[11px] text-[var(--cx-text-secondary)] capitalize">
+                            {prob.difficulty}
+                            {prob.isAttempting ? " · In Progress" : ""}
+                          </p>
+                        </div>
+                        <ArrowRight className="w-3.5 h-3.5 text-[var(--cx-text-secondary)] shrink-0" />
+                      </NavLink>
+                    ))}
+
+                    <button
+                      type="button"
+                      onClick={() => navigate("/study/system-design")}
+                      className="w-full flex items-center justify-between gap-3 rounded-xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] p-3 text-left transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Layers className="w-4 h-4 text-[var(--cx-accent-sky)]" />
+                        <div>
+                          <p className="text-xs font-semibold text-[var(--cx-text-primary)]">
+                            System Design Practice
+                          </p>
+                          <p className="text-[11px] text-[var(--cx-text-secondary)]">
+                            Review architecture modules & quizzes
+                          </p>
+                        </div>
+                      </div>
+                      <ArrowRight className="w-3.5 h-3.5 text-[var(--cx-text-secondary)]" />
+                    </button>
+                  </div>
+                </Card>
+
+                {/* Practice History */}
+                <Card>
+                  <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] mb-3">
+                    Recent Practice History
+                  </h2>
+                  {mockHistory.length === 0 &&
+                  progress.activity.recentSubmissions.length === 0 ? (
+                    <p className="text-xs text-[var(--cx-text-secondary)]">
+                      Complete a mock interview or solve a DSA problem to see your practice history here.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {mockHistory.map((item) => (
+                        <div
+                          key={item.sessionId}
+                          className="rounded-xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] p-3 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-[var(--cx-text-primary)]">
+                              AI Mock Interview
+                            </span>
+                            <Badge variant="sky" size="sm">
+                              {item.questionsAnswered} Qs
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-[var(--cx-text-secondary)] mt-1">
+                            {new Date(item.completedAt).toLocaleString()}
+                          </p>
+                        </div>
+                      ))}
+                      {progress.activity.recentSubmissions.slice(0, 3).map((sub) => (
+                        <div
+                          key={sub._id}
+                          className="rounded-xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] p-3 text-xs flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-medium text-[var(--cx-text-primary)] truncate">
+                              {sub.title}
+                            </p>
+                            <p className="text-[11px] text-[var(--cx-text-secondary)] capitalize">
+                              {sub.difficulty} · {sub.status}
+                            </p>
+                          </div>
+                          <NavLink
+                            to={`/problem/${sub.problemId?._id || sub.problemId}`}
+                            className="text-[11px] font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] underline shrink-0"
+                          >
+                            Open
+                          </NavLink>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </motion.div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: AI MOCK INTERVIEW */}
+        {activeTab === "mock" && (
+          <div className="space-y-6">
+            {interviewError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 px-4 py-3 text-xs text-[var(--cx-status-error)] flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{interviewError}</span>
+              </div>
+            )}
+
+            {stage === "setup" && (
+              <Card>
+                <div className="max-w-xl mx-auto py-8 text-center space-y-5">
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] flex items-center justify-center">
+                    <Bot className="w-7 h-7 text-[var(--cx-text-primary)]" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h2 className="text-lg font-semibold text-[var(--cx-text-primary)]">
+                      Resume-Based AI Mock Interview
+                    </h2>
+                    <p className="text-xs text-[var(--cx-text-secondary)]">
+                      Upload your resume (PDF, TXT, DOC, or DOCX) to start a timed 5-question technical interview tailored to your skills.
+                    </p>
+                  </div>
+
+                  <label className="block rounded-2xl border border-dashed border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] p-8 transition-colors cursor-pointer">
+                    <input
+                      type="file"
+                      accept=".pdf,.txt,.doc,.docx"
+                      onChange={handleFileUpload}
+                      disabled={interviewLoading}
+                      className="hidden"
+                    />
+                    {interviewLoading ? (
+                      <div className="flex flex-col items-center gap-2 text-xs text-[var(--cx-text-secondary)]">
+                        <Loader2 className="w-6 h-6 animate-spin text-[var(--cx-text-primary)]" />
+                        <span>Analyzing resume & preparing first question...</span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-2 text-xs text-[var(--cx-text-secondary)]">
+                        <Upload className="w-6 h-6 text-[var(--cx-text-primary)]" />
+                        <span className="font-semibold text-[var(--cx-text-primary)]">
+                          Click to upload resume
+                        </span>
+                        <span>PDF, TXT, DOC, or DOCX up to 10MB</span>
+                      </div>
+                    )}
+                  </label>
+                </div>
+              </Card>
+            )}
+
+            {stage === "interview" && (
+              <div className="space-y-4">
+                <Card>
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <Badge variant="lime" size="sm">
+                        Question {questionCount} / 5
+                      </Badge>
+                      <div className="w-32 h-2 rounded-full bg-[var(--cx-bg-surface)] overflow-hidden">
+                        <div
+                          className="h-full bg-[var(--cx-accent-lime)] transition-all"
+                          style={{ width: `${interviewProgressPct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-mono text-[var(--cx-text-primary)]">
+                        <Clock className="w-3.5 h-3.5" />
+                        {Math.floor(timeLeft / 60)}:
+                        {String(timeLeft % 60).padStart(2, "0")}
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleEndInterview}
+                        disabled={isEnding}
+                      >
+                        End Interview
+                      </Button>
+                    </div>
+                  </div>
+
+                  {keySkills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-3 pt-3 border-t border-[var(--cx-border-subtle)]">
+                      {keySkills.map((skill) => (
+                        <span
+                          key={skill}
+                          className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--cx-bg-surface)] border border-[var(--cx-border-subtle)] text-[var(--cx-text-secondary)]"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+
+                <Card>
+                  <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
+                    {messages.map((msg, idx) => (
+                      <div
+                        key={idx}
+                        className={`flex items-start gap-3 ${
+                          msg.role === "user" ? "flex-row-reverse" : ""
+                        }`}
+                      >
+                        <div className="w-8 h-8 rounded-full bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] flex items-center justify-center shrink-0">
+                          {msg.role === "user" ? (
+                            <User className="w-4 h-4 text-[var(--cx-text-primary)]" />
+                          ) : (
+                            <Bot className="w-4 h-4 text-[var(--cx-accent-sky)]" />
+                          )}
+                        </div>
+                        <div
+                          className={`rounded-2xl px-4 py-3 text-xs leading-relaxed max-w-[80%] border ${
+                            msg.role === "user"
+                              ? "bg-[var(--cx-bg-elevated)] border-[var(--cx-border-strong)] text-[var(--cx-text-primary)]"
+                              : "bg-[var(--cx-bg-surface)] border-[var(--cx-border-subtle)] text-[var(--cx-text-primary)]"
+                          }`}
+                        >
+                          {msg.content}
+                        </div>
+                      </div>
+                    ))}
+                    {isTyping && (
+                      <div className="flex items-center gap-2 text-xs text-[var(--cx-text-secondary)]">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Interviewer is thinking...
+                      </div>
+                    )}
+                    <div ref={messagesEndRef} />
+                  </div>
+
+                  <div className="mt-4 pt-4 border-t border-[var(--cx-border-subtle)] flex items-end gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleRecording}
+                      aria-label={isRecording ? "Stop recording" : "Start voice input"}
+                      className={`p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                        isRecording
+                          ? "border-[#EF4444]/40 bg-[#EF4444]/15 text-[var(--cx-status-error)]"
+                          : "border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] text-[var(--cx-text-primary)]"
+                      }`}
+                    >
+                      {isRecording ? (
+                        <MicOff className="w-4 h-4" />
+                      ) : (
+                        <Mic className="w-4 h-4" />
+                      )}
+                    </button>
+
+                    <textarea
+                      rows={2}
+                      value={textInput}
+                      onChange={(e) => setTextInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          handleUserAnswer(textInput);
+                        }
+                      }}
+                      placeholder="Type your response or use the microphone..."
+                      className="flex-1 px-3.5 py-2.5 rounded-xl bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)] resize-none"
+                    />
+
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => handleUserAnswer(textInput)}
+                      disabled={interviewLoading || !textInput.trim()}
+                    >
+                      <Send className="w-3.5 h-3.5 mr-1.5" />
+                      Send
+                    </Button>
+                  </div>
+                </Card>
+              </div>
+            )}
+
+            {stage === "results" && (
+              <Card>
+                <div className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h2 className="text-base font-semibold text-[var(--cx-text-primary)] flex items-center gap-2">
+                        <Award className="w-4 h-4 text-[var(--cx-accent-lime)]" />
+                        Mock Interview Feedback
+                      </h2>
+                      <p className="text-xs text-[var(--cx-text-secondary)]">
+                        Summary and AI evaluation from your completed session.
+                      </p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={resetInterview}>
+                      <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+                      New Interview
+                    </Button>
+                  </div>
+
+                  {sessionStats && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="rounded-xl bg-[var(--cx-bg-surface)] border border-[var(--cx-border-subtle)] p-3">
+                        <div className="text-[11px] text-[var(--cx-text-secondary)]">
+                          Questions Answered
+                        </div>
+                        <div className="text-lg font-bold text-[var(--cx-text-primary)]">
+                          {sessionStats.questionsAnswered ?? questionCount}
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-[var(--cx-bg-surface)] border border-[var(--cx-border-subtle)] p-3">
+                        <div className="text-[11px] text-[var(--cx-text-secondary)]">
+                          Completion
+                        </div>
+                        <div className="text-lg font-bold text-[var(--cx-text-primary)]">
+                          {sessionStats.completionRate ?? 100}%
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-[var(--cx-bg-surface)] border border-[var(--cx-border-subtle)] p-3">
+                        <div className="text-[11px] text-[var(--cx-text-secondary)]">
+                          Duration
+                        </div>
+                        <div className="text-lg font-bold text-[var(--cx-text-primary)]">
+                          {sessionStats.duration ?? 0}s
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-[var(--cx-bg-surface)] border border-[var(--cx-border-subtle)] p-3">
+                        <div className="text-[11px] text-[var(--cx-text-secondary)]">
+                          Avg Response
+                        </div>
+                        <div className="text-lg font-bold text-[var(--cx-text-primary)]">
+                          {sessionStats.averageResponseTime ?? 0}s
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="rounded-xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] p-4 text-xs text-[var(--cx-text-primary)] whitespace-pre-wrap leading-relaxed">
+                    {typeof result?.feedback === "string"
+                      ? result.feedback
+                      : JSON.stringify(result?.feedback || result, null, 2)}
+                  </div>
+                </div>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: DSA READINESS */}
+        {activeTab === "dsa" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <Card className="lg:col-span-5">
+              <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] mb-4">
+                Difficulty Readiness Breakdown
+              </h2>
+              <div className="space-y-4">
+                {["easy", "medium", "hard"].map((diff) => {
+                  const stat = progress.difficultyBreakdown[diff];
+                  return (
+                    <div key={diff} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="capitalize font-medium text-[var(--cx-text-primary)]">
+                          {diff}
+                        </span>
+                        <span className="text-[var(--cx-text-secondary)]">
+                          {stat.solved} / {stat.total} ({stat.pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-[var(--cx-bg-surface)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[var(--cx-accent-sky)] transition-all"
+                          style={{ width: `${stat.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+
+            <Card className="lg:col-span-7">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-sm font-semibold text-[var(--cx-text-primary)]">
+                  Recommended Interview Problems
+                </h2>
+                <NavLink
+                  to="/dsa-progress"
+                  className="text-xs font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] underline underline-offset-4"
+                >
+                  Open DSA Progress →
+                </NavLink>
+              </div>
+              {progress.roadmap.recommendedProblems.length === 0 ? (
+                <p className="text-xs text-[var(--cx-text-secondary)]">
+                  All available problems solved! Explore Arena contests for timed practice.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {progress.roadmap.recommendedProblems.map((prob) => (
+                    <NavLink
+                      key={prob._id}
+                      to={`/problem/${prob._id}`}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] p-3.5 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[var(--cx-text-primary)] truncate">
+                          {prob.title}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-[var(--cx-text-secondary)]">
+                          <span className="capitalize">{prob.difficulty}</span>
+                          {(Array.isArray(prob.tags) ? prob.tags : [])
+                            .slice(0, 3)
+                            .map((tag) => (
+                              <span key={tag}>· {tag}</span>
+                            ))}
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm">
+                        Solve
+                      </Button>
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        )}
+      </motion.div>
+    </AppShell>
+  );
 };
 
 export default Interview;

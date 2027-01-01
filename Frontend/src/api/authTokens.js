@@ -78,6 +78,7 @@ const TEAM_OWNED_ROUTES = [
 const ACADEMY_OWNED_ROUTES = [
   "/study",
   "/stats",
+  "/dsa-progress",
   "/problems",
   "/problem/",
   "/playlists",

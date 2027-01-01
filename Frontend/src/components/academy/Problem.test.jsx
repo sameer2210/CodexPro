@@ -1,9 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
-const mockGet = vi.fn();
-const dispatch = vi.fn();
+const { mockGet, mockDispatch } = vi.hoisted(() => ({
+  mockGet: vi.fn(),
+  mockDispatch: vi.fn(),
+}));
 
 vi.mock("../../utils/axiosClient", () => ({
   default: {
@@ -13,12 +15,38 @@ vi.mock("../../utils/axiosClient", () => ({
 }));
 
 vi.mock("react-redux", () => ({
-  useDispatch: () => dispatch,
+  useDispatch: () => mockDispatch,
   useSelector: (sel) =>
     sel({
       auth: { user: { _id: "u1", username: "alice" } },
       problem: { solvedProblems: [], loading: false, error: null },
     }),
+}));
+
+vi.mock("../../store/hooks", () => ({
+  useAppSelector: (sel) =>
+    sel({
+      auth: { isAuthenticated: true, user: { _id: "u1", firstName: "Alice" } },
+      notifications: { unreadCount: 0, items: [] },
+      socket: { connected: true },
+    }),
+  useAppDispatch: () => mockDispatch,
+}));
+
+vi.mock("../../context/ThemeContext", () => ({
+  useTheme: () => ({ isDarkMode: true, toggleTheme: vi.fn() }),
+}));
+
+vi.mock("../../context/AuthContext", () => ({
+  useAuth: () => ({ user: { _id: "u1" }, isAuthenticated: true, logout: vi.fn() }),
+}));
+
+vi.mock("../layout/Sidebar", () => ({
+  default: () => <div data-testid="sidebar" />,
+}));
+
+vi.mock("../layout/GlobalCommandSearch", () => ({
+  default: () => <div data-testid="global-command-search" />,
 }));
 
 vi.mock("sonner", () => ({
@@ -27,14 +55,14 @@ vi.mock("sonner", () => ({
 
 import Problem from "./Problem";
 
-describe("Problem (/problems)", () => {
+describe("DSA Progress (/dsa-progress)", () => {
   beforeEach(() => {
     mockGet.mockReset();
-    dispatch.mockReset();
-    dispatch.mockReturnValue({ unwrap: () => Promise.resolve([]) });
+    mockDispatch.mockReset();
+    mockDispatch.mockReturnValue({ unwrap: () => Promise.resolve([]) });
   });
 
-  it("renders problems list without TypeError on state.problem", async () => {
+  it("renders problems list and DSA Progress analytics without TypeError", async () => {
     mockGet.mockImplementation((url) => {
       if (url === "/problem/getAllProblems") {
         return Promise.resolve({
@@ -43,10 +71,57 @@ describe("Problem (/problems)", () => {
               _id: "p1",
               title: "Two Sum",
               difficulty: "easy",
-              tags: ["array"],
+              tags: ["Arrays"],
               description: "Find two numbers",
             },
+            {
+              _id: "p2",
+              title: "Valid Parentheses",
+              difficulty: "easy",
+              tags: ["Stacks"],
+              description: "Match brackets",
+            },
           ],
+        });
+      }
+      if (url === "/problem/profile/allProblems") {
+        return Promise.resolve({
+          data: {
+            problems: [
+              {
+                _id: "p1",
+                title: "Two Sum",
+                difficulty: "easy",
+                tags: ["Arrays"],
+                isSolved: true,
+                isAttempting: false,
+              },
+              {
+                _id: "p2",
+                title: "Valid Parentheses",
+                difficulty: "easy",
+                tags: ["Stacks"],
+                isSolved: false,
+                isAttempting: false,
+              },
+            ],
+          },
+        });
+      }
+      if (url === "/user/submissions") {
+        return Promise.resolve({
+          data: {
+            submissions: [
+              {
+                _id: "s1",
+                problemId: "p1",
+                title: "Two Sum",
+                difficulty: "easy",
+                status: "Accepted",
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          },
         });
       }
       return Promise.resolve({ data: { data: [] } });
@@ -58,7 +133,15 @@ describe("Problem (/problems)", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Two Sum")).toBeInTheDocument();
+    expect(await screen.findAllByText("Two Sum")).toHaveLength(2);
+    expect(screen.getByText("DSA Progress")).toBeInTheDocument();
+    expect(screen.getByText("Topic-wise Learning Analysis")).toBeInTheDocument();
+
+    // Filter by search
+    fireEvent.change(screen.getByLabelText(/search problems/i), {
+      target: { value: "Valid" },
+    });
+    expect(screen.getByText("Valid Parentheses")).toBeInTheDocument();
   });
 
   it("renders safely on API failure without crashing", async () => {

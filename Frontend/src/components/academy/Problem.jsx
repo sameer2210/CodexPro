@@ -1,66 +1,71 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { useSelector, useDispatch } from "react-redux";
-import { fetchSolvedProblems } from "../../store/slices/problemSlice";
+import { useDispatch, useSelector } from "react-redux";
 import {
-  Search,
-  Filter,
-  Trophy,
-  Clock,
-  Users,
-  Star,
-  ChevronDown,
-  Play,
-  CheckCircle,
+  Activity,
+  AlertCircle,
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  CheckCircle2,
+  ChevronRight,
   Circle,
-  Zap,
-  Target,
-  Brain,
+  Clock,
+  Flame,
+  Folder,
+  FolderPlus,
   Grid,
   List,
-  ArrowUpDown,
-  Eye,
-  BookOpen,
-  Code,
-  TrendingUp,
-  Award,
-  Flame,
-  ArrowLeft,
-  Plus,
-  FolderPlus,
   ListPlus,
-  X,
-  Folder,
-  Calendar,
-  BarChart3,
+  Play,
+  Plus,
+  Search,
   Sparkles,
-  Rocket,
-  Crown,
-  ChevronRight,
-  Timer,
-  Activity,
-  Lightbulb,
-  CodeIcon,
-  Hash,
-  Database,
-  Layers,
-  GitBranch,
-  Calculator,
-  SlidersHorizontal,
+  Target,
+  TrendingUp,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { fetchSolvedProblems } from "../../store/slices/problemSlice";
 import axiosClient from "../../utils/axiosClient";
+import computeDsaProgress from "../../utils/dsaProgress";
+import AppShell from "../layout/AppShell";
+import Card from "../ui/Card";
+import Button from "../ui/Button";
+import Badge from "../ui/Badge";
+import Modal from "../ui/Modal";
+import { fadeUpVariant, staggerContainerVariant } from "../../lib/motion";
+
+const formatShortDate = (value) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
 
 const Problem = ({ embedded = false }) => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { user } = useSelector((state) => state.auth);
   const problemState = useSelector((state) => state.problem);
   const solvedProblems = Array.isArray(problemState?.solvedProblems)
     ? problemState.solvedProblems
     : [];
+
   const [problems, setProblems] = useState([]);
+  const [profileProblems, setProfileProblems] = useState([]);
+  const [submissions, setSubmissions] = useState([]);
+  const [streaks, setStreaks] = useState({ currentStreak: 0, maxStreak: 0 });
+  const [heatmap, setHeatmap] = useState([]);
+  const [playlists, setPlaylists] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+
+  const [potd, setPotd] = useState(null);
+  const [potdLoading, setPotdLoading] = useState(!embedded);
+  const [potdError, setPotdError] = useState(null);
+
   const [filters, setFilters] = useState({
     difficulty: "all",
     tag: "all",
@@ -69,29 +74,109 @@ const Problem = ({ embedded = false }) => {
   });
   const [sortBy, setSortBy] = useState("title");
   const [viewMode, setViewMode] = useState("card");
-  const [showFilters, setShowFilters] = useState(false);
-  const [stats, setStats] = useState({
-    total: 0,
-    solved: 0,
-    easy: 0,
-    medium: 0,
-    hard: 0,
-  });
-  const [playlists, setPlaylists] = useState([]);
+  const [activityTab, setActivityTab] = useState("solved"); // solved | attempted | history
+
+  // Playlist modals
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [playlistLoading, setPlaylistLoading] = useState(false);
   const [selectedProblemForPlaylist, setSelectedProblemForPlaylist] =
     useState(null);
   const [showAddToPlaylistModal, setShowAddToPlaylistModal] = useState(false);
-  const [playlistLoading, setPlaylistLoading] = useState(false);
   const [addingToPlaylist, setAddingToPlaylist] = useState(false);
-  const [initialLoad, setInitialLoad] = useState(true);
-  const [allProblems, setAllProblems] = useState([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [potd, setPotd] = useState(null);
-  const [potdLoading, setPotdLoading] = useState(!embedded);
-  const [potdError, setPotdError] = useState(null);
+
+  const fetchAllData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setLoadError(null);
+
+      const [
+        allProblemsRes,
+        playlistsRes,
+        profileAllRes,
+        submissionsRes,
+        streaksRes,
+        heatmapRes,
+      ] = await Promise.allSettled([
+        axiosClient.get("/problem/getAllProblems"),
+        user ? axiosClient.get("/playlists/user") : Promise.resolve({ data: [] }),
+        user
+          ? axiosClient.get("/problem/profile/allProblems")
+          : Promise.resolve({ data: null }),
+        user
+          ? axiosClient.get("/user/submissions")
+          : Promise.resolve({ data: null }),
+        user ? axiosClient.get("/user/streaks") : Promise.resolve({ data: null }),
+        user ? axiosClient.get("/user/heatmap") : Promise.resolve({ data: null }),
+      ]);
+
+      if (allProblemsRes.status === "rejected") {
+        throw allProblemsRes.reason || new Error("Failed to load problems");
+      }
+
+      const rawProblems = Array.isArray(allProblemsRes.value?.data)
+        ? allProblemsRes.value.data
+        : Array.isArray(allProblemsRes.value?.data?.problems)
+          ? allProblemsRes.value.data.problems
+          : [];
+      setProblems(rawProblems);
+
+      if (playlistsRes.status === "fulfilled") {
+        const pData = playlistsRes.value?.data;
+        setPlaylists(
+          Array.isArray(pData)
+            ? pData
+            : Array.isArray(pData?.playlists)
+              ? pData.playlists
+              : [],
+        );
+      }
+
+      if (profileAllRes.status === "fulfilled" && profileAllRes.value?.data) {
+        setProfileProblems(
+          Array.isArray(profileAllRes.value.data.problems)
+            ? profileAllRes.value.data.problems
+            : [],
+        );
+      }
+
+      if (submissionsRes.status === "fulfilled" && submissionsRes.value?.data) {
+        setSubmissions(
+          Array.isArray(submissionsRes.value.data.submissions)
+            ? submissionsRes.value.data.submissions
+            : [],
+        );
+      }
+
+      if (streaksRes.status === "fulfilled" && streaksRes.value?.data) {
+        setStreaks({
+          currentStreak: streaksRes.value.data.currentStreak || 0,
+          maxStreak: streaksRes.value.data.maxStreak || 0,
+        });
+      }
+
+      if (heatmapRes.status === "fulfilled" && heatmapRes.value?.data) {
+        setHeatmap(
+          Array.isArray(heatmapRes.value.data.submissions)
+            ? heatmapRes.value.data.submissions
+            : [],
+        );
+      }
+    } catch (err) {
+      setLoadError(
+        err?.response?.data?.message || err?.message || "Error loading problems",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchAllData();
+    if (user) {
+      dispatch(fetchSolvedProblems());
+    }
+  }, [dispatch, fetchAllData, user]);
 
   useEffect(() => {
     if (embedded) return undefined;
@@ -99,17 +184,15 @@ const Problem = ({ embedded = false }) => {
     setPotdLoading(true);
     setPotdError(null);
     axiosClient
-      .get("/arena/daily")
+      .get("/api/arena/daily-problem")
       .then((res) => {
         if (!cancelled) {
           setPotd(res?.data?.problem || null);
         }
       })
-      .catch((err) => {
+      .catch(() => {
         if (!cancelled) {
-          setPotdError(
-            err?.response?.data?.message || "Unable to load Problem of the Day",
-          );
+          setPotdError("Could not load Problem of the Day.");
         }
       })
       .finally(() => {
@@ -120,1560 +203,976 @@ const Problem = ({ embedded = false }) => {
     };
   }, [embedded]);
 
-  // Get unique tags from problems
-  const uniqueTags = React.useMemo(() => {
-    const tagSet = new Set();
-    if (Array.isArray(problems)) {
-      problems.forEach((problem) => {
-        const tags = Array.isArray(problem.tags)
-          ? problem.tags
-          : typeof problem.tags === "string"
-            ? [problem.tags]
-            : [];
-        tags.forEach((tag) => tagSet.add(tag));
-      });
+  const solvedIdSet = useMemo(() => {
+    const ids = new Set();
+    for (const item of solvedProblems) {
+      const id = typeof item === "string" ? item : item?._id;
+      if (id) ids.add(String(id));
     }
-    return Array.from(tagSet).sort();
-  }, [problems]);
+    for (const item of profileProblems) {
+      if (item?.isSolved && item?._id) ids.add(String(item._id));
+    }
+    return ids;
+  }, [solvedProblems, profileProblems]);
 
-  // Initial data fetch
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        const [problemsRes, playlistsRes] = await Promise.all([
-          axiosClient.get("/problem/getAllProblems"),
-          user
-            ? axiosClient.get("/playlists/user")
-            : Promise.resolve({ data: [] }),
-        ]);
+  const attemptingIdSet = useMemo(() => {
+    const ids = new Set();
+    for (const item of profileProblems) {
+      if (item?.isAttempting && !item?.isSolved && item?._id) {
+        ids.add(String(item._id));
+      }
+    }
+    return ids;
+  }, [profileProblems]);
 
-        const rawProblems = problemsRes.data;
-        const fetchedProblems = Array.isArray(rawProblems)
-          ? rawProblems
-          : Array.isArray(rawProblems?.problems)
-            ? rawProblems.problems
-            : Array.isArray(rawProblems?.data)
-              ? rawProblems.data
-              : [];
-        setLoadError(null);
-        setAllProblems(fetchedProblems); // ➊ keep it flat
-        setProblems(fetchedProblems.slice(0, 15));
-        setHasMore(fetchedProblems.length > 15);
-        setPage(1);
-        if (user && initialLoad) {
-          setPlaylists(playlistsRes.data?.data || playlistsRes.data || []);
-          // Fetch solved problems only if they haven't been fetched yet
-          if (solvedProblems.length === 0) {
-            try {
-              await dispatch(fetchSolvedProblems()).unwrap();
-              setInitialLoad(false);
-            } catch (error) {
-              console.error("Error dispatching fetchSolvedProblems:", error);
-              toast.error("Failed to load solved problems. Please try again.");
-            }
-          }
+  // Merge status onto problems list so progress calculations work even if /profile/allProblems wasn't returned
+  const enrichedProblems = useMemo(() => {
+    const source = profileProblems.length > 0 ? profileProblems : problems;
+    return source.map((p) => {
+      const pid = String(p._id);
+      const isSolved = Boolean(p.isSolved || solvedIdSet.has(pid));
+      const isAttempting = Boolean(
+        !isSolved && (p.isAttempting || attemptingIdSet.has(pid)),
+      );
+      return { ...p, isSolved, isAttempting };
+    });
+  }, [attemptingIdSet, problems, profileProblems, solvedIdSet]);
+
+  const progress = useMemo(
+    () =>
+      computeDsaProgress({
+        problems: enrichedProblems,
+        submissions,
+        streaks,
+        heatmap,
+      }),
+    [enrichedProblems, heatmap, streaks, submissions],
+  );
+
+  const availableTags = useMemo(
+    () => progress.topics.map((t) => t.topic),
+    [progress.topics],
+  );
+
+  const filteredProblems = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    const diffOrder = { easy: 1, medium: 2, hard: 3 };
+
+    return problems
+      .map((p) => {
+        const pid = String(p._id);
+        const isSolved = solvedIdSet.has(pid);
+        const isAttempting = !isSolved && attemptingIdSet.has(pid);
+        return { ...p, isSolved, isAttempting };
+      })
+      .filter((p) => {
+        if (
+          filters.difficulty !== "all" &&
+          String(p.difficulty || "").toLowerCase() !== filters.difficulty
+        ) {
+          return false;
         }
-      } catch (err) {
-        console.error("Error fetching data:", err);
-        setLoadError(
-          err?.response?.data?.message ||
-            err?.message ||
-            "Failed to load problems. Please try again.",
-        );
-        toast.error("Failed to load problems. Please try again.");
-      } finally {
-        setLoading(false);
-      }
-    };
+        if (filters.tag !== "all") {
+          const tags = Array.isArray(p.tags)
+            ? p.tags.map((t) => String(t).toLowerCase())
+            : [];
+          if (!tags.includes(filters.tag.toLowerCase())) return false;
+        }
+        if (filters.status === "solved" && !p.isSolved) return false;
+        if (filters.status === "attempted" && !p.isAttempting) return false;
+        if (filters.status === "unsolved" && p.isSolved) return false;
+        if (q) {
+          const titleMatch = String(p.title || "").toLowerCase().includes(q);
+          const tagMatch = (Array.isArray(p.tags) ? p.tags : []).some((t) =>
+            String(t).toLowerCase().includes(q),
+          );
+          if (!titleMatch && !tagMatch) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === "difficulty") {
+          return (
+            (diffOrder[String(a.difficulty || "").toLowerCase()] || 4) -
+            (diffOrder[String(b.difficulty || "").toLowerCase()] || 4)
+          );
+        }
+        return String(a.title || "").localeCompare(String(b.title || ""));
+      });
+  }, [attemptingIdSet, filters, problems, solvedIdSet, sortBy]);
 
-    fetchData();
-  }, [user, dispatch, initialLoad]);
-
-  const fetchMoreProblems = () => {
-    if (!hasMore) return;
-
-    const nextPage = page + 1;
-    const newProblems = allProblems.slice(0, nextPage * 15);
-    setProblems(newProblems);
-    setPage(nextPage);
-    setHasMore(newProblems.length < allProblems.length);
-  };
-
-  useEffect(() => {
-    const handleScroll = () => {
-      if (
-        window.innerHeight + document.documentElement.scrollTop >=
-        document.documentElement.offsetHeight - 200
-      ) {
-        fetchMoreProblems();
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [hasMore, page, allProblems]);
-
-  // Add error display for solved problems fetch failure
-  const solvedProblemsError = problemState?.error || null;
-
-  // Update stats whenever problems or solvedProblems change
-  useEffect(() => {
-    if (problems.length > 0) {
-      const newStats = {
-        total: problems.length,
-        solved: user ? solvedProblems.length : 0,
-        easy: problems.filter((p) => p.difficulty === "easy").length,
-        medium: problems.filter((p) => p.difficulty === "medium").length,
-        hard: problems.filter((p) => p.difficulty === "hard").length,
-      };
-      setStats(newStats);
-      console.log("this is stats", stats);
-    }
-  }, [problems, solvedProblems, user]);
-
-  const filteredProblems = (problems || []).filter((problem) => {
-    const difficultyMatch =
-      filters.difficulty === "all" || problem.difficulty === filters.difficulty;
-
-    const problemTags = Array.isArray(problem.tags)
-      ? problem.tags
-      : typeof problem.tags === "string"
-        ? [problem.tags]
-        : [];
-    const tagMatch = filters.tag === "all" || problemTags.includes(filters.tag);
-
-    const statusMatch =
-      filters.status === "all" ||
-      (filters.status === "solved" &&
-        solvedProblems.some((sp) => sp._id === problem._id)) ||
-      (filters.status === "unsolved" &&
-        !solvedProblems.some((sp) => sp._id === problem._id));
-    const searchMatch =
-      filters.search === "" ||
-      problem.title.toLowerCase().includes(filters.search.toLowerCase()) ||
-      (problem.description &&
-        problem.description
-          .toLowerCase()
-          .includes(filters.search.toLowerCase()));
-
-    return difficultyMatch && tagMatch && statusMatch && searchMatch;
-  });
-
-  const sortedProblems = [...filteredProblems].sort((a, b) => {
-    switch (sortBy) {
-      case "difficulty": {
-        const diffOrder = { easy: 1, medium: 2, hard: 3 };
-        return diffOrder[a.difficulty] - diffOrder[b.difficulty];
-      }
-      case "title":
-        return a.title.localeCompare(b.title);
-      case "acceptance":
-        return (b.acceptance || 0) - (a.acceptance || 0);
-      default:
-        return 0;
-    }
-  });
-
-  const getDifficultyColor = (difficulty) => {
-    switch (difficulty) {
-      case "easy":
-        return "text-emerald-400 bg-emerald-400/10 border-emerald-400/30 shadow-emerald-400/20";
-      case "medium":
-        return "text-amber-400 bg-amber-400/10 border-amber-400/30 shadow-amber-400/20";
-      case "hard":
-        return "text-rose-400 bg-rose-400/10 border-rose-400/30 shadow-rose-400/20";
-      default:
-        return "text-slate-400 bg-slate-400/10 border-slate-400/30";
-    }
-  };
-
-  const getDifficultyIcon = (difficulty) => {
-    switch (difficulty) {
-      case "easy":
-        return <Target className="w-4 h-4" />;
-      case "medium":
-        return <Zap className="w-4 h-4" />;
-      case "hard":
-        return <Brain className="w-4 h-4" />;
-      default:
-        return <Circle className="w-4 h-4" />;
-    }
-  };
-
-  const isProblemSolved = (problemId) => {
-    if (!solvedProblems || !Array.isArray(solvedProblems)) {
-      return false;
-    }
-    // Check if the first element is a string (problem ID) or an object
-    if (typeof solvedProblems[0] === "string") {
-      return solvedProblems.includes(problemId);
-    }
-    // Original logic for array of objects
-    return solvedProblems.some((sp) => sp && sp._id === problemId);
-  };
-
-  // Add a function to refresh solved problems
-  const refreshSolvedProblems = async () => {
-    if (user) {
-      try {
-        await dispatch(fetchSolvedProblems()).unwrap();
-        console.log("Solved problems refreshed");
-      } catch (error) {
-        console.error("Error refreshing solved problems:", error);
-      }
-    }
-  };
-
-  const handleCreatePlaylist = async () => {
+  const handleCreatePlaylist = async (e) => {
+    e.preventDefault();
+    if (!newPlaylistName.trim()) return;
     try {
-      if (!newPlaylistName.trim()) {
-        toast.error("Playlist name cannot be empty");
-        return;
-      }
-
       setPlaylistLoading(true);
       const { data } = await axiosClient.post("/playlists", {
-        name: newPlaylistName,
+        name: newPlaylistName.trim(),
       });
-
-      setPlaylists((prevPlaylists) => [
-        ...prevPlaylists,
-        {
-          _id: data.data._id,
-          name: data.data.name,
-          user: data.data.user,
-          problems: data.data.problems || [],
-        },
-      ]);
-
+      const created = data?.playlist || data;
+      if (created) {
+        setPlaylists((prev) => [created, ...prev]);
+      }
       setNewPlaylistName("");
       setShowPlaylistModal(false);
-      toast.success("Playlist created successfully!");
+      toast.success("Playlist created");
     } catch (err) {
-      console.error("Error creating playlist:", err);
-      toast.error(err.response?.data?.message || "Failed to create playlist");
+      toast.error(err?.response?.data?.message || "Failed to create playlist");
     } finally {
       setPlaylistLoading(false);
     }
   };
 
-  const handleAddToPlaylist = async (playlistId) => {
+  const handleAddProblemToPlaylist = async (playlistId) => {
+    if (!selectedProblemForPlaylist) return;
     try {
       setAddingToPlaylist(true);
       await axiosClient.post(`/playlists/${playlistId}/problems`, {
-        problemId: selectedProblemForPlaylist,
+        problemId: selectedProblemForPlaylist._id,
       });
-
-      const problemToAdd = problems.find(
-        (p) => p._id === selectedProblemForPlaylist,
-      );
-
-      if (!problemToAdd) {
-        throw new Error("Problem not found");
-      }
-
-      setPlaylists((prevPlaylists) =>
-        prevPlaylists.map((playlist) =>
-          playlist._id === playlistId
-            ? {
-                ...playlist,
-                problems: [
-                  ...(playlist.problems || []),
-                  {
-                    _id: problemToAdd._id,
-                    title: problemToAdd.title,
-                    difficulty: problemToAdd.difficulty,
-                    tags: problemToAdd.tags,
-                    acceptance: problemToAdd.acceptance,
-                  },
-                ],
-              }
-            : playlist,
-        ),
-      );
-
-      toast.success("Problem added to playlist successfully!");
+      toast.success("Added problem to playlist");
       setShowAddToPlaylistModal(false);
+      setSelectedProblemForPlaylist(null);
     } catch (err) {
-      console.error("Error adding problem to playlist:", err);
       toast.error(
-        err.response?.data?.message || "Failed to add problem to playlist",
+        err?.response?.data?.message || "Failed to add problem to playlist",
       );
     } finally {
       setAddingToPlaylist(false);
     }
   };
 
-  const getTagIcon = (tag) => {
-    const tagIcons = {
-      Array: <Database className="w-3 h-3" />,
-      String: <Hash className="w-3 h-3" />,
-      "Hash Table": <Grid className="w-3 h-3" />,
-      "Dynamic Programming": <Layers className="w-3 h-3" />,
-      Math: <Calculator className="w-3 h-3" />,
-      Sorting: <ArrowUpDown className="w-3 h-3" />,
-      Greedy: <Target className="w-3 h-3" />,
-      "Depth-First Search": <GitBranch className="w-3 h-3" />,
-      "Binary Search": <Search className="w-3 h-3" />,
-      Tree: <GitBranch className="w-3 h-3" />,
-      Graph: <Activity className="w-3 h-3" />,
-    };
-    return tagIcons[tag] || <Code className="w-3 h-3" />;
-  };
+  const maxWeeklyCount = useMemo(
+    () => Math.max(1, ...progress.activity.weeklyActivity.map((d) => d.count)),
+    [progress.activity.weeklyActivity],
+  );
 
-  const clearAllFilters = () => {
-    setFilters({
-      difficulty: "all",
-      tag: "all",
-      status: "all",
-      search: "",
-    });
-    setShowFilters(false);
-  };
+  const content = (
+    <motion.div
+      variants={staggerContainerVariant}
+      initial="hidden"
+      animate="visible"
+      className="space-y-6"
+    >
+      {/* Problem of the Day */}
+      {!embedded && (
+        <motion.div variants={fadeUpVariant}>
+          <Card>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center gap-2">
+                  <Flame className="w-4 h-4 text-[var(--cx-accent-coral)] shrink-0" />
+                  <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--cx-text-muted)]">
+                    Problem of the Day
+                  </span>
+                </div>
+                {potdLoading ? (
+                  <div className="h-6 w-52 rounded-[8px] bg-[var(--cx-bg-surface)] animate-pulse" />
+                ) : potdError ? (
+                  <p className="text-xs text-[var(--cx-status-error)]">{potdError}</p>
+                ) : potd ? (
+                  <>
+                    <h2 className="text-lg font-medium tracking-[-0.02em] text-[var(--cx-text-primary)] truncate">
+                      {potd.title}
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <Badge variant="default" size="sm" className="capitalize">
+                        {potd.difficulty}
+                      </Badge>
+                      {(Array.isArray(potd.tags) ? potd.tags : [])
+                        .slice(0, 3)
+                        .map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded-full bg-[var(--cx-bg-surface)] border border-[var(--cx-border-subtle)] text-[var(--cx-text-secondary)] text-[11px]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs text-[var(--cx-text-secondary)]">
+                    No Problem of the Day assigned yet.
+                  </p>
+                )}
+              </div>
 
-  const hasActiveFilters =
-    filters.difficulty !== "all" ||
-    filters.tag !== "all" ||
-    filters.status !== "all" ||
-    filters.search !== "";
+              {potd && !potdLoading && !potdError && (
+                <NavLink
+                  to={`/problem/${potd._id}`}
+                  className="h-9 px-4 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] hover:bg-[var(--cx-cta-hover-bg)] text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0 self-start sm:self-auto"
+                >
+                  <span>Solve Now</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </NavLink>
+              )}
+            </div>
+          </Card>
+        </motion.div>
+      )}
 
-  if (loading) {
-    return (
-      <div className="cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] flex items-center justify-center">
-        <div className="text-center">
-          <div className="relative">
-            <div className="animate-spin rounded-full h-12 w-12 border-2 border-[var(--cx-border-subtle)] border-t-[var(--cx-text-primary)] mx-auto mb-4"></div>
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-[15px] border border-[#EF4444]/30 bg-[#EF4444]/10 p-4 flex items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-2 text-xs text-[var(--cx-status-error)]">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>Error loading problems: {loadError}</span>
           </div>
-          <div className="text-[var(--cx-text-primary)] font-medium text-sm">Loading Problems...</div>
-          <div className="text-[var(--cx-text-muted)] text-xs mt-1">
-            Preparing your coding journey
+          <Button variant="outline" size="sm" onClick={fetchAllData}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {/* A. Overall Progress */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <Card>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+              Total DSA
+            </span>
+            <BookOpen className="w-4 h-4 text-[var(--cx-accent-sky)]" />
+          </div>
+          <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+            {progress.overall.total}
+          </div>
+          <p className="text-[11px] text-[var(--cx-text-muted)] mt-0.5">
+            Problems available
+          </p>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+              Solved
+            </span>
+            <CheckCircle2 className="w-4 h-4 text-[var(--cx-status-success)]" />
+          </div>
+          <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+            {progress.overall.solved}
+          </div>
+          <p className="text-[11px] text-[var(--cx-text-muted)] mt-0.5">
+            {progress.overall.completionPct}% complete
+          </p>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+              Attempted
+            </span>
+            <Clock className="w-4 h-4 text-[var(--cx-accent-amber)]" />
+          </div>
+          <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+            {progress.overall.attempted}
+          </div>
+          <p className="text-[11px] text-[var(--cx-text-muted)] mt-0.5">
+            In progress
+          </p>
+        </Card>
+
+        <Card>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+              Unsolved
+            </span>
+            <Circle className="w-4 h-4 text-[var(--cx-text-muted)]" />
+          </div>
+          <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+            {progress.overall.unsolved}
+          </div>
+          <p className="text-[11px] text-[var(--cx-text-muted)] mt-0.5">
+            Remaining
+          </p>
+        </Card>
+
+        <Card className="col-span-2 sm:col-span-1">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-medium text-[var(--cx-text-secondary)]">
+              Accuracy
+            </span>
+            <TrendingUp className="w-4 h-4 text-[var(--cx-accent-lime)]" />
+          </div>
+          <div className="text-2xl font-bold text-[var(--cx-text-primary)]">
+            {progress.overall.accuracyPct !== null
+              ? `${progress.overall.accuracyPct}%`
+              : "—"}
+          </div>
+          <p className="text-[11px] text-[var(--cx-text-muted)] mt-0.5">
+            {progress.overall.totalSubmissions > 0
+              ? `${progress.overall.acceptedSubmissions}/${progress.overall.totalSubmissions} accepted`
+              : "No submissions yet"}
+          </p>
+        </Card>
+      </div>
+
+      {/* B. Difficulty Analysis + D. Weekly Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-6">
+          <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] flex items-center gap-2 mb-4">
+            <BarChart3 className="w-4 h-4" />
+            Difficulty Analysis
+          </h2>
+          <div className="space-y-4">
+            {[
+              { key: "easy", label: "Easy", barClass: "bg-[var(--cx-status-success)]" },
+              { key: "medium", label: "Medium", barClass: "bg-[var(--cx-accent-amber)]" },
+              { key: "hard", label: "Hard", barClass: "bg-[var(--cx-accent-coral)]" },
+            ].map(({ key, label, barClass }) => {
+              const stat = progress.difficultyBreakdown[key];
+              return (
+                <div key={key} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[var(--cx-text-primary)]">
+                      {label}
+                    </span>
+                    <span className="text-[var(--cx-text-secondary)]">
+                      {stat.solved} solved · {stat.remaining} remaining ({stat.pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-[var(--cx-bg-surface)] overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${stat.pct}%` }}
+                      transition={{ duration: 0.45 }}
+                      className={`h-full rounded-full ${barClass}`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] flex items-center gap-2">
+              <Activity className="w-4 h-4" />
+              Weekly Learning Activity
+            </h2>
+            <span className="text-xs text-[var(--cx-text-secondary)]">
+              Streak: {progress.activity.streaks.currentStreak}d (Best{" "}
+              {progress.activity.streaks.maxStreak}d)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2 items-end h-28 pt-2">
+            {progress.activity.weeklyActivity.map((day) => {
+              const heightPct =
+                day.count > 0
+                  ? Math.max(18, Math.round((day.count / maxWeeklyCount) * 100))
+                  : 8;
+              return (
+                <div
+                  key={day.date}
+                  className="flex flex-col items-center justify-end gap-1.5 h-full"
+                  title={`${day.date}: ${day.count} submissions`}
+                >
+                  <span className="text-[10px] text-[var(--cx-text-muted)]">
+                    {day.count > 0 ? day.count : ""}
+                  </span>
+                  <div
+                    className={`w-full max-w-[28px] rounded-t-md transition-all ${
+                      day.count > 0
+                        ? "bg-[var(--cx-accent-lime)]"
+                        : "bg-[var(--cx-bg-surface)] border border-[var(--cx-border-subtle)]"
+                    }`}
+                    style={{ height: `${heightPct}%` }}
+                  />
+                  <span className="text-[10px] text-[var(--cx-text-secondary)]">
+                    {day.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+
+      {/* C. Topic-wise Learning Analysis */}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--cx-text-primary)]">
+              Topic-wise Learning Analysis
+            </h2>
+            <p className="text-xs text-[var(--cx-text-secondary)]">
+              Click any topic to filter the Problem Explorer below.
+            </p>
+          </div>
+          {filters.tag !== "all" && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFilters((f) => ({ ...f, tag: "all" }))}
+            >
+              Clear Topic Filter ({filters.tag})
+            </Button>
+          )}
+        </div>
+
+        {progress.topics.length === 0 ? (
+          <p className="text-xs text-[var(--cx-text-secondary)]">
+            No topic metadata available yet.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {progress.topics.map((item) => {
+              const active =
+                filters.tag.toLowerCase() === item.topic.toLowerCase();
+              return (
+                <button
+                  key={item.topic}
+                  type="button"
+                  onClick={() =>
+                    setFilters((f) => ({
+                      ...f,
+                      tag: active ? "all" : item.topic,
+                    }))
+                  }
+                  className={`text-left rounded-2xl border p-3.5 transition-colors cursor-pointer ${
+                    active
+                      ? "border-[var(--cx-border-strong)] bg-[var(--cx-bg-elevated)]"
+                      : "border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-default)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-xs font-semibold text-[var(--cx-text-primary)] capitalize truncate">
+                      {item.topic}
+                    </span>
+                    <span className="text-[11px] font-mono text-[var(--cx-text-secondary)]">
+                      {item.pct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--cx-bg-canvas-muted)] overflow-hidden mb-2">
+                    <div
+                      className="h-full rounded-full bg-[var(--cx-accent-sky)]"
+                      style={{ width: `${item.pct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-[var(--cx-text-muted)]">
+                    <span>
+                      {item.solved}/{item.total} solved · {item.remaining} left
+                    </span>
+                    {item.lastActivityAt && (
+                      <span>{formatShortDate(item.lastActivityAt)}</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {/* D & E. Recent Activity + Remaining Learning Roadmap */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-6">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h2 className="text-sm font-semibold text-[var(--cx-text-primary)]">
+              Learning Activity
+            </h2>
+            <div className="flex items-center gap-1 rounded-full bg-[var(--cx-bg-surface)] p-1 border border-[var(--cx-border-subtle)]">
+              {[
+                { id: "solved", label: "Solved" },
+                { id: "attempted", label: "Attempted" },
+                { id: "history", label: "History" },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActivityTab(t.id)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                    activityTab === t.id
+                      ? "bg-[var(--cx-bg-elevated)] text-[var(--cx-text-primary)]"
+                      : "text-[var(--cx-text-secondary)]"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(() => {
+            const list =
+              activityTab === "solved"
+                ? progress.activity.recentSolved
+                : activityTab === "attempted"
+                  ? progress.activity.recentAttempted
+                  : progress.activity.recentSubmissions;
+            if (list.length === 0) {
+              return (
+                <p className="text-xs text-[var(--cx-text-secondary)] py-4">
+                  No {activityTab} activity recorded yet.
+                </p>
+              );
+            }
+            return (
+              <div className="divide-y divide-[var(--cx-border-subtle)]">
+                {list.map((sub) => (
+                  <div
+                    key={sub._id}
+                    className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <NavLink
+                        to={`/problem/${sub.problemId?._id || sub.problemId}`}
+                        className="font-medium text-[var(--cx-text-primary)] hover:underline truncate block"
+                      >
+                        {sub.title}
+                      </NavLink>
+                      <span className="text-[11px] text-[var(--cx-text-muted)] capitalize">
+                        {sub.difficulty} · {formatShortDate(sub.createdAt)}
+                      </span>
+                    </div>
+                    <Badge
+                      variant={sub.status === "Accepted" ? "lime" : "default"}
+                      size="sm"
+                    >
+                      {sub.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </Card>
+
+        <Card className="lg:col-span-6">
+          <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] flex items-center gap-2 mb-4">
+            <Target className="w-4 h-4 text-[var(--cx-accent-lime)]" />
+            Remaining Learning Roadmap
+          </h2>
+
+          {progress.roadmap.recommendedTopic && (
+            <div className="rounded-xl border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] p-3.5 mb-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--cx-text-primary)] capitalize">
+                  Recommended Next Topic: {progress.roadmap.recommendedTopic.topic}
+                </span>
+                <Badge variant="amber" size="sm">
+                  {progress.roadmap.recommendedTopic.remaining} remaining
+                </Badge>
+              </div>
+              <p className="text-[11px] text-[var(--cx-text-secondary)] mt-1">
+                {progress.roadmap.weakAreas.length > 0
+                  ? `Focus on weak area (${progress.roadmap.weakAreas[0].topic}) based on recent attempts.`
+                  : "Work through remaining unsolved problems in this topic."}
+              </p>
+            </div>
+          )}
+
+          {progress.roadmap.recommendedProblems.length === 0 ? (
+            <p className="text-xs text-[var(--cx-text-secondary)]">
+              You have completed all available DSA problems!
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {progress.roadmap.recommendedProblems.map((prob) => (
+                <NavLink
+                  key={prob._id}
+                  to={`/problem/${prob._id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] p-3 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--cx-text-primary)] truncate">
+                      {prob.title}
+                    </p>
+                    <p className="text-[11px] text-[var(--cx-text-secondary)] capitalize">
+                      {prob.difficulty}
+                      {prob.isAttempting ? " · Attempted" : " · Unsolved"}
+                    </p>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-[var(--cx-text-secondary)] shrink-0" />
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Playlists Strip */}
+      {user && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <h2 className="text-sm font-semibold text-[var(--cx-text-primary)] flex items-center gap-2">
+              <Folder className="w-4 h-4" />
+              Study Playlists
+            </h2>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowPlaylistModal(true)}
+            >
+              <FolderPlus className="w-3.5 h-3.5 mr-1.5" />
+              New Playlist
+            </Button>
+          </div>
+          {playlists.length === 0 ? (
+            <p className="text-xs text-[var(--cx-text-secondary)]">
+              Create playlists to group problems by interview company or topic.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {playlists.map((playlist) => (
+                <NavLink
+                  key={playlist._id}
+                  to={`/playlists/${playlist._id}`}
+                  className="px-3 py-1.5 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] text-xs font-medium text-[var(--cx-text-primary)] inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Folder className="w-3.5 h-3.5 text-[var(--cx-text-secondary)]" />
+                  <span>{playlist.name}</span>
+                  <span className="text-[10px] text-[var(--cx-text-muted)]">
+                    ({playlist.problems?.length || 0})
+                  </span>
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* F. Problem Explorer */}
+      <Card>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--cx-text-primary)]">
+              Problem Explorer
+            </h2>
+            <p className="text-xs text-[var(--cx-text-secondary)]">
+              Showing {filteredProblems.length} of {problems.length} problems
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[var(--cx-text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={filters.search}
+                onChange={(e) =>
+                  setFilters((f) => ({ ...f, search: e.target.value }))
+                }
+                placeholder="Search problems or tags..."
+                aria-label="Search problems"
+                className="pl-8 pr-3 py-1.5 rounded-full bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
+              />
+            </div>
+
+            <select
+              value={filters.difficulty}
+              onChange={(e) =>
+                setFilters((f) => ({ ...f, difficulty: e.target.value }))
+              }
+              aria-label="Filter by difficulty"
+              className="px-3 py-1.5 rounded-full bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none"
+            >
+              <option value="all">All Difficulties</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+
+            <select
+              value={filters.tag}
+              onChange={(e) => setFilters((f) => ({ ...f, tag: e.target.value }))}
+              aria-label="Filter by topic"
+              className="px-3 py-1.5 rounded-full bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none"
+            >
+              <option value="all">All Topics</option>
+              {availableTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  {tag}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={filters.status}
+              onChange={(e) =>
+                setFilters((f) => ({ ...f, status: e.target.value }))
+              }
+              aria-label="Filter by status"
+              className="px-3 py-1.5 rounded-full bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none"
+            >
+              <option value="all">All Status</option>
+              <option value="solved">Solved</option>
+              <option value="attempted">Attempted</option>
+              <option value="unsolved">Unsolved</option>
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort problems"
+              className="px-3 py-1.5 rounded-full bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-xs text-[var(--cx-text-primary)] outline-none"
+            >
+              <option value="title">Sort: Title</option>
+              <option value="difficulty">Sort: Difficulty</option>
+            </select>
+
+            <div className="flex items-center rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode("card")}
+                aria-label="Card view"
+                className={`p-1.5 rounded-full cursor-pointer ${
+                  viewMode === "card"
+                    ? "bg-[var(--cx-bg-elevated)] text-[var(--cx-text-primary)]"
+                    : "text-[var(--cx-text-secondary)]"
+                }`}
+              >
+                <Grid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("table")}
+                aria-label="Table view"
+                className={`p-1.5 rounded-full cursor-pointer ${
+                  viewMode === "table"
+                    ? "bg-[var(--cx-bg-elevated)] text-[var(--cx-text-primary)]"
+                    : "text-[var(--cx-text-secondary)]"
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    );
+
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="h-28 rounded-2xl bg-[var(--cx-bg-surface)] animate-pulse"
+              />
+            ))}
+          </div>
+        ) : filteredProblems.length === 0 ? (
+          <div className="rounded-2xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] p-8 text-center text-xs text-[var(--cx-text-secondary)]">
+            No problems match the selected filters.
+          </div>
+        ) : viewMode === "card" ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredProblems.map((problem) => (
+              <div
+                key={problem._id}
+                className="rounded-2xl border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] p-4 flex flex-col justify-between gap-3 transition-colors"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <NavLink
+                      to={`/problem/${problem._id}`}
+                      className="text-sm font-semibold text-[var(--cx-text-primary)] hover:underline"
+                    >
+                      {problem.title}
+                    </NavLink>
+                    {problem.isSolved ? (
+                      <Badge variant="lime" size="sm">
+                        Solved
+                      </Badge>
+                    ) : problem.isAttempting ? (
+                      <Badge variant="amber" size="sm">
+                        Attempted
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="px-2 py-0.5 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] capitalize font-medium text-[var(--cx-text-primary)]">
+                      {problem.difficulty}
+                    </span>
+                    {(Array.isArray(problem.tags) ? problem.tags : [])
+                      .slice(0, 3)
+                      .map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 rounded-full bg-[var(--cx-bg-elevated)] text-[var(--cx-text-secondary)]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--cx-border-subtle)]">
+                  {user && playlists.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedProblemForPlaylist(problem);
+                        setShowAddToPlaylistModal(true);
+                      }}
+                      className="text-[11px] font-medium text-[var(--cx-text-secondary)] hover:text-[var(--cx-text-primary)] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <ListPlus className="w-3.5 h-3.5" />
+                      Add to Playlist
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+
+                  <NavLink
+                    to={`/problem/${problem._id}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--cx-text-primary)] hover:underline"
+                  >
+                    <Play className="w-3 h-3" />
+                    {problem.isSolved ? "Review" : "Solve"}
+                  </NavLink>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[var(--cx-border-subtle)] text-[var(--cx-text-secondary)]">
+                  <th className="py-2.5 px-3 font-medium">Status</th>
+                  <th className="py-2.5 px-3 font-medium">Problem</th>
+                  <th className="py-2.5 px-3 font-medium">Difficulty</th>
+                  <th className="py-2.5 px-3 font-medium">Topics</th>
+                  <th className="py-2.5 px-3 font-medium text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--cx-border-subtle)]">
+                {filteredProblems.map((problem) => (
+                  <tr
+                    key={problem._id}
+                    className="hover:bg-[var(--cx-bg-surface)] transition-colors"
+                  >
+                    <td className="py-2.5 px-3">
+                      {problem.isSolved ? (
+                        <CheckCircle2 className="w-4 h-4 text-[var(--cx-status-success)]" />
+                      ) : problem.isAttempting ? (
+                        <Clock className="w-4 h-4 text-[var(--cx-accent-amber)]" />
+                      ) : (
+                        <Circle className="w-4 h-4 text-[var(--cx-text-muted)]" />
+                      )}
+                    </td>
+                    <td className="py-2.5 px-3 font-medium text-[var(--cx-text-primary)]">
+                      <NavLink
+                        to={`/problem/${problem._id}`}
+                        className="hover:underline"
+                      >
+                        {problem.title}
+                      </NavLink>
+                    </td>
+                    <td className="py-2.5 px-3 capitalize text-[var(--cx-text-secondary)]">
+                      {problem.difficulty}
+                    </td>
+                    <td className="py-2.5 px-3 text-[var(--cx-text-secondary)]">
+                      {(Array.isArray(problem.tags) ? problem.tags : [])
+                        .slice(0, 3)
+                        .join(", ") || "—"}
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <NavLink
+                        to={`/problem/${problem._id}`}
+                        className="font-semibold text-[var(--cx-text-primary)] hover:underline"
+                      >
+                        Solve
+                      </NavLink>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {/* Create Playlist Modal */}
+      <Modal
+        isOpen={showPlaylistModal}
+        onClose={() => setShowPlaylistModal(false)}
+        title="Create Study Playlist"
+        maxWidthClass="max-w-md"
+      >
+        <form onSubmit={handleCreatePlaylist} className="space-y-4">
+          <input
+            type="text"
+            value={newPlaylistName}
+            onChange={(e) => setNewPlaylistName(e.target.value)}
+            placeholder="e.g. Blind 75, Graph Mastery"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--cx-bg-surface)] border border-[var(--cx-border-default)] text-sm text-[var(--cx-text-primary)] outline-none focus:border-[var(--cx-border-strong)]"
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowPlaylistModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={playlistLoading}
+            >
+              <Plus className="w-3.5 h-3.5 mr-1" />
+              {playlistLoading ? "Creating..." : "Create"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add to Playlist Modal */}
+      <Modal
+        isOpen={showAddToPlaylistModal}
+        onClose={() => setShowAddToPlaylistModal(false)}
+        title="Add Problem to Playlist"
+        subtitle={selectedProblemForPlaylist?.title}
+        maxWidthClass="max-w-md"
+      >
+        <div className="space-y-2">
+          {playlists.map((pl) => (
+            <button
+              key={pl._id}
+              type="button"
+              disabled={addingToPlaylist}
+              onClick={() => handleAddProblemToPlaylist(pl._id)}
+              className="w-full text-left px-3.5 py-2.5 rounded-xl border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] hover:border-[var(--cx-border-strong)] text-xs font-medium text-[var(--cx-text-primary)] flex items-center justify-between cursor-pointer"
+            >
+              <span>{pl.name}</span>
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          ))}
+        </div>
+      </Modal>
+    </motion.div>
+  );
+
+  if (embedded) {
+    return content;
   }
 
   return (
-    <>
-      <div className={embedded ? "cx-studio-scope rounded-[16px] overflow-hidden border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)]" : "cx-studio-scope min-h-screen bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)]"}>
-        {/* Header Section */}
-        <div className="relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-r from-orange-500/5 via-transparent to-purple-500/5"></div>
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,rgba(251,146,60,0.05),transparent_50%)]"></div>
-
-          <div className={`relative bg-slate-800/50 backdrop-blur-xl border-b border-slate-700/50 ${embedded ? "" : "sticky top-0 z-10"}`}>
-            <div className="container mx-auto px-6 py-8">
-              {/* Navigation Header */}
-              {!embedded && (
-              <div className="flex items-center justify-between mb-8">
-                <div className="flex items-center gap-4">
-                  <NavLink
-                    to="/"
-                    className="group flex items-center gap-2 text-slate-400 hover:text-orange-400 transition-all duration-300"
-                  >
-                    <div className="p-2 rounded-xl bg-slate-700/30 group-hover:bg-orange-500/10 border border-slate-600/30 group-hover:border-orange-500/30 transition-all duration-300">
-                      <ArrowLeft className="w-5 h-5" />
-                    </div>
-                    <span className="text-sm font-medium">Back to Home</span>
-                  </NavLink>
-
-                  <div className="flex items-center gap-3">
-                    <div className="p-3 rounded-2xl bg-gradient-to-br from-orange-500/20 to-purple-500/20 border border-orange-500/30">
-                      <Trophy className="w-8 h-8 text-orange-400" />
-                    </div>
-                    <div>
-                      <h1 className="text-4xl font-bold bg-gradient-to-r from-white via-orange-200 to-orange-400 bg-clip-text text-transparent">
-                        Problems
-                      </h1>
-                      <p className="text-slate-400 mt-1">
-                        Master coding challenges and level up your skills
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-4">
-                  {user && (
-                    <>
-                      <button
-                        onClick={refreshSolvedProblems}
-                        className="group flex items-center gap-2 px-4 py-2 bg-slate-700/50 hover:bg-slate-600/50 text-slate-300 hover:text-white rounded-xl font-medium border border-slate-600/30 hover:border-slate-500/30 transition-all duration-300"
-                        title="Refresh solved problems"
-                      >
-                        <Activity className="w-4 h-4 group-hover:animate-pulse" />
-                        Refresh
-                      </button>
-                      <button
-                        onClick={() => setShowPlaylistModal(true)}
-                        className="group flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl font-medium shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-300 transform hover:scale-105"
-                      >
-                        <FolderPlus className="w-4 h-4 group-hover:rotate-12 transition-transform duration-300" />
-                        Create Playlist
-                        <Sparkles className="w-4 h-4 opacity-60" />
-                      </button>
-                    </>
-                  )}
-
-                  <div className="flex items-center gap-2 p-1 bg-slate-700/50 rounded-xl border border-slate-600/30">
-                    <button
-                      onClick={() => setViewMode("card")}
-                      className={`p-3 rounded-lg transition-all duration-300 ${
-                        viewMode === "card"
-                          ? "bg-orange-500 text-white shadow-lg shadow-orange-500/25"
-                          : "text-slate-400 hover:text-white hover:bg-slate-600/50"
-                      }`}
-                    >
-                      <Grid className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => setViewMode("list")}
-                      className={`p-3 rounded-lg transition-all duration-300 ${
-                        viewMode === "list"
-                          ? "bg-orange-500 text-white shadow-lg shadow-orange-500/25"
-                          : "text-slate-400 hover:text-white hover:bg-slate-600/50"
-                      }`}
-                    >
-                      <List className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-              )}
-
-              {/* Problem of the Day Banner */}
-              {!embedded && (
-                <section
-                  aria-label="Problem of the Day"
-                  className="mb-8 rounded-[18px] border border-[var(--cx-border-default)] bg-[var(--cx-bg-surface)] p-5 shadow-[var(--cx-shadow-card)]"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <Flame className="w-4 h-4 text-[var(--cx-accent-coral)] shrink-0" />
-                        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--cx-text-muted)]">
-                          Problem of the Day
-                        </span>
-                      </div>
-                      {potdLoading ? (
-                        <div className="h-6 w-52 rounded-[8px] bg-[var(--cx-bg-muted)] animate-pulse" />
-                      ) : potdError ? (
-                        <p className="text-xs text-[var(--cx-status-error)]">
-                          {potdError}
-                        </p>
-                      ) : potd ? (
-                        <>
-                          <h2 className="text-lg font-medium tracking-[-0.02em] text-[var(--cx-text-primary)] truncate">
-                            {potd.title}
-                          </h2>
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="px-2.5 py-0.5 rounded-full border border-[var(--cx-border-default)] bg-[var(--cx-bg-elevated)] font-medium capitalize text-[var(--cx-text-primary)]">
-                              {potd.difficulty}
-                            </span>
-                            {(Array.isArray(potd.tags) ? potd.tags : [])
-                              .slice(0, 3)
-                              .map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="px-2 py-0.5 rounded-full bg-[var(--cx-bg-muted)] text-[var(--cx-text-secondary)] text-[11px]"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
-                          </div>
-                        </>
-                      ) : (
-                        <p className="text-xs text-[var(--cx-text-secondary)]">
-                          No Problem of the Day assigned yet.
-                        </p>
-                      )}
-                    </div>
-
-                    {potd && !potdLoading && !potdError && (
-                      <NavLink
-                        to={`/problem/${potd._id}`}
-                        className="h-9 px-4 rounded-full bg-[var(--cx-cta-bg)] text-[var(--cx-cta-text)] hover:bg-[var(--cx-cta-hover-bg)] text-xs font-medium inline-flex items-center gap-1.5 transition-colors shrink-0 self-start sm:self-auto"
-                      >
-                        <span>Solve Now</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </NavLink>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {/* Stats Cards */}
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-8">
-                <div className="group relative overflow-hidden bg-gradient-to-br from-slate-800/80 to-slate-700/80 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/30 hover:border-blue-500/30 transition-all duration-500 hover:transform hover:scale-105">
-                  <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                  <div className="relative">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/20">
-                        <BookOpen className="w-5 h-5 text-blue-400" />
-                      </div>
-                      <span className="text-slate-400 font-medium">Total</span>
-                    </div>
-                    <div className="text-3xl font-bold text-white mb-1">
-                      {stats.total}
-                    </div>
-                    <div className="text-xs text-blue-400 font-medium">
-                      Problems Available
-                    </div>
-                  </div>
-                </div>
-
-                <div className="group relative overflow-hidden bg-gradient-to-br from-slate-800/80 to-slate-700/80 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/30 hover:border-emerald-500/30 transition-all duration-500 hover:transform hover:scale-105">
-                  <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                  <div className="relative">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                        <CheckCircle className="w-5 h-5 text-emerald-400" />
-                      </div>
-                      <span className="text-slate-400 font-medium">Solved</span>
-                    </div>
-                    <div className="text-3xl font-bold text-emerald-400 mb-1">
-                      {stats?.solved}
-                    </div>
-                    <div className="text-xs text-emerald-400 font-medium">
-                      {stats.total > 0
-                        ? Math.round((stats.solved / stats.total) * 100)
-                        : 0}
-                      % Complete
-                    </div>
-                  </div>
-                </div>
-
-                <div className="group relative overflow-hidden bg-gradient-to-br from-slate-800/80 to-slate-700/80 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/30 hover:border-emerald-500/30 transition-all duration-500 hover:transform hover:scale-105">
-                  <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                  <div className="relative">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                        <Target className="w-5 h-5 text-emerald-400" />
-                      </div>
-                      <span className="text-slate-400 font-medium">Easy</span>
-                    </div>
-                    <div className="text-3xl font-bold text-emerald-400 mb-1">
-                      {stats.easy}
-                    </div>
-                    <div className="text-xs text-emerald-400 font-medium">
-                      Foundation Level
-                    </div>
-                  </div>
-                </div>
-
-                <div className="group relative overflow-hidden bg-gradient-to-br from-slate-800/80 to-slate-700/80 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/30 hover:border-amber-500/30 transition-all duration-500 hover:transform hover:scale-105">
-                  <div className="absolute inset-0 bg-gradient-to-br from-amber-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                  <div className="relative">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                        <Zap className="w-5 h-5 text-amber-400" />
-                      </div>
-                      <span className="text-slate-400 font-medium">Medium</span>
-                    </div>
-                    <div className="text-3xl font-bold text-amber-400 mb-1">
-                      {stats.medium}
-                    </div>
-                    <div className="text-xs text-amber-400 font-medium">
-                      Intermediate
-                    </div>
-                  </div>
-                </div>
-
-                <div className="group relative overflow-hidden bg-gradient-to-br from-slate-800/80 to-slate-700/80 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/30 hover:border-rose-500/30 transition-all duration-500 hover:transform hover:scale-105">
-                  <div className="absolute inset-0 bg-gradient-to-br from-rose-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-                  <div className="relative">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/20">
-                        <Brain className="w-5 h-5 text-rose-400" />
-                      </div>
-                      <span className="text-slate-400 font-medium">Hard</span>
-                    </div>
-                    <div className="text-3xl font-bold text-rose-400 mb-1">
-                      {stats.hard}
-                    </div>
-                    <div className="text-xs text-rose-400 font-medium">
-                      Expert Level
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Playlists Section */}
-              {user && playlists.length > 0 && (
-                <div className="mb-8">
-                  <div className="flex items-center gap-3 mb-6">
-                    <div className="p-2 rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 border border-purple-500/30">
-                      <Folder className="w-6 h-6 text-purple-400" />
-                    </div>
-                    <h3 className="text-xl font-bold text-white">
-                      Your Study Playlists
-                    </h3>
-                    <div className="flex-1 h-px bg-gradient-to-r from-purple-500/30 to-transparent"></div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {playlists.map((playlist) => (
-                      <NavLink
-                        key={playlist._id}
-                        to={`/playlists/${playlist._id}`}
-                        state={{ playlist }}
-                        className="group relative overflow-hidden bg-gradient-to-br from-slate-800/80 to-slate-700/80 backdrop-blur-sm rounded-2xl p-6 border border-slate-600/30 hover:border-purple-500/30 transition-all duration-300 hover:transform hover:scale-105"
-                      >
-                        <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                        <div className="relative">
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20">
-                              <List className="w-5 h-5 text-purple-400" />
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-purple-400 transition-colors" />
-                          </div>
-                          <h4 className="font-semibold text-white mb-2 group-hover:text-purple-400 transition-colors">
-                            {playlist.name}
-                          </h4>
-                          <div className="flex items-center gap-2 text-sm text-slate-400">
-                            <BookOpen className="w-4 h-4" />
-                            <span>
-                              {playlist.problems?.length || 0} problems
-                            </span>
-                            {playlist.problems?.length > 0 && (
-                              <div className="flex gap-1 ml-2">
-                                {playlist.problems
-                                  .slice(0, 3)
-                                  .map((problem, idx) => (
-                                    <span
-                                      key={idx}
-                                      className={`w-2 h-2 rounded-full ${
-                                        problem.difficulty === "easy"
-                                          ? "bg-emerald-400"
-                                          : problem.difficulty === "medium"
-                                            ? "bg-amber-400"
-                                            : "bg-rose-400"
-                                      }`}
-                                    />
-                                  ))}
-                                {playlist.problems.length > 3 && (
-                                  <span className="text-xs text-slate-500">
-                                    +{playlist.problems.length - 3}
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </NavLink>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Search and Filter Section */}
-              <div className="mb-8">
-                <div className="flex flex-col lg:flex-row gap-4 items-center justify-between mb-6">
-                  {/* Search Bar */}
-                  <div className="relative flex-1 max-w-2xl">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                      <Search className="h-5 w-5 text-slate-400" />
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Search problems by title or description..."
-                      value={filters.search}
-                      onChange={(e) =>
-                        setFilters((prev) => ({
-                          ...prev,
-                          search: e.target.value,
-                        }))
-                      }
-                      className="w-full pl-12 pr-4 py-4 bg-slate-800/80 backdrop-blur-sm border border-slate-600/30 rounded-2xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-all duration-300"
-                    />
-                    {filters.search && (
-                      <button
-                        onClick={() =>
-                          setFilters((prev) => ({ ...prev, search: "" }))
-                        }
-                        className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 hover:text-white transition-colors"
-                      >
-                        <X className="h-5 w-5" />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Filter Toggle and Sort */}
-                  <div className="flex items-center gap-3">
-                    {/* Filter Toggle Button */}
-                    <button
-                      onClick={() => setShowFilters(!showFilters)}
-                      className={`group flex items-center gap-2 px-6 py-3 rounded-2xl font-medium border transition-all duration-300 ${
-                        hasActiveFilters
-                          ? "bg-orange-500/20 border-orange-500/30 text-orange-400 hover:bg-orange-500/30"
-                          : "bg-slate-700/50 border-slate-600/30 text-slate-300 hover:bg-slate-600/50 hover:text-white"
-                      }`}
-                    >
-                      <SlidersHorizontal className="w-4 h-4" />
-                      Filters
-                      {hasActiveFilters && (
-                        <span className="ml-1 px-2 py-0.5 bg-orange-500 text-white text-xs rounded-full">
-                          {
-                            [
-                              filters.difficulty !== "all",
-                              filters.tag !== "all",
-                              filters.status !== "all",
-                              filters.search !== "",
-                            ].filter(Boolean).length
-                          }
-                        </span>
-                      )}
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-300 ${
-                          showFilters ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
-
-                    {/* Sort Dropdown */}
-                    <div className="relative">
-                      <select
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value)}
-                        className="appearance-none px-6 py-3 bg-slate-700/50 border border-slate-600/30 rounded-2xl text-slate-300 font-medium focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-all duration-300 pr-12"
-                      >
-                        <option value="title">Sort by Title</option>
-                        <option value="difficulty">Sort by Difficulty</option>
-                        <option value="acceptance">Sort by Acceptance</option>
-                      </select>
-                      <ArrowUpDown className="absolute right-4 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Filter Options Panel */}
-                {showFilters && (
-                  <div className="mb-6 p-6 bg-slate-800/50 backdrop-blur-sm border border-slate-600/30 rounded-2xl">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      {/* Difficulty Filter */}
-                      <div>
-                        <label className="block text-slate-300 font-medium mb-3">
-                          <Target className="w-4 h-4 inline mr-2" />
-                          Difficulty
-                        </label>
-                        <div className="space-y-2">
-                          {["all", "easy", "medium", "hard"].map((diff) => (
-                            <label key={diff} className="flex items-center">
-                              <input
-                                type="radio"
-                                name="difficulty"
-                                value={diff}
-                                checked={filters.difficulty === diff}
-                                onChange={(e) =>
-                                  setFilters((prev) => ({
-                                    ...prev,
-                                    difficulty: e.target.value,
-                                  }))
-                                }
-                                className="sr-only"
-                              />
-                              <div
-                                className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all duration-300 ${
-                                  filters.difficulty === diff
-                                    ? "bg-orange-500/20 border border-orange-500/30 text-orange-400"
-                                    : "bg-slate-700/30 border border-slate-600/30 text-slate-300 hover:bg-slate-600/30"
-                                }`}
-                              >
-                                {diff === "all" && (
-                                  <Funnel className="w-4 h-4" />
-                                )}
-                                {diff === "easy" && (
-                                  <Target className="w-4 h-4 text-emerald-400" />
-                                )}
-                                {diff === "medium" && (
-                                  <Zap className="w-4 h-4 text-amber-400" />
-                                )}
-                                {diff === "hard" && (
-                                  <Brain className="w-4 h-4 text-rose-400" />
-                                )}
-                                <span className="capitalize font-medium">
-                                  {diff === "all" ? "All Difficulties" : diff}
-                                </span>
-                              </div>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Tag Filter */}
-                      <div>
-                        <label className="block text-slate-300 font-medium mb-3">
-                          <Hash className="w-4 h-4 inline mr-2" />
-                          Topic
-                        </label>
-                        <select
-                          value={filters.tag}
-                          onChange={(e) =>
-                            setFilters((prev) => ({
-                              ...prev,
-                              tag: e.target.value,
-                            }))
-                          }
-                          className="w-full px-4 py-3 bg-slate-700/50 border border-slate-600/30 rounded-xl text-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-all duration-300"
-                        >
-                          <option value="all">All Topics</option>
-                          {uniqueTags.map((tag) => (
-                            <option key={tag} value={tag}>
-                              {tag}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Status Filter */}
-                      {user && (
-                        <div>
-                          <label className="block text-slate-300 font-medium mb-3">
-                            <CheckCircle className="w-4 h-4 inline mr-2" />
-                            Status
-                          </label>
-                          <div className="space-y-2">
-                            {[
-                              {
-                                value: "all",
-                                label: "All Problems",
-                                icon: <Funnel className="w-4 h-4" />,
-                              },
-                              {
-                                value: "solved",
-                                label: "Solved",
-                                icon: (
-                                  <CheckCircle className="w-4 h-4 text-emerald-400" />
-                                ),
-                              },
-                              {
-                                value: "unsolved",
-                                label: "Unsolved",
-                                icon: (
-                                  <Circle className="w-4 h-4 text-slate-400" />
-                                ),
-                              },
-                            ].map((status) => (
-                              <label
-                                key={status.value}
-                                className="flex items-center"
-                              >
-                                <input
-                                  type="radio"
-                                  name="status"
-                                  value={status.value}
-                                  checked={filters.status === status.value}
-                                  onChange={(e) =>
-                                    setFilters((prev) => ({
-                                      ...prev,
-                                      status: e.target.value,
-                                    }))
-                                  }
-                                  className="sr-only"
-                                />
-                                <div
-                                  className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all duration-300 ${
-                                    filters.status === status.value
-                                      ? "bg-orange-500/20 border border-orange-500/30 text-orange-400"
-                                      : "bg-slate-700/30 border border-slate-600/30 text-slate-300 hover:bg-slate-600/30"
-                                  }`}
-                                >
-                                  {status.icon}
-                                  <span className="font-medium">
-                                    {status.label}
-                                  </span>
-                                </div>
-                              </label>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Filter Actions */}
-                    {hasActiveFilters && (
-                      <div className="flex justify-between items-center mt-6 pt-6 border-t border-slate-600/30">
-                        <div className="text-sm text-slate-400">
-                          {sortedProblems.length} of {problems.length} problems
-                          match your filters
-                        </div>
-                        <button
-                          onClick={clearAllFilters}
-                          className="flex items-center gap-2 px-4 py-2 bg-slate-700/50 hover:bg-slate-600/50 text-slate-300 hover:text-white rounded-xl font-medium border border-slate-600/30 hover:border-slate-500/30 transition-all duration-300"
-                        >
-                          <X className="w-4 h-4" />
-                          Clear Filters
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Problems List */}
-        <div className="container mx-auto px-6 py-8">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-4">
-              <div className="p-2 rounded-xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 border border-blue-500/30">
-                <BarChart3 className="w-5 h-5 text-blue-400" />
-              </div>
-              <div>
-                <p className="text-lg font-semibold text-white">
-                  {sortedProblems.length} Problems Found
-                </p>
-                <p className="text-slate-400 text-sm">
-                  Out of {problems.length} total problems available
-                </p>
-              </div>
-            </div>
-
-            {sortedProblems.length > 0 && (
-              <div className="flex items-center gap-2 px-4 py-2 bg-slate-700/30 rounded-xl border border-slate-600/30">
-                <Activity className="w-4 h-4 text-green-400" />
-                <span className="text-sm text-slate-300">Ready to code</span>
-              </div>
-            )}
-          </div>
-
-          {viewMode === "card" ? (
-            <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-8">
-              {sortedProblems.map((problem, index) => (
-                <div
-                  key={problem._id}
-                  className="group relative animate-fadeInUp"
-                  style={{ animationDelay: `${index * 50}ms` }}
-                >
-                  {user && (
-                    <button
-                      onClick={() => {
-                        setSelectedProblemForPlaylist(problem._id);
-                        setShowAddToPlaylistModal(true);
-                      }}
-                      className="absolute top-4 right-4 p-2.5 rounded-full bg-slate-800/80 backdrop-blur-sm hover:bg-slate-700/80 text-slate-400 hover:text-orange-400 border border-slate-600/30 hover:border-orange-500/30 transition-all duration-300 z-10 opacity-0 group-hover:opacity-100 transform translate-y-2 group-hover:translate-y-0"
-                      title="Add to playlist"
-                    >
-                      <ListPlus className="w-4 h-4" />
-                    </button>
-                  )}
-
-                  <div className="relative overflow-hidden bg-gradient-to-br from-slate-800/80 to-slate-700/80 backdrop-blur-sm rounded-3xl p-8 border border-slate-600/30 hover:border-slate-500/50 transition-all duration-500 hover:transform hover:scale-105 hover:shadow-2xl hover:shadow-orange-500/10 h-full flex flex-col group-hover:bg-gradient-to-br group-hover:from-slate-700/80 group-hover:to-slate-600/80">
-                    <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 via-transparent to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-
-                    <div className="relative">
-                      <div className="flex items-start justify-between mb-6">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className={`p-2 rounded-xl transition-all duration-300 ${
-                              isProblemSolved(problem._id)
-                                ? "bg-emerald-500/20 border border-emerald-500/30"
-                                : "bg-slate-700/50 border border-slate-600/30"
-                            }`}
-                          >
-                            {isProblemSolved(problem._id) ? (
-                              <CheckCircle className="w-6 h-6 text-emerald-400" />
-                            ) : (
-                              <Circle className="w-6 h-6 text-slate-500" />
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="text-xl font-bold text-white group-hover:text-orange-400 transition-colors duration-300 line-clamp-2">
-                              <NavLink to={`/problem/${problem._id}`}>
-                                {problem?.title}
-                              </NavLink>
-                            </h3>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 mb-6">
-                        <span
-                          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border shadow-lg ${getDifficultyColor(
-                            problem.difficulty,
-                          )}`}
-                        >
-                          {getDifficultyIcon(problem.difficulty)}
-                          {problem.difficulty.charAt(0).toUpperCase() +
-                            problem.difficulty.slice(1)}
-                        </span>
-                        {problem.acceptance && (
-                          <div className="flex items-center gap-1 px-3 py-1.5 bg-slate-700/50 rounded-lg border border-slate-600/30">
-                            <TrendingUp className="w-3 h-3 text-blue-400" />
-                            <span className="text-xs text-slate-300 font-medium">
-                              {problem.acceptance}%
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      {problem.description && (
-                        <p className="text-slate-400 text-sm mb-6 line-clamp-3 leading-relaxed flex-grow">
-                          {problem.description}
-                        </p>
-                      )}
-
-                      <div className="space-y-4 mt-auto">
-                        <div className="flex flex-wrap gap-2">
-                          {(() => {
-                            const tags = Array.isArray(problem.tags)
-                              ? problem.tags
-                              : typeof problem.tags === "string"
-                                ? [problem.tags]
-                                : [];
-                            return tags.slice(0, 3).map((tag, index) => (
-                              <span
-                                key={index}
-                                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700/50 hover:bg-slate-600/50 text-slate-300 text-xs rounded-lg border border-slate-600/30 hover:border-slate-500/30 transition-all duration-300"
-                              >
-                                {getTagIcon(tag)}
-                                {tag}
-                              </span>
-                            ));
-                          })()}
-                          {(() => {
-                            const tags = Array.isArray(problem.tags)
-                              ? problem.tags
-                              : typeof problem.tags === "string"
-                                ? [problem.tags]
-                                : [];
-                            return (
-                              tags.length > 3 && (
-                                <span className="flex items-center gap-1 px-3 py-1.5 bg-slate-700/50 text-slate-400 text-xs rounded-lg border border-slate-600/30">
-                                  <Plus className="w-3 h-3" />
-                                  {tags.length - 3} more
-                                </span>
-                              )
-                            );
-                          })()}
-                        </div>
-
-                        <NavLink
-                          to={`/problem/${problem._id}`}
-                          className="block"
-                        >
-                          <button className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-300 transform hover:scale-105">
-                            <Rocket className="w-4 h-4" />
-                            Start Solving
-                            <ChevronRight className="w-4 h-4" />
-                          </button>
-                        </NavLink>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="bg-gradient-to-br from-slate-800/80 to-slate-700/80 backdrop-blur-sm border border-slate-600/30 rounded-3xl overflow-hidden shadow-2xl">
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gradient-to-r from-slate-700/80 to-slate-600/80 border-b border-slate-600/30">
-                    <tr>
-                      <th className="px-8 py-6 text-left text-sm font-bold text-slate-200 uppercase tracking-wider">
-                        Status
-                      </th>
-                      <th className="px-8 py-6 text-left text-sm font-bold text-slate-200 uppercase tracking-wider">
-                        Problem
-                      </th>
-                      <th className="px-8 py-6 text-left text-sm font-bold text-slate-200 uppercase tracking-wider">
-                        Difficulty
-                      </th>
-                      <th className="px-8 py-6 text-left text-sm font-bold text-slate-200 uppercase tracking-wider">
-                        Topics
-                      </th>
-                      <th className="px-8 py-6 text-left text-sm font-bold text-slate-200 uppercase tracking-wider">
-                        Acceptance
-                      </th>
-                      <th className="px-8 py-6 text-left text-sm font-bold text-slate-200 uppercase tracking-wider">
-                        Actions
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-700/30">
-                    {sortedProblems.map((problem, index) => (
-                      <tr
-                        key={problem._id}
-                        className="hover:bg-slate-700/30 transition-all duration-300 group animate-fadeInUp"
-                        style={{ animationDelay: `${index * 30}ms` }}
-                      >
-                        <td className="px-8 py-6">
-                          <div
-                            className={`p-2 rounded-xl w-fit transition-all duration-300 ${
-                              isProblemSolved(problem._id)
-                                ? "bg-emerald-500/20 border border-emerald-500/30"
-                                : "bg-slate-700/50 border border-slate-600/30"
-                            }`}
-                          >
-                            {isProblemSolved(problem._id) ? (
-                              <CheckCircle className="w-5 h-5 text-emerald-400" />
-                            ) : (
-                              <Circle className="w-5 h-5 text-slate-500" />
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-8 py-6">
-                          <div className="text-white font-semibold hover:text-orange-400 transition-colors cursor-pointer text-lg">
-                            <NavLink
-                              to={`/problem/${problem._id}`}
-                              className="group-hover:underline"
-                            >
-                              {problem?.title}
-                            </NavLink>
-                          </div>
-                        </td>
-                        <td className="px-8 py-6">
-                          <span
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border shadow-lg w-fit ${getDifficultyColor(
-                              problem.difficulty,
-                            )}`}
-                          >
-                            {getDifficultyIcon(problem.difficulty)}
-                            {problem.difficulty.charAt(0).toUpperCase() +
-                              problem.difficulty.slice(1)}
-                          </span>
-                        </td>
-                        <td className="px-8 py-6">
-                          <div className="flex flex-wrap gap-2">
-                            {(() => {
-                              const tags = Array.isArray(problem.tags)
-                                ? problem.tags
-                                : typeof problem.tags === "string"
-                                  ? [problem.tags]
-                                  : [];
-                              return tags.slice(0, 2).map((tag, index) => (
-                                <span
-                                  key={index}
-                                  className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700/50 text-slate-300 text-xs rounded-lg border border-slate-600/30"
-                                >
-                                  {getTagIcon(tag)}
-                                  {tag}
-                                </span>
-                              ));
-                            })()}
-                            {(() => {
-                              const tags = Array.isArray(problem.tags)
-                                ? problem.tags
-                                : typeof problem.tags === "string"
-                                  ? [problem.tags]
-                                  : [];
-                              return (
-                                tags.length > 2 && (
-                                  <span className="flex items-center gap-1 px-3 py-1.5 bg-slate-700/50 text-slate-400 text-xs rounded-lg border border-slate-600/30">
-                                    <Plus className="w-3 h-3" />
-                                    {tags.length - 2}
-                                  </span>
-                                )
-                              );
-                            })()}
-                          </div>
-                        </td>
-                        <td className="px-8 py-6">
-                          <div className="flex items-center gap-2">
-                            <TrendingUp className="w-4 h-4 text-blue-400" />
-                            <span className="text-slate-300 font-medium">
-                              {problem.acceptance
-                                ? `${problem.acceptance}%`
-                                : "N/A"}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-8 py-6">
-                          <div className="flex items-center gap-3">
-                            {user && (
-                              <button
-                                onClick={() => {
-                                  setSelectedProblemForPlaylist(problem._id);
-                                  setShowAddToPlaylistModal(true);
-                                }}
-                                className="p-2.5 rounded-xl bg-slate-700/50 hover:bg-slate-600/50 text-slate-400 hover:text-orange-400 border border-slate-600/30 hover:border-orange-500/30 transition-all duration-300"
-                                title="Add to playlist"
-                              >
-                                <ListPlus className="w-4 h-4" />
-                              </button>
-                            )}
-                            <NavLink to={`/problem/${problem._id}`}>
-                              <button className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-300 transform hover:scale-105">
-                                <Rocket className="w-4 h-4" />
-                                Solve
-                              </button>
-                            </NavLink>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {hasMore && (
-            <div className="flex justify-center items-center py-8">
-              <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-orange-500"></div>
-              <span className="ml-4 text-slate-300">
-                Loading more problems...
-              </span>
-            </div>
-          )}
-
-          {!hasMore && sortedProblems.length > 0 && (
-            <div className="text-center py-10 text-slate-400">
-              You've reached the end of the list.
-            </div>
-          )}
-
-          {/* Empty State */}
-          {sortedProblems.length === 0 && !loading && (
-            <div className="text-center py-20">
-              <div className="relative mb-8">
-                <div className="p-6 rounded-full bg-gradient-to-br from-slate-700/50 to-slate-600/50 border border-slate-500/30 w-fit mx-auto">
-                  <Search className="w-12 h-12 text-slate-400" />
-                </div>
-                <div className="absolute -top-2 -right-2 p-2 rounded-full bg-orange-500/20 border border-orange-500/30">
-                  <X className="w-4 h-4 text-orange-400" />
-                </div>
-              </div>
-              <h3 className="text-2xl font-bold text-white mb-3">
-                No Problems Found
-              </h3>
-              <p className="text-slate-400 mb-6 max-w-md mx-auto">
-                We couldn't find any problems matching your current filters. Try
-                adjusting your search terms or filter criteria.
-              </p>
-              <button
-                onClick={clearAllFilters}
-                className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-300 mx-auto"
-              >
-                <X className="w-4 h-4" />
-                Clear All Filters
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Create Playlist Modal */}
-      {showPlaylistModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-6">
-          <div className="relative w-full max-w-md">
-            <div className="absolute inset-0 bg-gradient-to-br from-orange-500/20 to-purple-500/20 rounded-3xl blur-xl"></div>
-            <div className="relative bg-gradient-to-br from-slate-800/90 to-slate-700/90 backdrop-blur-xl border border-slate-600/50 rounded-3xl p-8 shadow-2xl">
-              <div className="flex justify-between items-center mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-orange-500/20 border border-orange-500/30">
-                    <FolderPlus className="w-6 h-6 text-orange-400" />
-                  </div>
-                  <h3 className="text-2xl font-bold text-white">
-                    Create Playlist
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setShowPlaylistModal(false)}
-                  className="p-2 rounded-xl bg-slate-700/50 hover:bg-slate-600/50 text-slate-400 hover:text-white border border-slate-600/30 hover:border-slate-500/30 transition-all duration-300"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="mb-6">
-                <label className="block text-slate-300 font-medium mb-3">
-                  Playlist Name
-                </label>
-                <input
-                  type="text"
-                  value={newPlaylistName}
-                  onChange={(e) => setNewPlaylistName(e.target.value)}
-                  className="w-full px-4 py-4 bg-slate-700/50 border border-slate-600/30 rounded-2xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50 focus:border-orange-500/50 transition-all duration-300"
-                  placeholder="My Awesome Study Plan"
-                />
-              </div>
-              <div className="flex justify-end gap-4">
-                <button
-                  onClick={() => setShowPlaylistModal(false)}
-                  className="px-6 py-3 bg-slate-700/50 hover:bg-slate-600/50 text-white font-medium rounded-xl border border-slate-600/30 hover:border-slate-500/30 transition-all duration-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleCreatePlaylist}
-                  disabled={playlistLoading || !newPlaylistName.trim()}
-                  className="px-6 py-3 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  {playlistLoading ? (
-                    <>
-                      <svg
-                        className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-                        xmlns="http://www.w3.org/2000/svg"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                      >
-                        <circle
-                          className="opacity-25"
-                          cx="12"
-                          cy="12"
-                          r="10"
-                          stroke="currentColor"
-                          strokeWidth="4"
-                        ></circle>
-                        <path
-                          className="opacity-75"
-                          fill="currentColor"
-                          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                        ></path>
-                      </svg>
-                      Creating...
-                    </>
-                  ) : (
-                    "Create Playlist"
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Add to Playlist Modal */}
-      {showAddToPlaylistModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-6">
-          <div className="relative w-full max-w-md">
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-500/20 to-pink-500/20 rounded-3xl blur-xl"></div>
-            <div className="relative bg-gradient-to-br from-slate-800/90 to-slate-700/90 backdrop-blur-xl border border-slate-600/50 rounded-3xl p-8 shadow-2xl">
-              <div className="flex justify-between items-center mb-6">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-purple-500/20 border border-purple-500/30">
-                    <ListPlus className="w-6 h-6 text-purple-400" />
-                  </div>
-                  <h3 className="text-2xl font-bold text-white">
-                    Add to Playlist
-                  </h3>
-                </div>
-                <button
-                  onClick={() => setShowAddToPlaylistModal(false)}
-                  className="p-2 rounded-xl bg-slate-700/50 hover:bg-slate-600/50 text-slate-400 hover:text-white border border-slate-600/30 hover:border-slate-500/30 transition-all duration-300"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {playlists.length === 0 ? (
-                <div className="text-center py-8">
-                  <div className="p-4 rounded-xl bg-slate-700/30 border border-slate-600/30 w-fit mx-auto mb-4">
-                    <Folder className="w-8 h-8 text-slate-400" />
-                  </div>
-                  <p className="text-slate-400 mb-4">
-                    You don't have any playlists yet.
-                  </p>
-                  <button
-                    onClick={() => {
-                      setShowAddToPlaylistModal(false);
-                      setShowPlaylistModal(true);
-                    }}
-                    className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white font-medium rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transition-all duration-300 mx-auto"
-                  >
-                    <FolderPlus className="w-4 h-4" />
-                    Create First Playlist
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-3 max-h-60 overflow-y-auto">
-                  {playlists.map((playlist) => (
-                    <button
-                      key={playlist._id}
-                      onClick={() => handleAddToPlaylist(playlist._id)}
-                      disabled={addingToPlaylist}
-                      className="w-full flex items-center justify-between p-4 bg-slate-700/50 hover:bg-slate-600/50 border border-slate-600/30 hover:border-purple-500/30 rounded-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed group"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 rounded-lg bg-purple-500/10 border border-purple-500/20 group-hover:bg-purple-500/20">
-                          <List className="w-4 h-4 text-purple-400" />
-                        </div>
-                        <div className="text-left">
-                          <div className="text-white font-medium group-hover:text-purple-400 transition-colors">
-                            {playlist.name}
-                          </div>
-                          <div className="text-slate-400 text-sm">
-                            {playlist.problems?.length || 0} problems
-                          </div>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-purple-400 transition-colors" />
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-4 mt-6 pt-6 border-t border-slate-600/30">
-                <button
-                  onClick={() => setShowAddToPlaylistModal(false)}
-                  className="px-6 py-3 bg-slate-700/50 hover:bg-slate-600/50 text-white font-medium rounded-xl border border-slate-600/30 hover:border-slate-500/30 transition-all duration-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={() => {
-                    setShowAddToPlaylistModal(false);
-                    setShowPlaylistModal(true);
-                  }}
-                  className="flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white font-semibold rounded-xl shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 transition-all duration-300 transform hover:scale-105"
-                >
-                  <FolderPlus className="w-4 h-4" />
-                  New Playlist
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Error Display for Problems Fetch */}
-      {loadError && (
-        <div className="fixed bottom-6 left-6 p-4 bg-red-500/90 backdrop-blur-sm border border-red-400/30 rounded-xl text-white shadow-lg z-50 max-w-sm">
-          <div className="flex items-center gap-2 mb-1">
-            <X className="w-4 h-4" />
-            <span className="font-medium">Error Loading Problems</span>
-          </div>
-          <p className="text-sm text-red-100">{loadError}</p>
-        </div>
-      )}
-
-      {/* Error Display for Solved Problems */}
-      {solvedProblemsError && (
-        <div className="fixed bottom-6 right-6 p-4 bg-red-500/90 backdrop-blur-sm border border-red-400/30 rounded-xl text-white shadow-lg z-50">
-          <div className="flex items-center gap-2 mb-2">
-            <X className="w-4 h-4" />
-            <span className="font-medium">Error Loading Solved Problems</span>
-          </div>
-          <p className="text-sm text-red-100">{solvedProblemsError}</p>
-          <button
-            onClick={() => dispatch(fetchSolvedProblems())}
-            className="mt-2 px-3 py-1 bg-red-400/20 hover:bg-red-400/30 rounded-lg text-sm transition-colors"
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* Custom Styles */}
-      <style jsx="true">{`
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .animate-fadeInUp {
-          animation: fadeInUp 0.6s ease-out forwards;
-        }
-
-        .line-clamp-2 {
-          display: -webkit-box;
-          -webkit-line-clamp: 2;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-
-        .line-clamp-3 {
-          display: -webkit-box;
-          -webkit-line-clamp: 3;
-          -webkit-box-orient: vertical;
-          overflow: hidden;
-        }
-
-        /* Custom scrollbar for playlist modal */
-        .overflow-y-auto::-webkit-scrollbar {
-          width: 6px;
-        }
-
-        .overflow-y-auto::-webkit-scrollbar-track {
-          background: rgba(71, 85, 105, 0.2);
-          border-radius: 3px;
-        }
-
-        .overflow-y-auto::-webkit-scrollbar-thumb {
-          background: rgba(251, 146, 60, 0.5);
-          border-radius: 3px;
-        }
-
-        .overflow-y-auto::-webkit-scrollbar-thumb:hover {
-          background: rgba(251, 146, 60, 0.7);
-        }
-
-        /* Loading animation for buttons */
-        .animate-spin {
-          animation: spin 1s linear infinite;
-        }
-
-        @keyframes spin {
-          from {
-            transform: rotate(0deg);
-          }
-          to {
-            transform: rotate(360deg);
-          }
-        }
-
-        /* Backdrop blur support */
-        .backdrop-blur-sm {
-          backdrop-filter: blur(4px);
-        }
-
-        .backdrop-blur-xl {
-          backdrop-filter: blur(24px);
-        }
-
-        /* Gradient text support */
-        .bg-clip-text {
-          -webkit-background-clip: text;
-          background-clip: text;
-        }
-
-        /* Shadow effects */
-        .shadow-2xl {
-          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        }
-
-        /* Transform and transition support */
-        .transform {
-          transform: translateX(0) translateY(0) rotate(0) skewX(0) skewY(0)
-            scaleX(1) scaleY(1);
-        }
-
-        .transition-all {
-          transition-property: all;
-          transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .duration-300 {
-          transition-duration: 300ms;
-        }
-
-        .duration-500 {
-          transition-duration: 500ms;
-        }
-
-        /* Hover effects */
-        .hover-scale-105:hover {
-          transform: scale(1.05);
-        }
-
-        /* Focus effects */
-        .focus-ring-2:focus {
-          outline: 2px solid transparent;
-          outline-offset: 2px;
-          box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.5);
-        }
-
-        .focus-border-orange-500:focus {
-          border-color: rgba(251, 146, 60, 0.5);
-        }
-      `}</style>
-    </>
+    <AppShell
+      eyebrow="Learning Analytics"
+      title="DSA Progress"
+      subtitle="Track your problem-solving mastery, topic coverage, accuracy, and explore practice problems"
+      maxWidthClass="max-w-6xl"
+      actions={
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate("/interview")}
+        >
+          <Sparkles className="w-3.5 h-3.5 mr-1.5" />
+          Interview Prep
+        </Button>
+      }
+    >
+      {content}
+    </AppShell>
   );
 };
 

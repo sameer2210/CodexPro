@@ -45,7 +45,7 @@ const RecentSubmissions = ({ submissions }) => {
           ))}
         </div>
         <Link
-          to="/problems"
+          to="/dsa-progress"
           className="text-sm text-orange-400 hover:underline"
         >
           View all →

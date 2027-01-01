@@ -362,6 +362,9 @@ export const getProfile = async (req, res) => {
         _id: user._id,
         firstName: user.firstName,
         lastName: user.lastName || "",
+        username: user.username || "",
+        bio: user.bio || "",
+        skills: Array.isArray(user.skills) ? user.skills : [],
         age: user.age || "",
         emailId: user.emailId,
         role: user.role,
@@ -388,7 +391,15 @@ export const updateProfile = (req, res) => {
 
     try {
       const userId = req.result._id;
-      const allowedFields = ["firstName", "lastName", "age", "socialLinks"];
+      const allowedFields = [
+        "firstName",
+        "lastName",
+        "username",
+        "bio",
+        "skills",
+        "age",
+        "socialLinks",
+      ];
       const updateData = Object.fromEntries(
         allowedFields
           .filter((field) => req.body[field] !== undefined)
@@ -413,6 +424,23 @@ export const updateProfile = (req, res) => {
         updateData.profileImage = result.secure_url;
       }
 
+      if (updateData.skills !== undefined) {
+        try {
+          const parsedSkills =
+            typeof updateData.skills === "string"
+              ? JSON.parse(updateData.skills)
+              : updateData.skills;
+          updateData.skills = Array.isArray(parsedSkills)
+            ? parsedSkills
+                .map((s) => String(s || "").trim())
+                .filter(Boolean)
+                .slice(0, 20)
+            : [];
+        } catch (e) {
+          return res.status(400).json({ error: "Invalid skills format" });
+        }
+      }
+
       if (updateData.socialLinks) {
         try {
           if (typeof updateData.socialLinks === "string") {
@@ -435,6 +463,9 @@ export const updateProfile = (req, res) => {
           _id: user._id,
           firstName: user.firstName,
           lastName: user.lastName || "",
+          username: user.username || "",
+          bio: user.bio || "",
+          skills: Array.isArray(user.skills) ? user.skills : [],
           age: user.age || "",
           emailId: user.emailId,
           role: user.role,

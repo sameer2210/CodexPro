@@ -66,13 +66,14 @@ export const getAllUserSubmissions = async (req, res) => {
   try {
     const userId = req.result._id;
     const submissions = await Submission.find({ userId })
-      .populate("problemId", "title difficulty")
+      .populate("problemId", "title difficulty tags")
       .sort({ createdAt: -1 });
 
     const formattedSubmissions = submissions.map((sub) => ({
       ...sub.toObject(),
       title: sub.problemId ? sub.problemId.title : "Unknown Problem",
       difficulty: sub.problemId ? sub.problemId.difficulty : "Unknown",
+      tags: Array.isArray(sub.problemId?.tags) ? sub.problemId.tags : [],
     }));
 
     res.json({ submissions: formattedSubmissions });

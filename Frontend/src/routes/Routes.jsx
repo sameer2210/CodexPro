@@ -237,7 +237,11 @@ const Routes = () => {
             <Route path="/premium" element={<Premium />} />
 
             {/* Platform Academy & Problem Solving */}
-            <Route path="/problems" element={<Problem />} />
+            <Route path="/dsa-progress" element={<Problem />} />
+            <Route
+              path="/problems"
+              element={<Navigate to="/dsa-progress" replace />}
+            />
             <Route path="/problem/:problemId" element={<ProblemSolve />} />
             <Route path="/problems/:problemId" element={<ProblemSolve />} />
             <Route path="/playlists/:id" element={<PlaylistDetail />} />

@@ -114,6 +114,22 @@ const userScehma = Schema(
       twitter: { type: String, default: "" },
       website: { type: String, default: "" },
     },
+    username: {
+      type: String,
+      trim: true,
+      maxLength: 40,
+      default: "",
+    },
+    bio: {
+      type: String,
+      trim: true,
+      maxLength: 300,
+      default: "",
+    },
+    skills: {
+      type: [String],
+      default: [],
+    },
     points: {
       type: Number,
       default: 0,
