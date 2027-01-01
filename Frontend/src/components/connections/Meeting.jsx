@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import ConnectionPill from "../../features/communication/components/ConnectionPill";
+import AppShell from "../layout/AppShell";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
 import ActiveMember from "../user/ActiveMember";
@@ -62,6 +64,7 @@ const Meeting = () => {
     navigate(`/meeting/${fallbackProject._id}`, { replace: true });
   }, [projectIdParam, currentProject, projects, dispatch, navigate]);
 
+  const [mobilePanel, setMobilePanel] = useState("chat");
   const activeProjectId = currentProject?._id;
   const activeProjectName = useMemo(() => {
     if (currentProject?.name) return currentProject.name;
@@ -129,42 +132,71 @@ const Meeting = () => {
   }
 
   return (
-    <div className="h-[100dvh] font-sans bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] relative overflow-hidden transition-colors">
-      <div className="relative z-10 flex flex-col h-full min-h-0">
-        <header className="hidden lg:flex px-6 lg:px-10 py-4 border-b border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] items-center justify-between gap-4">
-          <div>
-            <span className="font-script text-lg text-[var(--cx-text-secondary)] block leading-none">
-              Meeting Room
-            </span>
-            <h1 className="text-xl font-medium tracking-tight mt-0.5">
-              {activeProjectName}
-            </h1>
-          </div>
-
-          <Button variant="outline" size="sm" onClick={() => navigate("/dashboard")}>
+    <AppShell
+      eyebrow="Meeting Room"
+      title={activeProjectName}
+      subtitle="Collaborate in real time with project chat and team presence."
+      maxWidthClass="max-w-7xl"
+      actions={
+        <div className="flex items-center gap-2">
+          <ConnectionPill status={socketConnected ? "connected" : "disconnected"} />
+          <Button variant="secondary" size="sm" onClick={() => navigate("/dashboard")}>
             Back to Dashboard
           </Button>
-        </header>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4 h-[calc(100dvh-210px)] min-h-[460px]">
+        <div className="flex lg:hidden items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMobilePanel("chat")}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+              mobilePanel === "chat"
+                ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)]"
+                : "text-[var(--cx-text-secondary)] border border-[var(--cx-border-subtle)]"
+            }`}
+          >
+            Project Chat
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePanel("presence")}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+              mobilePanel === "presence"
+                ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)]"
+                : "text-[var(--cx-text-secondary)] border border-[var(--cx-border-subtle)]"
+            }`}
+          >
+            Team Presence
+          </button>
+        </div>
 
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="flex-1 min-h-0 px-0 sm:px-6 lg:px-10 py-0 lg:py-5 overflow-hidden"
+          className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 flex-1 min-h-0 overflow-hidden"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 h-full min-h-0 overflow-hidden">
-            <div className="h-full min-h-0 rounded-none sm:rounded-[20px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-surface)] shadow-[var(--cx-shadow-card)] overflow-hidden">
-              <ChatSection projectId={activeProjectId} />
-            </div>
-            <div className="min-h-0 overflow-hidden hidden lg:block">
-              <ActiveMember
-                title="Team Presence"
-                className="h-full min-h-0 p-6"
-              />
-            </div>
+          <div
+            className={`h-full min-h-0 rounded-[16px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-canvas)] overflow-hidden ${
+              mobilePanel === "chat" ? "block" : "hidden lg:block"
+            }`}
+          >
+            <ChatSection projectId={activeProjectId} />
+          </div>
+          <div
+            className={`min-h-0 overflow-hidden rounded-[16px] border border-[var(--cx-border-subtle)] bg-[var(--cx-bg-elevated)] ${
+              mobilePanel === "presence" ? "block" : "hidden lg:block"
+            }`}
+          >
+            <ActiveMember
+              title="Team Presence"
+              className="h-full min-h-0 p-5"
+            />
           </div>
         </motion.div>
       </div>
-    </div>
+    </AppShell>
   );
 };
 

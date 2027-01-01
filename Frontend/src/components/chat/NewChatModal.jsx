@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { X } from "lucide-react";
 import chatApi from "../../services/chat/chatApi";
 import { notify } from "../../lib/notify";
+import Modal from "../ui/Modal";
 
 export default function NewChatModal({
   isOpen,
@@ -97,34 +97,23 @@ export default function NewChatModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Start new conversation"
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="New Conversation"
+      ariaLabel="Start new conversation"
+      maxWidthClass="max-w-md"
     >
-      <div className="w-full max-w-md rounded-2xl bg-[#141416] border border-[#232326] text-[#F4F4F5] overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#232326] flex items-center justify-between">
-          <h3 className="text-base font-semibold">New Conversation</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="p-1 rounded-lg text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+      <div>
         {!isTeam && (
-          <div className="px-5 pt-3 flex gap-2">
+          <div className="mb-4 flex gap-2">
             <button
               type="button"
               onClick={() => setMode("direct")}
-              className={`flex-1 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+              className={`flex-1 py-2 rounded-[8px] text-xs font-semibold cursor-pointer ${
                 mode === "direct"
-                  ? "bg-[#2563EB] text-white"
-                  : "bg-[#1C1C1F] text-[#A1A1AA]"
+                  ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)]"
+                  : "bg-[var(--cx-bg-elevated)] text-[var(--cx-text-secondary)]"
               }`}
             >
               Direct Message
@@ -132,10 +121,10 @@ export default function NewChatModal({
             <button
               type="button"
               onClick={() => setMode("group")}
-              className={`flex-1 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+              className={`flex-1 py-2 rounded-[8px] text-xs font-semibold cursor-pointer ${
                 mode === "group"
-                  ? "bg-[#2563EB] text-white"
-                  : "bg-[#1C1C1F] text-[#A1A1AA]"
+                  ? "bg-[var(--cx-bg-nav-active)] text-[var(--cx-text-primary)]"
+                  : "bg-[var(--cx-bg-elevated)] text-[var(--cx-text-secondary)]"
               }`}
             >
               Create Group
@@ -143,13 +132,13 @@ export default function NewChatModal({
           </div>
         )}
 
-        <div className="p-5">
+        <div>
           {mode === "direct" && !isTeam ? (
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {loadingFriends ? (
-                <p className="text-xs text-[#A1A1AA]">Loading friends...</p>
+                <p className="text-xs text-[var(--cx-text-muted)]">Loading friends...</p>
               ) : friends.length === 0 ? (
-                <p className="text-xs text-[#A1A1AA]">
+                <p className="text-xs text-[var(--cx-text-muted)]">
                   No accepted friends yet. Accept a friend request to start a
                   direct chat.
                 </p>
@@ -169,10 +158,10 @@ export default function NewChatModal({
                       type="button"
                       disabled={submitting}
                       onClick={() => handleStartDirect(uid)}
-                      className="w-full px-3 py-2.5 rounded-xl bg-[#0E0E10] border border-[#232326] hover:border-[#2563EB] flex items-center justify-between text-left cursor-pointer"
+                      className="w-full px-3 py-2.5 rounded-[10px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] hover:border-[var(--cx-border-strong)] flex items-center justify-between text-left cursor-pointer"
                     >
-                      <span className="text-sm font-medium">{label}</span>
-                      <span className="text-xs text-[#60A5FA]">Message</span>
+                      <span className="text-sm font-medium text-[var(--cx-text-primary)]">{label}</span>
+                      <span className="text-xs font-medium text-[var(--cx-text-secondary)]">Message</span>
                     </button>
                   );
                 })
@@ -181,7 +170,7 @@ export default function NewChatModal({
           ) : (
             <form onSubmit={handleCreateGroup} className="space-y-3">
               <div>
-                <label className="block text-xs text-[#A1A1AA] mb-1">
+                <label className="block text-xs text-[var(--cx-text-secondary)] mb-1">
                   Group Name
                 </label>
                 <input
@@ -189,12 +178,12 @@ export default function NewChatModal({
                   value={groupName}
                   onChange={(e) => setGroupName(e.target.value)}
                   placeholder="e.g. DSA Study Squad"
-                  className="w-full px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] text-sm text-[#F4F4F5] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-[8px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-default)] text-sm text-[var(--cx-text-primary)] focus:outline-none focus:border-[var(--cx-border-strong)]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-[#A1A1AA] mb-1">
+                <label className="block text-xs text-[var(--cx-text-secondary)] mb-1">
                   Description (optional)
                 </label>
                 <input
@@ -202,13 +191,13 @@ export default function NewChatModal({
                   value={groupDescription}
                   onChange={(e) => setGroupDescription(e.target.value)}
                   placeholder="Topic or team purpose"
-                  className="w-full px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] text-sm text-[#F4F4F5] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-[8px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-default)] text-sm text-[var(--cx-text-primary)] focus:outline-none focus:border-[var(--cx-border-strong)]"
                 />
               </div>
 
               {isTeam ? (
                 <div>
-                  <label className="block text-xs text-[#A1A1AA] mb-1">
+                  <label className="block text-xs text-[var(--cx-text-secondary)] mb-1">
                     Member usernames (comma-separated, leave blank for all team)
                   </label>
                   <input
@@ -216,12 +205,12 @@ export default function NewChatModal({
                     value={memberUsernamesText}
                     onChange={(e) => setMemberUsernamesText(e.target.value)}
                     placeholder="alice, bob"
-                    className="w-full px-3 py-2 rounded-lg bg-[#0E0E10] border border-[#232326] text-sm text-[#F4F4F5] focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 rounded-[8px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-default)] text-sm text-[var(--cx-text-primary)] focus:outline-none focus:border-[var(--cx-border-strong)]"
                   />
                 </div>
               ) : (
                 <div>
-                  <label className="block text-xs text-[#A1A1AA] mb-1">
+                  <label className="block text-xs text-[var(--cx-text-secondary)] mb-1">
                     Select Friends
                   </label>
                   <div className="max-h-36 overflow-y-auto space-y-1.5">
@@ -238,7 +227,7 @@ export default function NewChatModal({
                       return (
                         <label
                           key={uid}
-                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#0E0E10] border border-[#232326] text-xs cursor-pointer"
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-[8px] bg-[var(--cx-bg-elevated)] border border-[var(--cx-border-subtle)] text-xs cursor-pointer"
                         >
                           <input
                             type="checkbox"
@@ -256,7 +245,7 @@ export default function NewChatModal({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+                className="w-full h-10 rounded-full bg-[var(--cx-accent-lime)] hover:brightness-95 text-[#0E0E10] text-sm font-semibold cursor-pointer disabled:opacity-50"
               >
                 {submitting ? "Creating..." : "Create Group"}
               </button>
@@ -264,6 +253,6 @@ export default function NewChatModal({
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

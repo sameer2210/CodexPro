@@ -257,16 +257,16 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
               isCurrentUser
                 ? isDarkMode
                   ? "bg-[#1f2933] text-white rounded-br-sm"
-                  : "bg-[#0B0E11] text-white rounded-br-sm"
+                  : "bg-[var(--cx-bg-canvas)] text-white rounded-br-sm"
                 : isDarkMode
                   ? "bg-[#111418] text-gray-200 rounded-bl-sm border border-white/5"
-                  : "bg-white text-[#0B0E11] rounded-bl-sm border border-black/15 shadow-sm"
+                  : "bg-white text-[var(--cx-bg-canvas)] rounded-bl-sm border border-black/15 shadow-sm"
             }`}
           >
             <ReactMarkdown
               className={`max-w-none ${
                 isDarkMode
-                  ? "prose prose-invert prose-headings:text-white prose-a:text-[#17E1FF] prose-code:text-pink-300 prose-pre:bg-black/30"
+                  ? "prose prose-invert prose-headings:text-white prose-a:text-[var(--cx-accent-lime)] prose-code:text-pink-300 prose-pre:bg-black/30"
                   : "prose prose-slate prose-headings:text-slate-900 prose-a:text-[#0B7EA1] prose-code:text-rose-600 prose-pre:bg-slate-100"
               }`}
             >
@@ -294,16 +294,16 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
       <div
         className={`flex flex-col h-full min-h-0 relative overflow-hidden ${
           isDarkMode
-            ? "bg-[#0B0E12] text-[#E6E8E5]"
-            : "bg-[#F4F6F8] text-[#0B0E11]"
+            ? "bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)]"
+            : "bg-[#F4F6F8] text-[var(--cx-bg-canvas)]"
         }`}
       >
         {/* Background Ambience */}
         <div
           className={`absolute top-[-20%] right-[-10%] w-[600px] h-[600px] rounded-full blur-[120px] pointer-events-none ${
             isDarkMode
-              ? "bg-[#17E1FF] opacity-[0.03]"
-              : "bg-[#17E1FF] opacity-[0.08]"
+              ? "bg-[var(--cx-accent-lime)] opacity-[0.03]"
+              : "bg-[var(--cx-accent-lime)] opacity-[0.08]"
           }`}
         />
 
@@ -311,7 +311,7 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
         <div
           className={`flex items-center justify-between shrink-0 px-4 sm:px-6 py-4 border-b backdrop-blur-md z-20 sticky top-0 ${
             isDarkMode
-              ? "border-white/10 bg-[#0B0E12]/85"
+              ? "border-white/10 bg-[var(--cx-bg-canvas)]/85"
               : "border-black/15 bg-white/85"
           }`}
         >
@@ -323,12 +323,12 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
 
               <div
                 className={`absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 ${
-                  isDarkMode ? "border-[#0B0E12]" : "border-white"
-                } ${socketConnected ? "border-[#17E1FF]" : "border-rose-500"}`}
+                  isDarkMode ? "border-[var(--cx-bg-canvas)]" : "border-white"
+                } ${socketConnected ? "border-[var(--cx-accent-lime)]" : "border-rose-500"}`}
               />
             </div>
             <div>
-              <p className="text-[10px] uppercase tracking-[0.3em] text-[#17E1FF]">
+              <p className="text-[10px] uppercase tracking-[0.3em] text-[var(--cx-accent-lime)]">
                 Project Room
               </p>
               <h2 className="font-semibold tracking-wide">Team Chat</h2>
@@ -413,7 +413,7 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
                     }`}
                   >
                     <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 rounded-full bg-[#17E1FF]/10 flex items-center justify-center text-[#17E1FF] text-xs font-bold">
+                      <div className="w-8 h-8 rounded-full bg-[var(--cx-accent-lime)]/10 flex items-center justify-center text-[var(--cx-accent-lime)] text-xs font-bold">
                         {currentUser?.charAt(0).toUpperCase()}
                       </div>
                       <span
@@ -458,8 +458,8 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
                           onClick={() => startCall("audio", user)}
                           className={`relative z-10 p-1.5 rounded-md transition-colors ${
                             isDarkMode
-                              ? "text-gray-300 hover:text-[#17E1FF] hover:bg-white/10"
-                              : "text-slate-500 hover:text-[#17E1FF] hover:bg-black/15"
+                              ? "text-gray-300 hover:text-[var(--cx-accent-lime)] hover:bg-white/10"
+                              : "text-slate-500 hover:text-[var(--cx-accent-lime)] hover:bg-black/15"
                           }`}
                         >
                           <Phone className="w-3.5 h-3.5" />
@@ -469,8 +469,8 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
                           onClick={() => startCall("video", user)}
                           className={`relative z-10 p-1.5 rounded-md transition-colors ${
                             isDarkMode
-                              ? "text-gray-300 hover:text-[#17E1FF] hover:bg-white/10"
-                              : "text-slate-500 hover:text-[#17E1FF] hover:bg-black/15"
+                              ? "text-gray-300 hover:text-[var(--cx-accent-lime)] hover:bg-white/10"
+                              : "text-slate-500 hover:text-[var(--cx-accent-lime)] hover:bg-black/15"
                           }`}
                         >
                           <Video className="w-3.5 h-3.5" />
@@ -519,7 +519,7 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
                     <motion.div
                       animate={{ y: [0, -4, 0] }}
                       transition={{ repeat: Infinity, duration: 0.6 }}
-                      className="w-1.5 h-1.5 rounded-full bg-[#17E1FF]"
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--cx-accent-lime)]"
                     />
                     <motion.div
                       animate={{ y: [0, -4, 0] }}
@@ -528,7 +528,7 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
                         duration: 0.6,
                         delay: 0.2,
                       }}
-                      className="w-1.5 h-1.5 rounded-full bg-[#17E1FF]"
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--cx-accent-lime)]"
                     />
                     <motion.div
                       animate={{ y: [0, -4, 0] }}
@@ -537,10 +537,10 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
                         duration: 0.6,
                         delay: 0.4,
                       }}
-                      className="w-1.5 h-1.5 rounded-full bg-[#17E1FF]"
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--cx-accent-lime)]"
                     />
                   </div>
-                  <span className="text-xs text-[#17E1FF] font-medium">
+                  <span className="text-xs text-[var(--cx-accent-lime)] font-medium">
                     {typingUsers.join(", ")} typing...
                   </span>
                 </motion.div>
@@ -553,7 +553,7 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
         <div
           className={`px-4 sm:px-6 sm:pb-[max(1rem,env(safe-area-inset-bottom))] pb-[max(rem,env(safe-area-inset-bottom))] sm:pt-2 shrink-0 sticky bottom-0 z-20 backdrop-blur-md border-t ${
             isDarkMode
-              ? "bg-[#0B0E12]/95 border-white/10"
+              ? "bg-[var(--cx-bg-canvas)]/95 border-white/10"
               : "bg-white/90 border-black/15"
           }`}
         >
@@ -739,7 +739,7 @@ const ChatSection = ({ projectId, onStartCall, onStartGroupCall }) => {
               <button
                 onClick={() => handleSendMessage()}
                 disabled={!socketConnected}
-                className="p-2 rounded-lg bg-[#17E1FF] text-black hover:bg-[#17E1FF]/90 transition-all shadow-[0_0_10px_rgba(23,225,255,0.2)] disabled:opacity-60"
+                className="p-2 rounded-lg bg-[var(--cx-accent-lime)] text-black hover:bg-[var(--cx-accent-lime)]/90 transition-all shadow-[0_0_10px_rgba(23,225,255,0.2)] disabled:opacity-60"
               >
                 <Send className="w-5 h-5" />
               </button>

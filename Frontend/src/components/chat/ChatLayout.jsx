@@ -42,7 +42,7 @@ export default function ChatLayout() {
   };
 
   return (
-    <div className="flex h-full w-full bg-[#0A0A0B] text-[#F4F4F5] overflow-hidden">
+    <div className="flex h-full w-full bg-[var(--cx-bg-canvas)] text-[var(--cx-text-primary)] overflow-hidden font-sans">
       {/* Mobile: show list if no conversation selected; Desktop: always visible */}
       <div
         className={`${

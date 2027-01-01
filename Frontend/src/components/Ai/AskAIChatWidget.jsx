@@ -45,6 +45,7 @@ const AskAIChatWidget = ({ isOpen, onOpen, onClose, initialPrompt = "" }) => {
   const endRef = useRef(null);
   const textareaRef = useRef(null);
   const abortControllerRef = useRef(null);
+  const requestSeqRef = useRef(0);
 
   useEffect(() => {
     if (isOpen) {
@@ -71,6 +72,7 @@ const AskAIChatWidget = ({ isOpen, onOpen, onClose, initialPrompt = "" }) => {
   }, []);
 
   const stopStreaming = () => {
+    requestSeqRef.current += 1;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsStreaming(false);
@@ -112,6 +114,7 @@ const AskAIChatWidget = ({ isOpen, onOpen, onClose, initialPrompt = "" }) => {
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
+    const reqSeq = ++requestSeqRef.current;
 
     try {
       const response = await apiFetch("/ai/chat", {
@@ -148,7 +151,7 @@ const AskAIChatWidget = ({ isOpen, onOpen, onClose, initialPrompt = "" }) => {
       ]);
 
       const appendChunk = (chunkText) => {
-        if (!chunkText) return;
+        if (!chunkText || reqSeq !== requestSeqRef.current) return;
         setMessages((prev) => {
           const copy = [...prev];
           const last = copy[copy.length - 1];

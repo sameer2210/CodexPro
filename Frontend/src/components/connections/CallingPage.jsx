@@ -1,15 +1,7 @@
 // src/components/CallingPage.jsx
 import { motion } from "framer-motion";
-import {
-  Maximize2,
-  Mic,
-  MicOff,
-  Minimize2,
-  Phone,
-  PhoneOff,
-  Video,
-  VideoOff,
-} from "lucide-react";
+import { Maximize2, Minimize2, Phone } from "lucide-react";
+import CallControlBar from "../../features/communication/components/CallControlBar";
 import { useEffect, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import {
@@ -147,13 +139,13 @@ export const AudioCallPage = ({ onEnd }) => {
     >
       <audio ref={remoteAudioRef} autoPlay playsInline />
       <div
-        className={`relative h-full w-full flex flex-col items-center justify-center bg-[#0B0E12] ${
-          isDesktop ? "rounded-3xl border border-white/10 shadow-2xl" : ""
+        className={`relative h-full w-full flex flex-col items-center justify-center bg-[#18181B] ${
+          isDesktop ? "rounded-[16px] border border-white/10 shadow-2xl" : ""
         }`}
       >
         <button
           onClick={() => setIsCompact((prev) => !prev)}
-          className="absolute top-3 right-3 z-10 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition-all"
+          className="absolute top-3 right-3 z-10 p-2 rounded-full bg-white/10 text-white hover:bg-white/20 transition-all cursor-pointer"
           aria-label={isCompact ? "Expand call window" : "Minimize call window"}
         >
           {isCompact ? (
@@ -164,12 +156,12 @@ export const AudioCallPage = ({ onEnd }) => {
         </button>
         <div className="text-center space-y-4 px-4">
           <div
-            className={`rounded-full bg-[#17E1FF]/10 flex items-center justify-center mx-auto animate-pulse ${
-              isCompact ? "w-16 h-16" : "w-32 h-32"
+            className={`rounded-full bg-[var(--cx-accent-lime)]/15 border border-[var(--cx-accent-lime)]/30 flex items-center justify-center mx-auto ${
+              isCompact ? "w-16 h-16" : "w-28 h-28"
             }`}
           >
             <Phone
-              className={`${isCompact ? "w-8 h-8" : "w-16 h-16"} text-[#17E1FF]`}
+              className={`${isCompact ? "w-7 h-7" : "w-12 h-12"} text-[var(--cx-accent-lime)]`}
             />
           </div>
           <h2
@@ -195,30 +187,15 @@ export const AudioCallPage = ({ onEnd }) => {
 
         <div
           className={`absolute left-0 right-0 flex justify-center ${
-            isCompact ? "bottom-4 space-x-4" : "bottom-12 space-x-8"
+            isCompact ? "bottom-3" : "bottom-8 pb-[env(safe-area-inset-bottom)]"
           }`}
         >
-          <button
-            onClick={handleMuteToggle}
-            className={`rounded-full ${
-              call.isMuted ? "bg-red-600" : "bg-white/10"
-            } text-white hover:opacity-90 transition-all ${isCompact ? "p-3" : "p-6"}`}
-          >
-            {call.isMuted ? (
-              <MicOff className={isCompact ? "w-5 h-5" : "w-8 h-8"} />
-            ) : (
-              <Mic className={isCompact ? "w-5 h-5" : "w-8 h-8"} />
-            )}
-          </button>
-
-          <button
-            onClick={handleEndCall}
-            className={`rounded-full bg-red-600 hover:bg-red-700 text-white shadow-2xl shadow-red-600/40 transition-all ${
-              isCompact ? "p-3" : "p-6"
-            }`}
-          >
-            <PhoneOff className={isCompact ? "w-5 h-5" : "w-8 h-8"} />
-          </button>
+          <CallControlBar
+            isMuted={call.isMuted}
+            showVideoToggle={false}
+            onToggleMute={handleMuteToggle}
+            onEndCall={handleEndCall}
+          />
         </div>
       </div>
     </motion.div>
@@ -302,8 +279,8 @@ export const VideoCallPage = ({ onEnd }) => {
     >
       {/* Remote Video */}
       <div
-        className={`absolute inset-0 flex items-center justify-center bg-[#0B0E12] ${
-          isDesktop ? "rounded-3xl border border-white/10 shadow-2xl" : ""
+        className={`absolute inset-0 flex items-center justify-center bg-[#18181B] ${
+          isDesktop ? "rounded-[16px] border border-white/10 shadow-2xl" : ""
         }`}
       >
         <button
@@ -353,7 +330,7 @@ export const VideoCallPage = ({ onEnd }) => {
       {/* Local Video PIP */}
       {!call.isVideoOff && (
         <div
-          className={`absolute bg-black rounded-xl overflow-hidden border-2 border-[#17E1FF]/30 shadow-2xl ${
+          className={`absolute bg-black rounded-[12px] overflow-hidden border-2 border-[var(--cx-accent-lime)]/50 shadow-2xl ${
             isCompact ? "top-3 right-3 w-24 h-32" : "top-6 right-6 w-48 h-64"
           }`}
         >
@@ -371,19 +348,19 @@ export const VideoCallPage = ({ onEnd }) => {
       <div
         className={`absolute text-white z-10 ${isCompact ? "top-3 left-3" : "top-6 left-6"}`}
       >
-        <h2 className={`${isCompact ? "text-lg" : "text-2xl"} font-light`}>
+        <h2 className={`${isCompact ? "text-base" : "text-xl"} font-semibold`}>
           {peerName || "Unknown"}
         </h2>
-        <div className="flex items-center space-x-3 mt-1">
-          <p className={`${isCompact ? "text-xs" : "text-lg"} text-gray-300`}>
+        <div className="flex items-center space-x-2.5 mt-1">
+          <p className={`${isCompact ? "text-xs" : "text-sm"} text-zinc-300 tabular-nums`}>
             {call.status === CALL_STATUS.ACCEPTED
               ? formatDuration(callDuration)
               : "00:00"}
           </p>
           {call.status === CALL_STATUS.ACCEPTED && (
             <>
-              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-sm text-emerald-500">Connected</span>
+              <div className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="text-xs text-emerald-400 font-medium">Connected</span>
             </>
           )}
         </div>
@@ -392,43 +369,17 @@ export const VideoCallPage = ({ onEnd }) => {
       {/* Bottom Controls */}
       <div
         className={`absolute left-0 right-0 flex justify-center z-10 ${
-          isCompact ? "bottom-3 space-x-3" : "bottom-8 space-x-6"
+          isCompact ? "bottom-3" : "bottom-6 pb-[env(safe-area-inset-bottom)]"
         }`}
       >
-        <button
-          onClick={handleMuteToggle}
-          className={`rounded-full ${call.isMuted ? "bg-red-600" : "bg-white/10"} text-white hover:opacity-90 transition-all ${
-            isCompact ? "p-3" : "p-5"
-          }`}
-        >
-          {call.isMuted ? (
-            <MicOff className={isCompact ? "w-5 h-5" : "w-7 h-7"} />
-          ) : (
-            <Mic className={isCompact ? "w-5 h-5" : "w-7 h-7"} />
-          )}
-        </button>
-
-        <button
-          onClick={handleVideoToggle}
-          className={`rounded-full ${call.isVideoOff ? "bg-red-600" : "bg-white/10"} text-white hover:opacity-90 transition-all ${
-            isCompact ? "p-3" : "p-5"
-          }`}
-        >
-          {call.isVideoOff ? (
-            <VideoOff className={isCompact ? "w-5 h-5" : "w-7 h-7"} />
-          ) : (
-            <Video className={isCompact ? "w-5 h-5" : "w-7 h-7"} />
-          )}
-        </button>
-
-        <button
-          onClick={handleEndCall}
-          className={`rounded-full bg-red-600 hover:bg-red-700 text-white shadow-2xl shadow-red-600/50 transition-all ${
-            isCompact ? "p-3" : "p-5"
-          }`}
-        >
-          <PhoneOff className={isCompact ? "w-5 h-5" : "w-7 h-7"} />
-        </button>
+        <CallControlBar
+          isMuted={call.isMuted}
+          isVideoOff={call.isVideoOff}
+          showVideoToggle
+          onToggleMute={handleMuteToggle}
+          onToggleVideo={handleVideoToggle}
+          onEndCall={handleEndCall}
+        />
       </div>
     </motion.div>
   );
