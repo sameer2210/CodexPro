@@ -22,8 +22,11 @@ const notifyStatus = (status) => {
 };
 
 export const getSocketServerUrl = () => {
+  if (import.meta.env.VITE_SOCKET_URL) {
+    return import.meta.env.VITE_SOCKET_URL.replace(/\/+$/, "");
+  }
   if (import.meta.env.VITE_BACKEND_URL) {
-    return import.meta.env.VITE_BACKEND_URL;
+    return import.meta.env.VITE_BACKEND_URL.replace(/\/+$/, "");
   }
   if (import.meta.env.VITE_API_URL) {
     try {

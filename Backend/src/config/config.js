@@ -39,9 +39,9 @@ const resolveProductionRequired = (name, devFallback) => {
 const resolveOrigins = () => {
   if (envOrigins) {
     const parsed = parseOrigins(envOrigins);
-    if (isProduction && parsed.some((o) => o === "*" || o.includes("localhost"))) {
+    if (isProduction && parsed.some((o) => o === "*")) {
       throw new Error(
-        "FRONTEND_URLS in production must be an explicit non-localhost allowlist without wildcards",
+        "FRONTEND_URLS in production must be an explicit origin allowlist without wildcards",
       );
     }
     return parsed;

@@ -42,12 +42,18 @@ export const attachSocketHandlers = (io) => {
   return io;
 };
 
+const normalizeOrigin = (origin) =>
+  origin ? String(origin).replace(/\/+$/, "") : origin;
+
 export const initSocketServer = (httpServer, { allowedOrigins = [] } = {}) => {
+  const normalizedAllowed = allowedOrigins.map(normalizeOrigin).filter(Boolean);
   const io = new SocketServer(httpServer, {
     cors: {
       origin: (origin, callback) => {
         if (!origin) return callback(null, true);
-        if (allowedOrigins.includes(origin)) return callback(null, true);
+        if (normalizedAllowed.includes(normalizeOrigin(origin))) {
+          return callback(null, true);
+        }
         return callback(new Error("Not allowed by Socket.IO CORS"));
       },
       methods: ["GET", "POST"],

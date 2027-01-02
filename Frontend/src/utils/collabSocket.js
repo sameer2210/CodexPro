@@ -3,6 +3,12 @@ import { getAcademyToken, getTeamToken } from "../api/config";
 import { resolveActiveAuthContext } from "../api/authTokens";
 
 const resolveSocketUrl = () => {
+  if (import.meta.env.VITE_SOCKET_URL) {
+    return import.meta.env.VITE_SOCKET_URL.replace(/\/+$/, "");
+  }
+  if (import.meta.env.VITE_BACKEND_URL) {
+    return import.meta.env.VITE_BACKEND_URL.replace(/\/+$/, "");
+  }
   const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
   return apiUrl.replace(/\/api\/?$/, "");
 };
